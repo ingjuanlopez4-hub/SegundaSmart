@@ -53,6 +53,20 @@ async function isValidPhoto(bytes: Uint8Array, mime: keyof typeof imageTypes) {
   }
 }
 
+// Re-encode instead of storing client bytes: sharp drops EXIF (GPS, device),
+// XMP, IPTC and ICC metadata unless asked to keep it. rotate() first bakes the
+// EXIF orientation into the pixels so photos still display upright.
+async function sanitizePhoto(bytes: Uint8Array, mime: keyof typeof imageTypes) {
+  const pipeline = sharp(bytes, { failOn: "warning", limitInputPixels: maxPhotoPixels }).rotate();
+  try {
+    if (mime === "image/jpeg") return new Uint8Array(await pipeline.jpeg({ quality: 88 }).toBuffer());
+    if (mime === "image/webp") return new Uint8Array(await pipeline.webp({ quality: 88 }).toBuffer());
+    return new Uint8Array(await pipeline.png().toBuffer());
+  } finally {
+    pipeline.destroy();
+  }
+}
+
 export async function POST(request: Request) {
   const user = await requireApiUser();
   if (!user) return apiError("Inicia sesión para continuar", 401);
@@ -70,7 +84,8 @@ export async function POST(request: Request) {
       name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects"),
       description: form.get("description"), cost: form.get("cost"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
     });
-    const photoStorage = await storeProductPhoto(user.businessId, bytes, imageTypes[mime]);
+    const cleanBytes = await sanitizePhoto(bytes, mime);
+    const photoStorage = await storeProductPhoto(user.businessId, cleanBytes, imageTypes[mime]);
     removeSavedPhoto = photoStorage.remove;
     let product: Awaited<ReturnType<typeof db.product.create>> | null = null;
     for (let attempt = 0; attempt < 5 && !product; attempt += 1) {

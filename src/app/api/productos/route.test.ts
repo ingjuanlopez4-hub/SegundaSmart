@@ -82,6 +82,10 @@ function apngFixture(corruptSecondFrame: boolean) {
   };
 }
 
+function storedPhoto(): Uint8Array {
+  return mocks.storePhoto.mock.calls[0][1];
+}
+
 beforeAll(async () => {
   [png, jpeg, webp] = await Promise.all([
     image(3, 2).png().toBuffer(), image(3, 2).jpeg().toBuffer(), image(3, 2).webp().toBuffer(),
@@ -123,7 +127,9 @@ describe("validación de fotografías antes de efectos externos", () => {
     const response = await POST(productRequest(type, bytes));
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ id: "product-created" });
-    expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", new Uint8Array(bytes), extension);
+    expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", expect.any(Uint8Array), extension);
+    const stored = await sharp(storedPhoto()).metadata();
+    expect([stored.format, stored.width, stored.height]).toEqual([type.slice(6), 3, 2]);
     expect(mocks.createProduct).toHaveBeenCalledWith({ data: expect.objectContaining({
       businessId: "business-owned", photoPath: "/photo.png", costCents: 10_000, priceCents: 18_000,
     }) });
@@ -188,7 +194,8 @@ describe("validación de fotografías antes de efectos externos", () => {
     const bytes = Buffer.concat([png.subarray(0, -12), text, png.subarray(-12)]);
     const response = await POST(productRequest("image/png", bytes));
     expect(response.status).toBe(201);
-    expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", new Uint8Array(bytes), "png");
+    expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", expect.any(Uint8Array), "png");
+    expect(Buffer.from(storedPhoto()).includes("tEXt")).toBe(false);
     expect(mocks.createProduct).toHaveBeenCalledOnce();
   });
 
@@ -223,7 +230,9 @@ describe("validación de fotografías antes de efectos externos", () => {
     const bytes = await image(width, height).png().toBuffer();
     const response = await POST(productRequest("image/png", bytes));
     expect(response.status).toBe(201);
-    expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", new Uint8Array(bytes), "png");
+    expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", expect.any(Uint8Array), "png");
+    const stored = await sharp(storedPhoto()).metadata();
+    expect([stored.width, stored.height]).toEqual([width, height]);
   });
 
   it("no procesa ni almacena fotografías sin sesión", async () => {
@@ -273,5 +282,39 @@ describe("validación de fotografías antes de efectos externos", () => {
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+describe("eliminación de metadatos en el servidor", () => {
+  const exif = {
+    IFD0: { Make: "Phone", Model: "Secret Model", Software: "Camera 1.0" },
+    IFD3: { GPSLatitudeRef: "N", GPSLatitude: "19/1 25/1 0/1", GPSLongitudeRef: "W", GPSLongitude: "99/1 8/1 0/1" },
+  };
+
+  it.each(["jpeg", "webp", "png"] as const)("guarda %s sin EXIF/GPS ni XMP aunque el cliente los envíe", async (format) => {
+    const bytes = await image(3, 2).withExif(exif).withXmp(
+      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>',
+    ).toFormat(format).toBuffer();
+    const sent = await sharp(bytes).metadata();
+    expect(sent.exif).toBeDefined();
+    expect(Buffer.from(bytes).includes("Secret Model")).toBe(true);
+
+    const response = await POST(productRequest(`image/${format}`, bytes));
+    expect(response.status).toBe(201);
+    const stored = await sharp(storedPhoto()).metadata();
+    expect(stored.format).toBe(format);
+    expect(stored.exif).toBeUndefined();
+    expect(stored.xmp).toBeUndefined();
+    expect(Buffer.from(storedPhoto()).includes("Secret Model")).toBe(false);
+  });
+
+  it("aplica la orientación EXIF a los píxeles antes de descartarla", async () => {
+    // Orientation 6 = rotate 90° clockwise to display; a 3×2 sensor image shows as 2×3.
+    const bytes = await image(3, 2).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    expect((await sharp(bytes).metadata()).orientation).toBe(6);
+    const response = await POST(productRequest("image/jpeg", bytes));
+    expect(response.status).toBe(201);
+    const stored = await sharp(storedPhoto()).metadata();
+    expect([stored.width, stored.height, stored.orientation]).toEqual([2, 3, undefined]);
   });
 });
