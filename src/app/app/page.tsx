@@ -10,12 +10,14 @@ import { absoluteAppUrl, publicProductPath } from "@/lib/product-reference";
 export const metadata = { title: "Resumen" };
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [available, sold, metrics, recent] = await Promise.all([
-    db.product.count({ where: { businessId: user.businessId, status: "AVAILABLE" } }),
-    db.product.count({ where: { businessId: user.businessId, status: "SOLD" } }),
+  const [groups, metrics, recent] = await Promise.all([
+    db.product.groupBy({ by: ["status"], where: { businessId: user.businessId }, _count: { _all: true } }),
     getSalesMetrics(db, user.businessId),
     db.product.findMany({ where: { businessId: user.businessId, status: "AVAILABLE" }, orderBy: { createdAt: "desc" }, take: 4 }),
   ]);
+  const countOf = (status: "AVAILABLE" | "SOLD") => groups.find((group) => group.status === status)?._count._all ?? 0;
+  const available = countOf("AVAILABLE");
+  const sold = countOf("SOLD");
   return <main id="contenido" className="page dashboard-page">
     <header className="page-heading dashboard-heading">
       <div><p className="kicker">Tu negocio, en un vistazo</p><h1>Cada pieza, una nueva oportunidad.</h1><p className="muted">Un lugar para tus hallazgos, tus ventas y lo que viene.</p></div>

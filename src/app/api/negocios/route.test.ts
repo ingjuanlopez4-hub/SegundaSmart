@@ -117,6 +117,20 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
     expect(await db.user.count({ where: { id: ownerId } })).toBe(1);
   });
 
+  it("borra sesiones caducadas al iniciar sesión y al presentar una cookie caducada", async () => {
+    const past = new Date(Date.now() - 60_000);
+    await db.session.create({ data: { userId: ownerId, tokenHash: "caducada-antigua", expiresAt: past } });
+    await db.session.updateMany({ where: { userId: ownerId, tokenHash: { not: "caducada-antigua" } }, data: { expiresAt: past } });
+    expect(await getCurrentUser()).toBeNull();
+    expect(await db.session.count({ where: { tokenHash: { not: "caducada-antigua" } } })).toBe(0);
+    expect(await db.session.count()).toBe(1);
+    cookie.token = "";
+    expect((await login(request(account))).status).toBe(200);
+    expect(await db.session.count({ where: { expiresAt: { lte: new Date() } } })).toBe(0);
+    expect(await db.session.count()).toBe(1);
+    expect((await getCurrentUser())?.id).toBe(ownerId);
+  });
+
   it.each(["", " ", "a", "x".repeat(101), 123, null])("rechaza nombre inválido %j sin dejar filas incompletas", async (name) => {
     expect((await create(request({ name, requestKey: crypto.randomUUID() }))).status).toBe(422);
     expect(await db.business.count()).toBe(1);

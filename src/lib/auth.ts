@@ -28,7 +28,11 @@ function tokenHash(token: string): string {
 
 export async function createSession(userId: string): Promise<void> {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_DAYS * 86_400_000);
+  // Expired sessions are never valid again; prune them on login/registration
+  // (indexed by expiresAt) so the table does not grow without bound.
+  await db.session.deleteMany({ where: { expiresAt: { lte: now } } });
   await db.session.create({ data: { userId, tokenHash: tokenHash(token), expiresAt } });
   const jar = await cookies();
   jar.set(COOKIE_NAME, token, {
@@ -54,7 +58,11 @@ export async function getCurrentUser() {
     where: { tokenHash: tokenHash(token) },
     include: { user: { include: { business: true, ownedBusinesses: { select: { businessId: true } } } } },
   });
-  if (!session || session.expiresAt <= new Date()) return null;
+  if (!session) return null;
+  if (session.expiresAt <= new Date()) {
+    await db.session.deleteMany({ where: { id: session.id } });
+    return null;
+  }
   const { ownedBusinesses, ...user } = session.user;
   // The active business must still be owned. Selection already enforces this,
   // but ownership could be removed later: never act on a business the account
