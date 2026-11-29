@@ -10,11 +10,18 @@ export async function POST(request: Request) {
   const user = await requireApiUser();
   if (!user) return apiError("Inicia sesión para continuar", 401);
   try {
-    const body = await request.json() as unknown;
-    const businessChanged = rejectIfBusinessChanged(user.businessId, (body as { businessId?: unknown } | null)?.businessId);
+    const body = (await request.json()) as unknown;
+    const businessChanged = rejectIfBusinessChanged(
+      user.businessId,
+      (body as { businessId?: unknown } | null)?.businessId,
+    );
     if (businessChanged) return businessChanged;
     const input = saleSchema.parse(body);
-    const sale = await registerSale(db, { businessId: user.businessId, productId: input.productId, amountCents: input.amount });
+    const sale = await registerSale(db, {
+      businessId: user.businessId,
+      productId: input.productId,
+      amountCents: input.amount,
+    });
     invalidateCatalog(user.business.slug);
     return Response.json({ id: sale.id }, { status: 201 });
   } catch (error) {

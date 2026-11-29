@@ -1,10 +1,14 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const cookie = vi.hoisted(() => ({ token: "" }));
-vi.mock("next/headers", () => ({ cookies: async () => ({
-  get: () => cookie.token ? { value: cookie.token } : undefined,
-  set: (_name: string, value: string) => { cookie.token = value; },
-}) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: () => (cookie.token ? { value: cookie.token } : undefined),
+    set: (_name: string, value: string) => {
+      cookie.token = value;
+    },
+  }),
+}));
 vi.mock("@/lib/db", async () => {
   const { PrismaClient } = await import("@prisma/client");
   return { db: new PrismaClient() };
@@ -21,7 +25,9 @@ const account = { name: "QA", businessName: "Negocio QA", email: "qa@example.tes
 
 function post(path: string, data: unknown, ip = "203.0.113.1") {
   return new Request(`http://localhost${path}`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `${ip}, 10.0.0.1` }, body: JSON.stringify(data),
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-forwarded-for": `${ip}, 10.0.0.1` },
+    body: JSON.stringify(data),
   });
 }
 
@@ -59,8 +65,12 @@ describe("consumeRateLimit", () => {
   });
 
   it("toma la IP del proxy: x-real-ip, luego el primer x-forwarded-for", () => {
-    expect(clientIp(new Request("http://x", { headers: { "x-real-ip": "198.51.100.7", "x-forwarded-for": "1.1.1.1" } }))).toBe("198.51.100.7");
-    expect(clientIp(new Request("http://x", { headers: { "x-forwarded-for": " 198.51.100.8 , 10.0.0.1" } }))).toBe("198.51.100.8");
+    expect(
+      clientIp(new Request("http://x", { headers: { "x-real-ip": "198.51.100.7", "x-forwarded-for": "1.1.1.1" } })),
+    ).toBe("198.51.100.7");
+    expect(clientIp(new Request("http://x", { headers: { "x-forwarded-for": " 198.51.100.8 , 10.0.0.1" } }))).toBe(
+      "198.51.100.8",
+    );
     expect(clientIp(new Request("http://x"))).toBe("unknown");
   });
 });
@@ -81,7 +91,8 @@ describe("límites en rutas", () => {
   it("login: un acceso correcto reinicia el contador del correo", async () => {
     expect((await register(post("/api/auth/register", account))).status).toBe(201);
     const wrong = { email: account.email, password: "incorrecta-123" };
-    for (let i = 0; i < rateLimits.loginEmail.limit - 1; i += 1) await login(post("/api/auth/login", wrong, `198.51.100.${i}`));
+    for (let i = 0; i < rateLimits.loginEmail.limit - 1; i += 1)
+      await login(post("/api/auth/login", wrong, `198.51.100.${i}`));
     expect((await login(post("/api/auth/login", account, "198.51.100.100"))).status).toBe(200);
     for (let i = 0; i < rateLimits.loginEmail.limit - 1; i += 1) {
       expect((await login(post("/api/auth/login", wrong, `198.51.100.${i}`))).status).toBe(401);
@@ -90,15 +101,21 @@ describe("límites en rutas", () => {
 
   it("login: bloquea por IP aunque cambie el correo", async () => {
     for (let i = 0; i < rateLimits.loginIp.limit; i += 1) {
-      expect((await login(post("/api/auth/login", { email: `nadie${i}@example.test`, password: "x" }))).status).toBe(401);
+      expect((await login(post("/api/auth/login", { email: `nadie${i}@example.test`, password: "x" }))).status).toBe(
+        401,
+      );
     }
     expect((await login(post("/api/auth/login", { email: "otro@example.test", password: "x" }))).status).toBe(429);
-    expect((await login(post("/api/auth/login", { email: "otro@example.test", password: "x" }, "203.0.113.99"))).status).toBe(401);
+    expect(
+      (await login(post("/api/auth/login", { email: "otro@example.test", password: "x" }, "203.0.113.99"))).status,
+    ).toBe(401);
   });
 
   it("registro: limita cuentas nuevas por IP", async () => {
     for (let i = 0; i < rateLimits.registerIp.limit; i += 1) {
-      expect((await register(post("/api/auth/register", { ...account, email: `qa${i}@example.test` }))).status).toBe(201);
+      expect((await register(post("/api/auth/register", { ...account, email: `qa${i}@example.test` }))).status).toBe(
+        201,
+      );
     }
     const blocked = await register(post("/api/auth/register", { ...account, email: "extra@example.test" }));
     expect(blocked.status).toBe(429);

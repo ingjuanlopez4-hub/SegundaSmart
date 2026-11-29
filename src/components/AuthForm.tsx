@@ -48,15 +48,85 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <form className="stack" onSubmit={submit} noValidate aria-busy={pending} aria-describedby={error ? "form-error" : undefined}>
-      {mode === "register" && <>
-        <div className="field"><label htmlFor="name">Tu nombre</label><input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" disabled={pending} {...fieldErrorProps(fieldErrors, "name")} /><FieldError errors={fieldErrors} name="name" /></div>
-        <div className="field"><label htmlFor="businessName">Nombre del negocio</label><input id="businessName" name="businessName" required minLength={2} maxLength={100} autoComplete="organization" disabled={pending} {...fieldErrorProps(fieldErrors, "businessName")} /><FieldError errors={fieldErrors} name="businessName" /></div>
-      </>}
-      <div className="field"><label htmlFor="email">Correo</label><input id="email" name="email" type="email" required maxLength={254} autoComplete="email" disabled={pending} {...fieldErrorProps(fieldErrors, "email")} /><FieldError errors={fieldErrors} name="email" /></div>
-      <div className="field"><label htmlFor="password">Contraseña</label><input id="password" name="password" type="password" required minLength={mode === "register" ? 8 : 1} maxLength={128} autoComplete={mode === "register" ? "new-password" : "current-password"} disabled={pending} {...fieldErrorProps(fieldErrors, "password", "password-hint")} /><span className="hint" id="password-hint">{mode === "register" ? "Mínimo 8 caracteres." : ""}</span><FieldError errors={fieldErrors} name="password" /></div>
-      {error && <div id="form-error" role="alert" className="alert">{error}</div>}
-      <button className="button" disabled={pending}>{pending ? "Guardando…" : mode === "login" ? "Entrar" : "Crear mi negocio"}</button>
+    <form
+      className="stack"
+      onSubmit={submit}
+      noValidate
+      aria-busy={pending}
+      aria-describedby={error ? "form-error" : undefined}
+    >
+      {mode === "register" && (
+        <>
+          <div className="field">
+            <label htmlFor="name">Tu nombre</label>
+            <input
+              id="name"
+              name="name"
+              required
+              minLength={2}
+              maxLength={80}
+              autoComplete="name"
+              disabled={pending}
+              {...fieldErrorProps(fieldErrors, "name")}
+            />
+            <FieldError errors={fieldErrors} name="name" />
+          </div>
+          <div className="field">
+            <label htmlFor="businessName">Nombre del negocio</label>
+            <input
+              id="businessName"
+              name="businessName"
+              required
+              minLength={2}
+              maxLength={100}
+              autoComplete="organization"
+              disabled={pending}
+              {...fieldErrorProps(fieldErrors, "businessName")}
+            />
+            <FieldError errors={fieldErrors} name="businessName" />
+          </div>
+        </>
+      )}
+      <div className="field">
+        <label htmlFor="email">Correo</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          maxLength={254}
+          autoComplete="email"
+          disabled={pending}
+          {...fieldErrorProps(fieldErrors, "email")}
+        />
+        <FieldError errors={fieldErrors} name="email" />
+      </div>
+      <div className="field">
+        <label htmlFor="password">Contraseña</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          required
+          minLength={mode === "register" ? 8 : 1}
+          maxLength={128}
+          autoComplete={mode === "register" ? "new-password" : "current-password"}
+          disabled={pending}
+          {...fieldErrorProps(fieldErrors, "password", "password-hint")}
+        />
+        <span className="hint" id="password-hint">
+          {mode === "register" ? "Mínimo 8 caracteres." : ""}
+        </span>
+        <FieldError errors={fieldErrors} name="password" />
+      </div>
+      {error && (
+        <div id="form-error" role="alert" className="alert">
+          {error}
+        </div>
+      )}
+      <button className="button" disabled={pending}>
+        {pending ? "Guardando…" : mode === "login" ? "Entrar" : "Crear mi negocio"}
+      </button>
     </form>
   );
 }

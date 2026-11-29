@@ -10,8 +10,16 @@ const CATALOG_CACHE_SECONDS = 60;
 
 // Only what a public visitor may see: never cost, suggested price or owner data.
 export const publicProductSelect = {
-  id: true, reference: true, name: true, category: true, condition: true, defects: true,
-  description: true, photoPath: true, priceCents: true, status: true,
+  id: true,
+  reference: true,
+  name: true,
+  category: true,
+  condition: true,
+  defects: true,
+  description: true,
+  photoPath: true,
+  priceCents: true,
+  status: true,
 } as const;
 
 export function catalogTag(slug: string) {
@@ -25,10 +33,16 @@ export async function getCatalogPage(client: PrismaClient, slug: string, request
   const total = await client.product.count({ where });
   const totalPages = Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE));
   const page = Math.min(Math.max(1, requestedPage), totalPages);
-  const products = total === 0 ? [] : await client.product.findMany({
-    where, select: publicProductSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    skip: (page - 1) * CATALOG_PAGE_SIZE, take: CATALOG_PAGE_SIZE,
-  });
+  const products =
+    total === 0
+      ? []
+      : await client.product.findMany({
+          where,
+          select: publicProductSelect,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * CATALOG_PAGE_SIZE,
+          take: CATALOG_PAGE_SIZE,
+        });
   return { business: { name: business.name, slug: business.slug }, products, page, totalPages, total };
 }
 
@@ -37,8 +51,10 @@ export async function getCatalogPage(client: PrismaClient, slug: string, request
 // cold cache costs one database round instead of two.
 export const getCachedCatalogPage = cache((slug: string, page: number) =>
   unstable_cache(() => getCatalogPage(db, slug, page), ["catalog-page", slug, String(page)], {
-    tags: [catalogTag(slug)], revalidate: CATALOG_CACHE_SECONDS,
-  })());
+    tags: [catalogTag(slug)],
+    revalidate: CATALOG_CACHE_SECONDS,
+  })(),
+);
 
 /** Call after a committed write that changes which pieces are public. */
 export function invalidateCatalog(slug: string) {

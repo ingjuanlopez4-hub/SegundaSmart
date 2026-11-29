@@ -14,5 +14,10 @@ function appTimeZone() {
 }
 
 export function formatSaleDate(date: Date) {
-  return new Intl.DateTimeFormat("es-MX", { timeZone: appTimeZone(), day: "numeric", month: "numeric", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("es-MX", {
+    timeZone: appTimeZone(),
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+  }).format(date);
 }

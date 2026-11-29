@@ -36,7 +36,8 @@ export async function consumeRateLimit(scope: string, identifier: string, rule: 
       "resetAt" = CASE WHEN "RateLimit"."resetAt" <= ${current} THEN excluded."resetAt" ELSE "RateLimit"."resetAt" END
     RETURNING "count", "resetAt"`;
   // Expired rows are harmless (they reset on next use); prune them now and then.
-  if (Math.random() < 0.01) await db.rateLimit.deleteMany({ where: { resetAt: { lte: current } } }).catch(() => undefined);
+  if (Math.random() < 0.01)
+    await db.rateLimit.deleteMany({ where: { resetAt: { lte: current } } }).catch(() => undefined);
   const count = Number(rows[0].count);
   const retryAfterSeconds = Math.max(1, Math.ceil((Number(rows[0].resetAt) - now) / 1000));
   return { allowed: count <= rule.limit, retryAfterSeconds };
@@ -54,14 +55,19 @@ export async function clearRateLimit(scope: string, identifier: string) {
  * not per-email or per-user ones.
  */
 export function clientIp(request: Request) {
-  return request.headers.get("x-real-ip")?.trim()
-    || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    || "unknown";
+  return (
+    request.headers.get("x-real-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
 }
 
 export function tooManyRequests(retryAfterSeconds: number) {
   const minutes = Math.ceil(retryAfterSeconds / 60);
-  const response = apiError(`Demasiados intentos. Intenta de nuevo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`, 429);
+  const response = apiError(
+    `Demasiados intentos. Intenta de nuevo en ${minutes} ${minutes === 1 ? "minuto" : "minutos"}.`,
+    429,
+  );
   response.headers.set("Retry-After", String(retryAfterSeconds));
   return response;
 }

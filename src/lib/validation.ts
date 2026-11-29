@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { pesosToCents } from "./money";
 
-const money = z.string().trim().min(1, "Escribe un importe").transform(pesosToCents).pipe(
-  z.number().int().min(0, "El importe no puede ser negativo").max(100_000_000, "El importe es demasiado alto"),
-);
+const money = z
+  .string()
+  .trim()
+  .min(1, "Escribe un importe")
+  .transform(pesosToCents)
+  .pipe(z.number().int().min(0, "El importe no puede ser negativo").max(100_000_000, "El importe es demasiado alto"));
 
 export const businessSchema = z.object({
   name: z.string().trim().min(2, "Escribe el nombre del negocio").max(100, "Usa como máximo 100 caracteres"),
@@ -23,28 +26,30 @@ export const loginSchema = z.object({
 });
 
 const optionalDefects = z.preprocess(
-  (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
   z.string().trim().max(600, "Describe los defectos en menos de 600 caracteres").optional(),
 );
 
-export const productSchema = z.object({
-  name: z.string().trim().min(2, "Escribe el nombre del producto").max(120),
-  category: z.string().trim().min(2, "Escribe una categoría").max(60),
-  condition: z.enum(["Como nuevo", "Buen estado", "Con detalles"]),
-  defects: optionalDefects,
-  description: z.string().trim().min(10, "Agrega al menos 10 caracteres").max(1200),
-  cost: money,
-  price: money.pipe(z.number().positive("El precio debe ser mayor a cero")),
-  suggestedPrice: z.union([z.literal(""), money]).optional(),
-}).superRefine((product, context) => {
-  if (product.condition === "Con detalles" && !product.defects) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["defects"],
-      message: "Describe los defectos visibles de la pieza",
-    });
-  }
-});
+export const productSchema = z
+  .object({
+    name: z.string().trim().min(2, "Escribe el nombre del producto").max(120),
+    category: z.string().trim().min(2, "Escribe una categoría").max(60),
+    condition: z.enum(["Como nuevo", "Buen estado", "Con detalles"]),
+    defects: optionalDefects,
+    description: z.string().trim().min(10, "Agrega al menos 10 caracteres").max(1200),
+    cost: money,
+    price: money.pipe(z.number().positive("El precio debe ser mayor a cero")),
+    suggestedPrice: z.union([z.literal(""), money]).optional(),
+  })
+  .superRefine((product, context) => {
+    if (product.condition === "Con detalles" && !product.defects) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["defects"],
+        message: "Describe los defectos visibles de la pieza",
+      });
+    }
+  });
 
 export const aiSchema = z.object({
   name: z.string().trim().min(2).max(120),

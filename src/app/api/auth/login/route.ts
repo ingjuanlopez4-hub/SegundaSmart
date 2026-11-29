@@ -16,9 +16,12 @@ export async function POST(request: Request) {
       if (!attempt.allowed) return tooManyRequests(attempt.retryAfterSeconds);
     }
     const user = await db.user.findUnique({ where: { email: input.email } });
-    if (!user || !(await verifyPassword(input.password, user.passwordHash))) return apiError("Correo o contraseña incorrectos", 401);
+    if (!user || !(await verifyPassword(input.password, user.passwordHash)))
+      return apiError("Correo o contraseña incorrectos", 401);
     await clearRateLimit("login-email", input.email);
     await createSession(user.id);
     return Response.json({ ok: true });
-  } catch (error) { return handleApiError(error); }
+  } catch (error) {
+    return handleApiError(error);
+  }
 }

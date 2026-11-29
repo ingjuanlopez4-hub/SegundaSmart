@@ -1,7 +1,12 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ revalidateTag: vi.fn(() => { throw new Error("cache down"); }), unstable_cache: (fn: () => unknown) => fn }));
+vi.mock("next/cache", () => ({
+  revalidateTag: vi.fn(() => {
+    throw new Error("cache down");
+  }),
+  unstable_cache: (fn: () => unknown) => fn,
+}));
 
 import { CATALOG_PAGE_SIZE, catalogHref, getCatalogPage, invalidateCatalog } from "./public-catalog";
 import { getPublicProduct } from "./public-products";
@@ -12,9 +17,17 @@ let businessId: string;
 
 function piece(i: number, overrides: Record<string, unknown> = {}) {
   return {
-    businessId, reference: `PZ-${String(i).padStart(6, "0")}`, name: `Pieza ${i}`, category: "Hogar", condition: "Buen estado",
-    description: "Pieza de prueba del catálogo", photoPath: "/p.jpg", costCents: 1234, priceCents: 5000,
-    createdAt: new Date(Date.UTC(2026, 0, 1) + i * 60_000), ...overrides,
+    businessId,
+    reference: `PZ-${String(i).padStart(6, "0")}`,
+    name: `Pieza ${i}`,
+    category: "Hogar",
+    condition: "Buen estado",
+    description: "Pieza de prueba del catálogo",
+    photoPath: "/p.jpg",
+    costCents: 1234,
+    priceCents: 5000,
+    createdAt: new Date(Date.UTC(2026, 0, 1) + i * 60_000),
+    ...overrides,
   };
 }
 
@@ -63,7 +76,11 @@ describe("catálogo público paginado", () => {
 
   it("un fallo al invalidar no se propaga; los enlaces omiten la página 1", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    try { expect(() => invalidateCatalog("tienda")).not.toThrow(); } finally { log.mockRestore(); }
+    try {
+      expect(() => invalidateCatalog("tienda")).not.toThrow();
+    } finally {
+      log.mockRestore();
+    }
     expect(catalogHref("tienda", 1)).toBe("/catalogo/tienda");
     expect(catalogHref("tienda", 3)).toBe("/catalogo/tienda?pagina=3");
   });
@@ -92,6 +109,9 @@ describe("opciones del formulario de venta", () => {
 
   it("sin exceso de piezas no marca la lista como recortada", async () => {
     await prisma.product.createMany({ data: [piece(1), piece(2)] });
-    expect(await getSaleOptions(prisma, available())).toMatchObject({ truncated: false, products: [{ name: "Pieza 2" }, { name: "Pieza 1" }] });
+    expect(await getSaleOptions(prisma, available())).toMatchObject({
+      truncated: false,
+      products: [{ name: "Pieza 2" }, { name: "Pieza 1" }],
+    });
   });
 });

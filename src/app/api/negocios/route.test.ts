@@ -2,10 +2,14 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const cookie = vi.hoisted(() => ({ token: "" }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined, unstable_cache: (fn: () => unknown) => fn }));
-vi.mock("next/headers", () => ({ cookies: async () => ({
-  get: () => cookie.token ? { value: cookie.token } : undefined,
-  set: (_name: string, value: string) => { cookie.token = value; },
-}) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: () => (cookie.token ? { value: cookie.token } : undefined),
+    set: (_name: string, value: string) => {
+      cookie.token = value;
+    },
+  }),
+}));
 vi.mock("@/lib/db", async () => {
   const { PrismaClient } = await import("@prisma/client");
   return { db: new PrismaClient() };
@@ -20,9 +24,19 @@ import { GET as read, POST as select } from "./[id]/route";
 import { GET as qr } from "../productos/[id]/qr/route";
 import { POST as sell } from "../ventas/route";
 
-const request = (data: unknown) => new Request("http://localhost/api/negocios", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+const request = (data: unknown) =>
+  new Request("http://localhost/api/negocios", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
-const account = { name: "Propietaria QA", businessName: "Negocio original", email: "owner@example.test", password: "Local-password-QA!" };
+const account = {
+  name: "Propietaria QA",
+  businessName: "Negocio original",
+  email: "owner@example.test",
+  password: "Local-password-QA!",
+};
 let originalId: string;
 let ownerId: string;
 let ownerToken: string;
@@ -46,11 +60,22 @@ afterAll(() => db.$disconnect());
 
 describe("creación autenticada de negocio con SQLite y sesiones reales", () => {
   it("crea, asocia al propietario y persiste después de una nueva sesión; conserva acceso al negocio anterior", async () => {
-    const response = await create(request({ name: "  Segundo negocio  ", requestKey: crypto.randomUUID(), userId: "intruso", businessId: originalId }));
+    const response = await create(
+      request({
+        name: "  Segundo negocio  ",
+        requestKey: crypto.randomUUID(),
+        userId: "intruso",
+        businessId: originalId,
+      }),
+    );
     expect(response.status).toBe(201);
     const { id } = await response.json();
     expect(await db.business.findUniqueOrThrow({ where: { id } })).toMatchObject({ name: "Segundo negocio" });
-    expect(await db.businessOwnership.findUniqueOrThrow({ where: { userId_businessId: { userId: ownerId, businessId: id } } })).toMatchObject({ userId: ownerId });
+    expect(
+      await db.businessOwnership.findUniqueOrThrow({
+        where: { userId_businessId: { userId: ownerId, businessId: id } },
+      }),
+    ).toMatchObject({ userId: ownerId });
     cookie.token = "";
     expect((await login(request(account))).status).toBe(200);
     expect((await getCurrentUser())?.businessId).toBe(id);
@@ -62,13 +87,29 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
 
   it("rechaza consulta y selección por un usuario ajeno que conoce el ID; mantiene aisladas las piezas", async () => {
     const { id } = await (await create(request({ name: "Privado", requestKey: crypto.randomUUID() }))).json();
-    const piece = await db.product.create({ data: { businessId: id, reference: "PZ-PRIVATE", name: "Mesa", category: "Hogar", condition: "Buen estado", description: "Mesa de segunda mano", photoPath: "/test.jpg", costCents: 100, priceCents: 200 } });
-    expect((await register(request({ ...account, email: "other@example.test", businessName: "Ajeno" }))).status).toBe(201);
+    const piece = await db.product.create({
+      data: {
+        businessId: id,
+        reference: "PZ-PRIVATE",
+        name: "Mesa",
+        category: "Hogar",
+        condition: "Buen estado",
+        description: "Mesa de segunda mano",
+        photoPath: "/test.jpg",
+        costCents: 100,
+        priceCents: 200,
+      },
+    });
+    expect((await register(request({ ...account, email: "other@example.test", businessName: "Ajeno" }))).status).toBe(
+      201,
+    );
     const other = (await getCurrentUser())!;
     expect((await read(request({}), context(id))).status).toBe(404);
     expect((await select(request({ userId: ownerId }), context(id))).status).toBe(404);
     expect((await qr(request({}), context(piece.id))).status).toBe(404);
-    expect((await sell(request({ productId: piece.id, amount: "2", businessId: id, userId: ownerId }))).status).toBe(409);
+    expect((await sell(request({ productId: piece.id, amount: "2", businessId: id, userId: ownerId }))).status).toBe(
+      409,
+    );
     // Even claiming its own active business, another account cannot sell the piece.
     const foreign = await sell(request({ productId: piece.id, amount: "2", businessId: other.businessId }));
     expect(foreign.status).toBe(409);
@@ -82,7 +123,19 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
   });
 
   it("si otra pestaña cambia de negocio, una venta de la pestaña anterior se rechaza sin tocar ninguno", async () => {
-    const piece = await db.product.create({ data: { businessId: originalId, reference: "PZ-TABS", name: "Mesa", category: "Hogar", condition: "Buen estado", description: "Mesa de segunda mano", photoPath: "/test.jpg", costCents: 100, priceCents: 200 } });
+    const piece = await db.product.create({
+      data: {
+        businessId: originalId,
+        reference: "PZ-TABS",
+        name: "Mesa",
+        category: "Hogar",
+        condition: "Buen estado",
+        description: "Mesa de segunda mano",
+        photoPath: "/test.jpg",
+        costCents: 100,
+        priceCents: 200,
+      },
+    });
     // Tab B creates (and thereby selects) a second business; tab A still shows the original one.
     const { id: secondId } = await (await create(request({ name: "Segundo", requestKey: crypto.randomUUID() }))).json();
     expect((await getCurrentUser())?.businessId).toBe(secondId);
@@ -120,7 +173,10 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
   it("borra sesiones caducadas al iniciar sesión y al presentar una cookie caducada", async () => {
     const past = new Date(Date.now() - 60_000);
     await db.session.create({ data: { userId: ownerId, tokenHash: "caducada-antigua", expiresAt: past } });
-    await db.session.updateMany({ where: { userId: ownerId, tokenHash: { not: "caducada-antigua" } }, data: { expiresAt: past } });
+    await db.session.updateMany({
+      where: { userId: ownerId, tokenHash: { not: "caducada-antigua" } },
+      data: { expiresAt: past },
+    });
     expect(await getCurrentUser()).toBeNull();
     expect(await db.session.count({ where: { tokenHash: { not: "caducada-antigua" } } })).toBe(0);
     expect(await db.session.count()).toBe(1);
@@ -131,12 +187,15 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
     expect((await getCurrentUser())?.id).toBe(ownerId);
   });
 
-  it.each(["", " ", "a", "x".repeat(101), 123, null])("rechaza nombre inválido %j sin dejar filas incompletas", async (name) => {
-    expect((await create(request({ name, requestKey: crypto.randomUUID() }))).status).toBe(422);
-    expect(await db.business.count()).toBe(1);
-    expect(await db.businessOwnership.count()).toBe(1);
-    expect((await getCurrentUser())?.businessId).toBe(originalId);
-  });
+  it.each(["", " ", "a", "x".repeat(101), 123, null])(
+    "rechaza nombre inválido %j sin dejar filas incompletas",
+    async (name) => {
+      expect((await create(request({ name, requestKey: crypto.randomUUID() }))).status).toBe(422);
+      expect(await db.business.count()).toBe(1);
+      expect(await db.businessOwnership.count()).toBe(1);
+      expect((await getCurrentUser())?.businessId).toBe(originalId);
+    },
+  );
 
   it("rechaza JSON inválido y solicitud sin clave de idempotencia", async () => {
     expect((await create(new Request("http://localhost", { method: "POST", body: "{" }))).status).toBe(422);
@@ -167,7 +226,9 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
   });
 
   it("revierte negocio y propiedad si falla la selección; permite reintento", async () => {
-    await db.$executeRawUnsafe(`CREATE TRIGGER fail_business_selection BEFORE UPDATE OF businessId ON User BEGIN SELECT RAISE(ABORT, 'forced_selection_failure'); END`);
+    await db.$executeRawUnsafe(
+      `CREATE TRIGGER fail_business_selection BEFORE UPDATE OF businessId ON User BEGIN SELECT RAISE(ABORT, 'forced_selection_failure'); END`,
+    );
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const data = { name: "Atómico", requestKey: crypto.randomUUID() };
     try {

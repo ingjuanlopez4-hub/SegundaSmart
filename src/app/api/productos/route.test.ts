@@ -20,9 +20,17 @@ import { POST } from "./route";
 function productRequest(type: string, bytes: number[] | Uint8Array, overrides: Record<string, string> = {}) {
   const form = new FormData();
   for (const [key, value] of Object.entries({
-    name: "Silla", category: "Hogar", condition: "Buen estado", defects: "",
-    description: "Silla usada de madera", cost: "100", price: "180", businessId: "business-owned", ...overrides,
-  })) form.set(key, value);
+    name: "Silla",
+    category: "Hogar",
+    condition: "Buen estado",
+    defects: "",
+    description: "Silla usada de madera",
+    cost: "100",
+    price: "180",
+    businessId: "business-owned",
+    ...overrides,
+  }))
+    form.set(key, value);
   form.set("photo", new File([new Uint8Array(bytes)], "foto", { type }));
   return new Request("http://localhost/api/productos", { method: "POST", body: form });
 }
@@ -44,7 +52,7 @@ function pngChunk(type: string, data: Buffer) {
   let crc = 0xffffffff;
   for (const byte of body) {
     crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
   }
   const length = Buffer.alloc(4);
   length.writeUInt32BE(data.length);
@@ -78,8 +86,16 @@ function apngFixture(corruptSecondFrame: boolean) {
   const ihdr = pngChunk("IHDR", header);
   const end = pngChunk("IEND", Buffer.alloc(0));
   return {
-    bytes: Buffer.concat([signature, ihdr, pngChunk("acTL", animation), frameControl(0),
-      pngChunk("IDAT", firstFrame), frameControl(1), pngChunk("fdAT", Buffer.concat([sequence, secondFrame])), end]),
+    bytes: Buffer.concat([
+      signature,
+      ihdr,
+      pngChunk("acTL", animation),
+      frameControl(0),
+      pngChunk("IDAT", firstFrame),
+      frameControl(1),
+      pngChunk("fdAT", Buffer.concat([sequence, secondFrame])),
+      end,
+    ]),
     secondFramePng: Buffer.concat([signature, ihdr, pngChunk("IDAT", secondFrame), end]),
   };
 }
@@ -90,7 +106,9 @@ function storedPhoto(): Uint8Array {
 
 beforeAll(async () => {
   [png, jpeg, webp] = await Promise.all([
-    image(3, 2).png().toBuffer(), image(3, 2).jpeg().toBuffer(), image(3, 2).webp().toBuffer(),
+    image(3, 2).png().toBuffer(),
+    image(3, 2).jpeg().toBuffer(),
+    image(3, 2).webp().toBuffer(),
   ]);
 });
 
@@ -132,24 +150,34 @@ describe("validación de fotografías antes de efectos externos", () => {
     expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", expect.any(Uint8Array), extension);
     const stored = await sharp(storedPhoto()).metadata();
     expect([stored.format, stored.width, stored.height]).toEqual([type.slice(6), 3, 2]);
-    expect(mocks.createProduct).toHaveBeenCalledWith({ data: expect.objectContaining({
-      businessId: "business-owned", photoPath: "/photo.png", costCents: 10_000, priceCents: 18_000,
-    }) });
+    expect(mocks.createProduct).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        businessId: "business-owned",
+        photoPath: "/photo.png",
+        costCents: 10_000,
+        priceCents: 18_000,
+      }),
+    });
     expect(mocks.revalidateTag).toHaveBeenCalledWith("catalog:tienda-owned");
   });
 
-  it.each(["png", "jpeg", "webp"])("rechaza una imagen %s truncada aunque conserve cabecera y metadatos", async (format) => {
-    const original = format === "png" ? png : format === "jpeg" ? jpeg : webp;
-    const truncated = original.subarray(0, original.length - (format === "jpeg" ? 20 : 15));
-    const response = await POST(productRequest(`image/${format}`, truncated));
-    expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({ error: "El archivo no contiene una imagen válida" });
-    expect(mocks.storePhoto).not.toHaveBeenCalled();
-    expect(mocks.createProduct).not.toHaveBeenCalled();
-  });
+  it.each(["png", "jpeg", "webp"])(
+    "rechaza una imagen %s truncada aunque conserve cabecera y metadatos",
+    async (format) => {
+      const original = format === "png" ? png : format === "jpeg" ? jpeg : webp;
+      const truncated = original.subarray(0, original.length - (format === "jpeg" ? 20 : 15));
+      const response = await POST(productRequest(`image/${format}`, truncated));
+      expect(response.status).toBe(422);
+      expect(await response.json()).toEqual({ error: "El archivo no contiene una imagen válida" });
+      expect(mocks.storePhoto).not.toHaveBeenCalled();
+      expect(mocks.createProduct).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
-    ["image/jpeg", () => png], ["image/png", () => webp], ["image/webp", () => jpeg],
+    ["image/jpeg", () => png],
+    ["image/png", () => webp],
+    ["image/webp", () => jpeg],
   ] as const)("rechaza una imagen real con MIME falso %s", async (mime, fixture) => {
     const response = await POST(productRequest(mime, fixture()));
     expect(response.status).toBe(422);
@@ -168,7 +196,8 @@ describe("validación de fotografías antes de efectos externos", () => {
   it("rechaza WebP animado en lugar de validar solamente su primer fotograma", async () => {
     const pixels = Buffer.from([255, 0, 0, 0, 255, 0]);
     const bytes = await sharp(pixels, { raw: { width: 1, height: 2, channels: 3, pageHeight: 1 } })
-      .webp({ loop: 0, delay: [100, 100] }).toBuffer();
+      .webp({ loop: 0, delay: [100, 100] })
+      .toBuffer();
     expect((await sharp(bytes).metadata()).pages).toBe(2);
     const response = await POST(productRequest("image/webp", bytes));
     expect(response.status).toBe(422);
@@ -220,7 +249,11 @@ describe("validación de fotografías antes de efectos externos", () => {
     expect(mocks.createProduct).not.toHaveBeenCalled();
   });
 
-  it.each([[8193, 1], [1, 8193], [4097, 4096]])("rechaza dimensiones excesivas %i × %i en un PNG real comprimido", async (width, height) => {
+  it.each([
+    [8193, 1],
+    [1, 8193],
+    [4097, 4096],
+  ])("rechaza dimensiones excesivas %i × %i en un PNG real comprimido", async (width, height) => {
     const bytes = await image(width, height).png().toBuffer();
     expect(bytes.length).toBeLessThan(5 * 1024 * 1024);
     const response = await POST(productRequest("image/png", bytes));
@@ -229,7 +262,10 @@ describe("validación de fotografías antes de efectos externos", () => {
     expect(mocks.createProduct).not.toHaveBeenCalled();
   });
 
-  it.each([[8192, 1], [4096, 4096]])("acepta el límite de dimensiones/píxeles %i × %i", async (width, height) => {
+  it.each([
+    [8192, 1],
+    [4096, 4096],
+  ])("acepta el límite de dimensiones/píxeles %i × %i", async (width, height) => {
     const bytes = await image(width, height).png().toBuffer();
     const response = await POST(productRequest("image/png", bytes));
     expect(response.status).toBe(201);
@@ -241,13 +277,19 @@ describe("validación de fotografías antes de efectos externos", () => {
   it.each([
     ["otro negocio", { businessId: "business-other" }],
     ["sin negocio", { businessId: "" }],
-  ] as const)("rechaza con 409 si el negocio activo cambió (%s), sin procesar ni guardar", async (_label, overrides) => {
-    const response = await POST(productRequest("image/png", png, overrides));
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: expect.stringMatching(/Cambiaste de negocio/), code: "BUSINESS_CHANGED" });
-    expect(mocks.storePhoto).not.toHaveBeenCalled();
-    expect(mocks.createProduct).not.toHaveBeenCalled();
-  });
+  ] as const)(
+    "rechaza con 409 si el negocio activo cambió (%s), sin procesar ni guardar",
+    async (_label, overrides) => {
+      const response = await POST(productRequest("image/png", png, overrides));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: expect.stringMatching(/Cambiaste de negocio/),
+        code: "BUSINESS_CHANGED",
+      });
+      expect(mocks.storePhoto).not.toHaveBeenCalled();
+      expect(mocks.createProduct).not.toHaveBeenCalled();
+    },
+  );
 
   it("no procesa ni almacena fotografías sin sesión", async () => {
     mocks.requireApiUser.mockResolvedValue(null);
@@ -320,22 +362,29 @@ describe("eliminación de metadatos en el servidor", () => {
     IFD3: { GPSLatitudeRef: "N", GPSLatitude: "19/1 25/1 0/1", GPSLongitudeRef: "W", GPSLongitude: "99/1 8/1 0/1" },
   };
 
-  it.each(["jpeg", "webp", "png"] as const)("guarda %s sin EXIF/GPS ni XMP aunque el cliente los envíe", async (format) => {
-    const bytes = await image(3, 2).withExif(exif).withXmp(
-      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>',
-    ).toFormat(format).toBuffer();
-    const sent = await sharp(bytes).metadata();
-    expect(sent.exif).toBeDefined();
-    expect(Buffer.from(bytes).includes("Secret Model")).toBe(true);
+  it.each(["jpeg", "webp", "png"] as const)(
+    "guarda %s sin EXIF/GPS ni XMP aunque el cliente los envíe",
+    async (format) => {
+      const bytes = await image(3, 2)
+        .withExif(exif)
+        .withXmp(
+          '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>',
+        )
+        .toFormat(format)
+        .toBuffer();
+      const sent = await sharp(bytes).metadata();
+      expect(sent.exif).toBeDefined();
+      expect(Buffer.from(bytes).includes("Secret Model")).toBe(true);
 
-    const response = await POST(productRequest(`image/${format}`, bytes));
-    expect(response.status).toBe(201);
-    const stored = await sharp(storedPhoto()).metadata();
-    expect(stored.format).toBe(format);
-    expect(stored.exif).toBeUndefined();
-    expect(stored.xmp).toBeUndefined();
-    expect(Buffer.from(storedPhoto()).includes("Secret Model")).toBe(false);
-  });
+      const response = await POST(productRequest(`image/${format}`, bytes));
+      expect(response.status).toBe(201);
+      const stored = await sharp(storedPhoto()).metadata();
+      expect(stored.format).toBe(format);
+      expect(stored.exif).toBeUndefined();
+      expect(stored.xmp).toBeUndefined();
+      expect(Buffer.from(storedPhoto()).includes("Secret Model")).toBe(false);
+    },
+  );
 
   it("aplica la orientación EXIF a los píxeles antes de descartarla", async () => {
     // Orientation 6 = rotate 90° clockwise to display; a 3×2 sensor image shows as 2×3.

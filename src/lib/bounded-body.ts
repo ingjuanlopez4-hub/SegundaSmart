@@ -24,6 +24,9 @@ export async function readBoundedFormData(request: Request, maxBytes: number) {
   }
   const body = new Uint8Array(total);
   let offset = 0;
-  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   return new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
 }

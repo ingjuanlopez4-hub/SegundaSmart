@@ -11,8 +11,18 @@ function multipart(size: number) {
 // A body streamed without Content-Length, like chunked transfer encoding.
 async function chunked(request: Request) {
   const bytes = new Uint8Array(await request.arrayBuffer());
-  const stream = new ReadableStream<Uint8Array>({ start(c) { for (let i = 0; i < bytes.length; i += 1024) c.enqueue(bytes.slice(i, i + 1024)); c.close(); } });
-  return new Request("http://x", { method: "POST", body: stream, headers: { "content-type": request.headers.get("content-type")! }, duplex: "half" } as RequestInit);
+  const stream = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (let i = 0; i < bytes.length; i += 1024) c.enqueue(bytes.slice(i, i + 1024));
+      c.close();
+    },
+  });
+  return new Request("http://x", {
+    method: "POST",
+    body: stream,
+    headers: { "content-type": request.headers.get("content-type")! },
+    duplex: "half",
+  } as RequestInit);
 }
 
 describe("readBoundedFormData", () => {

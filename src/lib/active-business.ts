@@ -1,6 +1,7 @@
 // Shared by API routes and client forms: keep this module free of server-only imports.
 export const BUSINESS_CHANGED = "BUSINESS_CHANGED";
-export const businessChangedMessage = "Cambiaste de negocio en otra pestaña o dispositivo. Recarga la página para seguir con el negocio activo; no se guardó nada.";
+export const businessChangedMessage =
+  "Cambiaste de negocio en otra pestaña o dispositivo. Recarga la página para seguir con el negocio activo; no se guardó nada.";
 
 /**
  * The active business lives on the account (`User.businessId`) and is shared by

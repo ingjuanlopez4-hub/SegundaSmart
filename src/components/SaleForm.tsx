@@ -6,11 +6,20 @@ import { BUSINESS_CHANGED } from "@/lib/active-business";
 import { formatMoney } from "@/lib/money";
 import { saleSchema } from "@/lib/validation";
 
-type SaleProduct = { id: string; reference: string; name: string; category: string; priceCents: number; costCents: number };
+type SaleProduct = {
+  id: string;
+  reference: string;
+  name: string;
+  category: string;
+  priceCents: number;
+  costCents: number;
+};
 type SaleFormProps = { businessId: string; products: SaleProduct[]; initialId?: string };
 
 export function SaleForm(props: SaleFormProps) {
-  return <SaleEntry key={`${props.initialId ?? ""}:${props.products.map((product) => product.id).join(",")}`} {...props} />;
+  return (
+    <SaleEntry key={`${props.initialId ?? ""}:${props.products.map((product) => product.id).join(",")}`} {...props} />
+  );
 }
 
 function SaleEntry({ businessId, products, initialId }: SaleFormProps) {
@@ -41,11 +50,23 @@ function SaleEntry({ businessId, products, initialId }: SaleFormProps) {
       return;
     }
     const selected = products.find((item) => item.id === selectedId);
-    if (!selected || !window.confirm(`Registrar la venta de “${selected.name}” por $${amount} MXN? Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}. Esta pieza dejará de aparecer en el catálogo.`)) return;
+    if (
+      !selected ||
+      !window.confirm(
+        `Registrar la venta de “${selected.name}” por $${amount} MXN? Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}. Esta pieza dejará de aparecer en el catálogo.`,
+      )
+    )
+      return;
     saving.current = true;
-    setPending(true); setError(""); setSuccess("");
+    setPending(true);
+    setError("");
+    setSuccess("");
     try {
-      const response = await fetch("/api/ventas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(data.entries())) });
+      const response = await fetch("/api/ventas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(data.entries())),
+      });
       const result = (await response.json()) as { error?: string; code?: string };
       if (!response.ok) {
         // Another tab switched business: the piece may be fine, so keep the form.
@@ -65,18 +86,91 @@ function SaleEntry({ businessId, products, initialId }: SaleFormProps) {
       setSuccess("Venta registrada. La pieza ya no aparece en el catálogo público.");
       router.push("/app/ventas?venta=1");
       router.refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo registrar la venta"); saving.current = false; setPending(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo registrar la venta");
+      saving.current = false;
+      setPending(false);
+    }
   }
 
-  if (availableProducts.length === 0) return <section className="panel"><h2>No hay piezas disponibles</h2><p className="muted">Las piezas vendidas no pueden venderse de nuevo. Agrega inventario para registrar otra venta.</p></section>;
-  return <form className="sale-form stack" onSubmit={submit}><input type="hidden" name="businessId" value={businessId} />
-    {initialId && !initial && <div className="alert" role="status">La pieza del enlace ya no está disponible. Elige otra pieza para continuar.</div>}
-    <div className="field"><label htmlFor="productId">Pieza disponible</label><select id="productId" name="productId" required disabled={pending} value={selectedId} onChange={(event) => { setSelectedId(event.target.value); setError(""); const product = availableProducts.find((item) => item.id === event.target.value); if (product) setAmount((product.priceCents / 100).toFixed(2)); }}><option value="" disabled>Elige una pieza disponible</option>{availableProducts.map((product) => <option key={product.id} value={product.id}>{product.reference} · {product.name} · {product.category} · ${(product.priceCents / 100).toFixed(2)}</option>)}</select></div>
-    <div className="field"><label htmlFor="amount">Importe final (MXN)</label><input id="amount" name="amount" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required disabled={pending} value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
-    <div className="estimate-note" aria-live="polite"><span>Ganancia estimada</span><strong>{estimatedProfit === null ? "Completa el importe" : formatMoney(estimatedProfit)}</strong><small>Importe final menos costo; no incluye otros gastos.</small></div>
-    {error && <div className="alert" role="alert">{error}</div>}{success && <div className="alert success" role="status">{success}</div>}
-    <button className="button" disabled={pending}>{pending ? "Registrando venta…" : "Registrar venta"}</button>
-  </form>;
+  if (availableProducts.length === 0)
+    return (
+      <section className="panel">
+        <h2>No hay piezas disponibles</h2>
+        <p className="muted">
+          Las piezas vendidas no pueden venderse de nuevo. Agrega inventario para registrar otra venta.
+        </p>
+      </section>
+    );
+  return (
+    <form className="sale-form stack" onSubmit={submit}>
+      <input type="hidden" name="businessId" value={businessId} />
+      {initialId && !initial && (
+        <div className="alert" role="status">
+          La pieza del enlace ya no está disponible. Elige otra pieza para continuar.
+        </div>
+      )}
+      <div className="field">
+        <label htmlFor="productId">Pieza disponible</label>
+        <select
+          id="productId"
+          name="productId"
+          required
+          disabled={pending}
+          value={selectedId}
+          onChange={(event) => {
+            setSelectedId(event.target.value);
+            setError("");
+            const product = availableProducts.find((item) => item.id === event.target.value);
+            if (product) setAmount((product.priceCents / 100).toFixed(2));
+          }}
+        >
+          <option value="" disabled>
+            Elige una pieza disponible
+          </option>
+          {availableProducts.map((product) => (
+            <option key={product.id} value={product.id}>
+              {product.reference} · {product.name} · {product.category} · ${(product.priceCents / 100).toFixed(2)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="amount">Importe final (MXN)</label>
+        <input
+          id="amount"
+          name="amount"
+          type="number"
+          inputMode="decimal"
+          min="0.01"
+          max="1000000"
+          step="0.01"
+          required
+          disabled={pending}
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+        />
+      </div>
+      <div className="estimate-note" aria-live="polite">
+        <span>Ganancia estimada</span>
+        <strong>{estimatedProfit === null ? "Completa el importe" : formatMoney(estimatedProfit)}</strong>
+        <small>Importe final menos costo; no incluye otros gastos.</small>
+      </div>
+      {error && (
+        <div className="alert" role="alert">
+          {error}
+        </div>
+      )}
+      {success && (
+        <div className="alert success" role="status">
+          {success}
+        </div>
+      )}
+      <button className="button" disabled={pending}>
+        {pending ? "Registrando venta…" : "Registrar venta"}
+      </button>
+    </form>
+  );
 }
 
 function toCents(value: string): number | null {

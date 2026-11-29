@@ -14,7 +14,9 @@ self.onmessage = async (event: MessageEvent<File>) => {
     // axes avoids upscaling even when EXIF swaps the dimensions.
     bitmap = await createImageBitmap(file, {
       imageOrientation: "from-image",
-      ...(Math.max(width, height) > 2048 ? { resizeWidth: Math.min(width, height, 2048), resizeQuality: "high" as const } : {}),
+      ...(Math.max(width, height) > 2048
+        ? { resizeWidth: Math.min(width, height, 2048), resizeQuality: "high" as const }
+        : {}),
     });
     const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
     let outputWidth = Math.max(1, Math.round(bitmap.width * scale));
@@ -33,8 +35,10 @@ self.onmessage = async (event: MessageEvent<File>) => {
         // Avoid inflating small JPEGs at a higher encoder quality than needed.
         // Keep the useful-quality floor; very tiny PNGs may still have greater
         // JPEG container overhead after metadata removal/format normalization.
-        if (blob.size > 0 && blob.size <= PHOTO_TARGET_BYTES
-          && (blob.size <= file.size || quality === 0.64)) { self.postMessage({ blob }); return; }
+        if (blob.size > 0 && blob.size <= PHOTO_TARGET_BYTES && (blob.size <= file.size || quality === 0.64)) {
+          self.postMessage({ blob });
+          return;
+        }
       }
       canvas.width = canvas.height = 1;
       outputWidth = Math.max(1, Math.floor(outputWidth * 0.75));
@@ -42,7 +46,9 @@ self.onmessage = async (event: MessageEvent<File>) => {
     }
     throw new Error("No se pudo reducir la foto con calidad útil. Elige otra de menor resolución.");
   } catch (error) {
-    self.postMessage({ error: error instanceof Error ? error.message : "No se pudo leer la foto. Elige otra de menor resolución." });
+    self.postMessage({
+      error: error instanceof Error ? error.message : "No se pudo leer la foto. Elige otra de menor resolución.",
+    });
   } finally {
     bitmap?.close();
     if (canvas) canvas.width = canvas.height = 1;

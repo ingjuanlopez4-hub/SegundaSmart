@@ -46,13 +46,23 @@ async function isValidPhoto(bytes: Uint8Array, mime: keyof typeof imageTypes) {
   const decoder = sharp(bytes, { failOn: "warning", limitInputPixels: maxPhotoPixels });
   try {
     const metadata = await decoder.metadata();
-    if (`image/${metadata.format}` !== mime || !metadata.width || !metadata.height
-      || metadata.width > maxPhotoDimension || metadata.height > maxPhotoDimension
-      || metadata.width * metadata.height > maxPhotoPixels || (metadata.pages ?? 1) !== 1) return false;
+    if (
+      `image/${metadata.format}` !== mime ||
+      !metadata.width ||
+      !metadata.height ||
+      metadata.width > maxPhotoDimension ||
+      metadata.height > maxPhotoDimension ||
+      metadata.width * metadata.height > maxPhotoPixels ||
+      (metadata.pages ?? 1) !== 1
+    )
+      return false;
     // libpng can decode pixels even when the final IEND chunk is missing.
     const pngEnd = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
-    if (metadata.format === "png" && (!hasStaticPngChunks(bytes)
-      || !pngEnd.every((byte, index) => bytes[bytes.length - 12 + index] === byte))) return false;
+    if (
+      metadata.format === "png" &&
+      (!hasStaticPngChunks(bytes) || !pngEnd.every((byte, index) => bytes[bytes.length - 12 + index] === byte))
+    )
+      return false;
     // metadata() only reads headers. Consume every decoded pixel to detect corrupt/truncated data.
     await decoder.raw().toBuffer();
     return true;
@@ -87,31 +97,49 @@ export async function POST(request: Request) {
     if (businessChanged) return businessChanged;
     // Cheap checks first: text fields and photo metadata before any decoding.
     const input = productSchema.parse({
-      name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects"),
-      description: form.get("description"), cost: form.get("cost"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
+      name: form.get("name"),
+      category: form.get("category"),
+      condition: form.get("condition"),
+      defects: form.get("defects"),
+      description: form.get("description"),
+      cost: form.get("cost"),
+      price: form.get("price"),
+      suggestedPrice: form.get("suggestedPrice") ?? "",
     });
     const photo = form.get("photo");
     if (!(photo instanceof File)) return apiError("Agrega una fotografía", 422);
-    if (!Object.prototype.hasOwnProperty.call(imageTypes, photo.type)) return apiError("La foto debe ser JPG, PNG o WebP", 422);
+    if (!Object.prototype.hasOwnProperty.call(imageTypes, photo.type))
+      return apiError("La foto debe ser JPG, PNG o WebP", 422);
     if (photo.size === 0 || photo.size > maxPhotoBytes) return apiError("La foto debe pesar menos de 5 MB", 422);
     const bytes = new Uint8Array(await photo.arrayBuffer());
     const mime = photo.type as keyof typeof imageTypes;
-    const cleanBytes = await photoWork.run(async () => await isValidPhoto(bytes, mime) ? sanitizePhoto(bytes, mime) : null);
+    const cleanBytes = await photoWork.run(async () =>
+      (await isValidPhoto(bytes, mime)) ? sanitizePhoto(bytes, mime) : null,
+    );
     if (!cleanBytes) return apiError("El archivo no contiene una imagen válida", 422);
     const photoStorage = await storeProductPhoto(user.businessId, cleanBytes, imageTypes[mime]);
     removeSavedPhoto = photoStorage.remove;
     let product: Awaited<ReturnType<typeof db.product.create>> | null = null;
     for (let attempt = 0; attempt < 5 && !product; attempt += 1) {
       try {
-        product = await db.product.create({ data: {
-          businessId: user.businessId, reference: generateProductReference(), name: input.name,
-          category: input.category, condition: input.condition, defects: input.defects,
-          description: input.description, costCents: input.cost, priceCents: input.price,
-          suggestedCents: typeof input.suggestedPrice === "number" ? input.suggestedPrice : null,
-          photoPath: photoStorage.url,
-        } });
+        product = await db.product.create({
+          data: {
+            businessId: user.businessId,
+            reference: generateProductReference(),
+            name: input.name,
+            category: input.category,
+            condition: input.condition,
+            defects: input.defects,
+            description: input.description,
+            costCents: input.cost,
+            priceCents: input.price,
+            suggestedCents: typeof input.suggestedPrice === "number" ? input.suggestedPrice : null,
+            photoPath: photoStorage.url,
+          },
+        });
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002" || attempt === 4) throw error;
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002" || attempt === 4)
+          throw error;
       }
     }
     if (!product) throw new Error("No se pudo generar una referencia única");

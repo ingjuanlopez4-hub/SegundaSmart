@@ -3,7 +3,9 @@ import { BusyError, createSemaphore } from "./semaphore";
 
 function deferred() {
   let resolve!: () => void;
-  const promise = new Promise<void>((r) => { resolve = r; });
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
   return { promise, resolve };
 }
 
@@ -11,8 +13,16 @@ describe("createSemaphore", () => {
   it("ejecuta como máximo N tareas a la vez, encola las siguientes y rechaza al llenarse la cola", async () => {
     const sem = createSemaphore(2, 1);
     const gates = [deferred(), deferred(), deferred()];
-    let running = 0; let peak = 0;
-    const task = (i: number) => sem.run(async () => { running += 1; peak = Math.max(peak, running); await gates[i].promise; running -= 1; return i; });
+    let running = 0;
+    let peak = 0;
+    const task = (i: number) =>
+      sem.run(async () => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await gates[i].promise;
+        running -= 1;
+        return i;
+      });
     const results = [task(0), task(1), task(2)];
     await Promise.resolve();
     expect([sem.active, sem.queued]).toEqual([2, 1]);
@@ -25,7 +35,11 @@ describe("createSemaphore", () => {
 
   it("libera el turno aunque la tarea falle", async () => {
     const sem = createSemaphore(1, 0);
-    await expect(sem.run(async () => { throw new Error("boom"); })).rejects.toThrow("boom");
+    await expect(
+      sem.run(async () => {
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
     expect(await sem.run(async () => "ok")).toBe("ok");
   });
 });

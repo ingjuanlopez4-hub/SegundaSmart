@@ -10,23 +10,35 @@ export function createSemaphore(maxActive: number, maxQueued: number) {
   const queue: Array<() => void> = [];
 
   async function acquire() {
-    if (active < maxActive) { active += 1; return; }
+    if (active < maxActive) {
+      active += 1;
+      return;
+    }
     if (queue.length >= maxQueued) throw new BusyError("busy");
     await new Promise<void>((resolve) => queue.push(resolve));
   }
 
   function release() {
     const next = queue.shift();
-    if (next) next(); // Hand the slot over directly; `active` stays the same.
+    if (next)
+      next(); // Hand the slot over directly; `active` stays the same.
     else active -= 1;
   }
 
   return {
     async run<T>(task: () => Promise<T>): Promise<T> {
       await acquire();
-      try { return await task(); } finally { release(); }
+      try {
+        return await task();
+      } finally {
+        release();
+      }
     },
-    get active() { return active; },
-    get queued() { return queue.length; },
+    get active() {
+      return active;
+    },
+    get queued() {
+      return queue.length;
+    },
   };
 }

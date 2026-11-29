@@ -3,7 +3,8 @@ import nextConfig from "../../next.config.mjs";
 import { securityHeaders } from "../../security-headers.mjs";
 
 const asMap = (dev: boolean) => Object.fromEntries(securityHeaders({ dev }).map(({ key, value }) => [key, value]));
-const directives = (csp: string) => Object.fromEntries(csp.split("; ").map((d) => [d.split(" ")[0], d.split(" ").slice(1)]));
+const directives = (csp: string) =>
+  Object.fromEntries(csp.split("; ").map((d) => [d.split(" ")[0], d.split(" ").slice(1)]));
 
 describe("cabeceras de seguridad", () => {
   it("se aplican a todas las rutas y ocultan X-Powered-By", async () => {
@@ -36,7 +37,9 @@ describe("cabeceras de seguridad", () => {
   it("permite lo que la app usa: vista previa blob:, fotos de Blob y cámara propia para el escáner", () => {
     const headers = asMap(false);
     const csp = directives(headers["Content-Security-Policy"]);
-    expect(csp["img-src"]).toEqual(expect.arrayContaining(["blob:", "data:", "https://*.public.blob.vercel-storage.com"]));
+    expect(csp["img-src"]).toEqual(
+      expect.arrayContaining(["blob:", "data:", "https://*.public.blob.vercel-storage.com"]),
+    );
     expect(csp["worker-src"]).toContain("'self'");
     expect(headers["Permissions-Policy"]).toMatch(/camera=\(self\)/);
     expect(headers["Permissions-Policy"]).toMatch(/geolocation=\(\)/);

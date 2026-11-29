@@ -70,7 +70,11 @@ export async function getCurrentUser() {
   if (ownedBusinesses.some((owned) => owned.businessId === user.businessId)) return user;
   const fallback = ownedBusinesses[0];
   if (!fallback) return null;
-  return db.user.update({ where: { id: user.id }, data: { businessId: fallback.businessId }, include: { business: true } });
+  return db.user.update({
+    where: { id: user.id },
+    data: { businessId: fallback.businessId },
+    include: { business: true },
+  });
 }
 
 export async function requireUser() {

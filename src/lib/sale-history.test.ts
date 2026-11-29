@@ -1,12 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import {
-  getSalesMetrics,
-  getSalesPage,
-  parseSalesPage,
-  SALES_PAGE_SIZE,
-  salesHref,
-} from "./sale-history";
+import { getSalesMetrics, getSalesPage, parseSalesPage, SALES_PAGE_SIZE, salesHref } from "./sale-history";
 
 const prisma = new PrismaClient();
 
@@ -63,17 +57,9 @@ describe("historial y métricas de ventas", () => {
     const metrics = await getSalesMetrics(prisma, business.id);
     expect(metrics).toEqual({ count: 51, revenue: 103_275, profit: 51_000 });
 
-    const pages = await Promise.all(
-      [1, 2, 3].map((page) =>
-        getSalesPage(prisma, business.id, page, metrics.count),
-      ),
-    );
+    const pages = await Promise.all([1, 2, 3].map((page) => getSalesPage(prisma, business.id, page, metrics.count)));
     const ids = pages.flatMap((result) => result.sales.map((sale) => sale.id));
-    expect(pages.map((result) => result.sales.length)).toEqual([
-      SALES_PAGE_SIZE,
-      SALES_PAGE_SIZE,
-      11,
-    ]);
+    expect(pages.map((result) => result.sales.length)).toEqual([SALES_PAGE_SIZE, SALES_PAGE_SIZE, 11]);
     expect(pages[2]).toMatchObject({ page: 3, totalPages: 3 });
     expect(new Set(ids).size).toBe(51);
   });
@@ -113,7 +99,9 @@ describe("historial y métricas de ventas", () => {
 
 describe("salesHref", () => {
   it("conserva la pieza seleccionada y la búsqueda al paginar", () => {
-    expect(salesHref(2, { producto: "cabc123", query: "silla roja" })).toBe("/app/ventas?producto=cabc123&q=silla+roja&pagina=2");
+    expect(salesHref(2, { producto: "cabc123", query: "silla roja" })).toBe(
+      "/app/ventas?producto=cabc123&q=silla+roja&pagina=2",
+    );
     expect(salesHref(3, { producto: ["cfirst", "csecond"] })).toBe("/app/ventas?producto=cfirst&pagina=3");
   });
 
