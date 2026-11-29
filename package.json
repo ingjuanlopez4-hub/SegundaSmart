@@ -13,7 +13,8 @@
     "db:generate": "prisma generate",
     "db:init:turso": "node --env-file=.env.local scripts/init-turso.mjs",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@libsql/client": "0.8.1",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "22.16.5",
     "@types/qrcode": "1.5.5",
     "@types/react": "19.1.8",
