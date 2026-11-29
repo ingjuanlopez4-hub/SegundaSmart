@@ -100,9 +100,6 @@ p {
   white-space: nowrap;
   border: 0;
 }
-.direction-contract {
-  display: contents;
-}
 .container,
 .page-content {
   width: min(100% - 2rem, 1160px);

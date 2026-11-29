@@ -8,14 +8,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   return (
     <>
-      <div
-        className="direction-contract"
-        aria-hidden="true"
-        dangerouslySetInnerHTML={{
-          __html:
-            "<!-- THESIS: Un mostrador digital conecta cada hallazgo con su proxima venta; la tarea precede al adorno. OWN-WORLD: Verde bosque, menta clara y blanco; tipografia humanista, fotografias completas, controles suaves y cifras tabulares. STORY: Revisar disponibilidad, registrar una pieza, vender o compartir el catalogo desde un mismo espacio. FIRST VIEWPORT: Encabezado compacto con alta, balance acumulado y lista de piezas reales junto al acceso al catalogo. FORM: Mostrador de tienda de barrio, candidato cuatro, lista operativa y escaparate lateral; seed 3dd0c398. -->",
-        }}
-      />
       <div className="app-shell">
         <aside className="app-rail">
           <Brand />
