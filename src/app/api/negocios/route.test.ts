@@ -68,12 +68,31 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
     expect((await select(request({ userId: ownerId }), context(id))).status).toBe(404);
     expect((await qr(request({}), context(piece.id))).status).toBe(404);
     expect((await sell(request({ productId: piece.id, amount: "2", businessId: id, userId: ownerId }))).status).toBe(409);
+    // Even claiming its own active business, another account cannot sell the piece.
+    const foreign = await sell(request({ productId: piece.id, amount: "2", businessId: other.businessId }));
+    expect(foreign.status).toBe(409);
+    expect(await foreign.json()).toEqual({ error: "El producto ya fue vendido o no existe" });
     expect(await db.sale.count()).toBe(0);
     expect((await db.product.findUniqueOrThrow({ where: { id: piece.id } })).status).toBe("AVAILABLE");
     expect((await getCurrentUser())?.businessId).toBe(other.businessId);
     cookie.token = ownerToken;
     expect((await read(request({}), context(id))).status).toBe(200);
     expect((await getCurrentUser())?.businessId).toBe(id);
+  });
+
+  it("si otra pestaña cambia de negocio, una venta de la pestaña anterior se rechaza sin tocar ninguno", async () => {
+    const piece = await db.product.create({ data: { businessId: originalId, reference: "PZ-TABS", name: "Mesa", category: "Hogar", condition: "Buen estado", description: "Mesa de segunda mano", photoPath: "/test.jpg", costCents: 100, priceCents: 200 } });
+    // Tab B creates (and thereby selects) a second business; tab A still shows the original one.
+    const { id: secondId } = await (await create(request({ name: "Segundo", requestKey: crypto.randomUUID() }))).json();
+    expect((await getCurrentUser())?.businessId).toBe(secondId);
+    const stale = await sell(request({ productId: piece.id, amount: "2", businessId: originalId }));
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ code: "BUSINESS_CHANGED" });
+    expect(await db.sale.count()).toBe(0);
+    expect((await db.product.findUniqueOrThrow({ where: { id: piece.id } })).status).toBe("AVAILABLE");
+    // After reloading on the original business, the same sale succeeds.
+    expect((await select(request({}), context(originalId))).status).toBe(200);
+    expect((await sell(request({ productId: piece.id, amount: "2", businessId: originalId }))).status).toBe(201);
   });
 
   it.each(["", " ", "a", "x".repeat(101), 123, null])("rechaza nombre inválido %j sin dejar filas incompletas", async (name) => {

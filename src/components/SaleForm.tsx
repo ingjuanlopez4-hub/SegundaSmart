@@ -2,17 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { BUSINESS_CHANGED } from "@/lib/active-business";
 import { formatMoney } from "@/lib/money";
 import { saleSchema } from "@/lib/validation";
 
 type SaleProduct = { id: string; reference: string; name: string; category: string; priceCents: number; costCents: number };
-type SaleFormProps = { products: SaleProduct[]; initialId?: string };
+type SaleFormProps = { businessId: string; products: SaleProduct[]; initialId?: string };
 
 export function SaleForm(props: SaleFormProps) {
   return <SaleEntry key={`${props.initialId ?? ""}:${props.products.map((product) => product.id).join(",")}`} {...props} />;
 }
 
-function SaleEntry({ products, initialId }: SaleFormProps) {
+function SaleEntry({ businessId, products, initialId }: SaleFormProps) {
   const router = useRouter();
   const initial = initialId ? products.find((item) => item.id === initialId) : products[0];
   const [amount, setAmount] = useState(initial ? (initial.priceCents / 100).toFixed(2) : "");
@@ -45,8 +46,10 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
     setPending(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/ventas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(data.entries())) });
-      const result = (await response.json()) as { error?: string };
+      const result = (await response.json()) as { error?: string; code?: string };
       if (!response.ok) {
+        // Another tab switched business: the piece may be fine, so keep the form.
+        if (result.code === BUSINESS_CHANGED) throw new Error(result.error);
         if (response.status === 409) {
           setUnavailableIds((ids) => [...ids, selected.id]);
           setSelectedId("");
@@ -66,7 +69,7 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
   }
 
   if (availableProducts.length === 0) return <section className="panel"><h2>No hay piezas disponibles</h2><p className="muted">Las piezas vendidas no pueden venderse de nuevo. Agrega inventario para registrar otra venta.</p></section>;
-  return <form className="sale-form stack" onSubmit={submit}>
+  return <form className="sale-form stack" onSubmit={submit}><input type="hidden" name="businessId" value={businessId} />
     {initialId && !initial && <div className="alert" role="status">La pieza del enlace ya no está disponible. Elige otra pieza para continuar.</div>}
     <div className="field"><label htmlFor="productId">Pieza disponible</label><select id="productId" name="productId" required disabled={pending} value={selectedId} onChange={(event) => { setSelectedId(event.target.value); setError(""); const product = availableProducts.find((item) => item.id === event.target.value); if (product) setAmount((product.priceCents / 100).toFixed(2)); }}><option value="" disabled>Elige una pieza disponible</option>{availableProducts.map((product) => <option key={product.id} value={product.id}>{product.reference} · {product.name} · {product.category} · ${(product.priceCents / 100).toFixed(2)}</option>)}</select></div>
     <div className="field"><label htmlFor="amount">Importe final (MXN)</label><input id="amount" name="amount" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required disabled={pending} value={amount} onChange={(event) => setAmount(event.target.value)} /></div>

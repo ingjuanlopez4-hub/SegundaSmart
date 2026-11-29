@@ -75,10 +75,10 @@ try {
     const created = await request("business", "/api/negocios", { name: `Fixture nuevo ${run + 1}`, requestKey: randomUUID() }, 201, record);
     assert.ok(JSON.parse(created.bytes).id);
     await request("select", `/api/negocios/${businessId}`, {}, 200, false);
-    await request("sale", "/api/ventas", { productId: productId(60 + run + 1), amount: "120" }, 201, record);
+    await request("sale", "/api/ventas", { productId: productId(60 + run + 1), amount: "120", businessId }, 201, record);
   }
-  await request("double-sale", "/api/ventas", { productId: productId(61), amount: "120" }, 409, false);
-  await request("foreign-sale", "/api/ventas", { productId: productId(600), amount: "120" }, 409, false);
+  await request("double-sale", "/api/ventas", { productId: productId(61), amount: "120", businessId }, 409, false);
+  await request("foreign-sale", "/api/ventas", { productId: productId(600), amount: "120", businessId }, 409, false);
   const publicPage = await request("catalog", "/catalogo/perf-principal", undefined, 200, false);
   assert.ok(!publicPage.bytes.toString().includes(`id="producto-${productId(61)}"`));
   assert.equal(await prisma.sale.count({ where: { productId: productId(61) } }), 1);

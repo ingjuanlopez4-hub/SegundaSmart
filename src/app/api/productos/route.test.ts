@@ -19,7 +19,7 @@ function productRequest(type: string, bytes: number[] | Uint8Array, overrides: R
   const form = new FormData();
   for (const [key, value] of Object.entries({
     name: "Silla", category: "Hogar", condition: "Buen estado", defects: "",
-    description: "Silla usada de madera", cost: "100", price: "180", ...overrides,
+    description: "Silla usada de madera", cost: "100", price: "180", businessId: "business-owned", ...overrides,
   })) form.set(key, value);
   form.set("photo", new File([new Uint8Array(bytes)], "foto", { type }));
   return new Request("http://localhost/api/productos", { method: "POST", body: form });
@@ -233,6 +233,17 @@ describe("validación de fotografías antes de efectos externos", () => {
     expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", expect.any(Uint8Array), "png");
     const stored = await sharp(storedPhoto()).metadata();
     expect([stored.width, stored.height]).toEqual([width, height]);
+  });
+
+  it.each([
+    ["otro negocio", { businessId: "business-other" }],
+    ["sin negocio", { businessId: "" }],
+  ] as const)("rechaza con 409 si el negocio activo cambió (%s), sin procesar ni guardar", async (_label, overrides) => {
+    const response = await POST(productRequest("image/png", png, overrides));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(/Cambiaste de negocio/), code: "BUSINESS_CHANGED" });
+    expect(mocks.storePhoto).not.toHaveBeenCalled();
+    expect(mocks.createProduct).not.toHaveBeenCalled();
   });
 
   it("no procesa ni almacena fotografías sin sesión", async () => {

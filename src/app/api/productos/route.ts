@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import sharp from "sharp";
+import { rejectIfBusinessChanged } from "@/lib/active-business";
 import { requireApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { apiError, handleApiError } from "@/lib/http";
@@ -73,6 +74,8 @@ export async function POST(request: Request) {
   let removeSavedPhoto: (() => Promise<void>) | null = null;
   try {
     const form = await request.formData();
+    const businessChanged = rejectIfBusinessChanged(user.businessId, form.get("businessId"));
+    if (businessChanged) return businessChanged;
     const photo = form.get("photo");
     if (!(photo instanceof File)) return apiError("Agrega una fotografía", 422);
     if (!Object.prototype.hasOwnProperty.call(imageTypes, photo.type)) return apiError("La foto debe ser JPG, PNG o WebP", 422);

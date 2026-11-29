@@ -15,7 +15,7 @@ let otherBusinessId: string;
 let productId: string;
 
 function request(overrides: Record<string, unknown> = {}) {
-  return new Request("http://localhost/api/ventas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId, amount: "175.50", ...overrides }) });
+  return new Request("http://localhost/api/ventas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId, amount: "175.50", businessId, ...overrides }) });
 }
 
 beforeEach(async () => {
@@ -53,8 +53,17 @@ describe("contrato HTTP de ventas", () => {
     expect((await db.product.findUniqueOrThrow({ where: { id: productId } })).status).toBe("AVAILABLE");
   });
 
+  it.each<Record<string, unknown>>([{ businessId: "other" }, { businessId: undefined }, { businessId: null }])(
+    "rechaza con 409 si el negocio activo cambió en otra pestaña (%j), sin vender", async (overrides) => {
+      const response = await POST(request(overrides));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "BUSINESS_CHANGED" });
+      expect(await db.sale.count()).toBe(0);
+      expect((await db.product.findUniqueOrThrow({ where: { id: productId } })).status).toBe("AVAILABLE");
+    });
+
   it("toma el negocio de la sesión y convierte el importe a centavos", async () => {
-    const response = await POST(request({ businessId: otherBusinessId }));
+    const response = await POST(request());
     expect(response.status).toBe(201);
     const { id } = await response.json();
     expect(await db.sale.findUniqueOrThrow({ where: { id } })).toMatchObject({ businessId, productId, amountCents: 17550 });
@@ -63,7 +72,7 @@ describe("contrato HTTP de ventas", () => {
 
   it("devuelve conflicto sin exponer una pieza ajena", async () => {
     mocks.requireApiUser.mockResolvedValue({ businessId: otherBusinessId });
-    const response = await POST(request({ businessId }));
+    const response = await POST(request({ businessId: otherBusinessId }));
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: "El producto ya fue vendido o no existe" });
     expect(await db.sale.count()).toBe(0);

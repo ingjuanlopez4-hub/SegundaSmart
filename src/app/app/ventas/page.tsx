@@ -32,7 +32,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     <div className="sales-layout">
       <section aria-labelledby="registrar">
         <div className="section-heading"><h2 id="registrar">Registrar venta</h2><span>{products.length} disponibles</span></div>
-        {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} products={products} initialId={params.producto} />}
+        {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} businessId={user.businessId} products={products} initialId={params.producto} />}
       </section>
       <section aria-labelledby="historial">
         <div className="section-heading"><h2 id="historial">Historial</h2><span>{metrics.count} ventas</span></div>

@@ -9,7 +9,7 @@ import { prepareProductPhoto } from "@/lib/photo-client";
 import { PHOTO_UPLOAD_LIMIT } from "@/lib/photo-limits";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
-export function ProductForm() {
+export function ProductForm({ businessId }: { businessId: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [aiPending, setAiPending] = useState(false);
@@ -160,7 +160,7 @@ export function ProductForm() {
     }
   }
 
-  return <form className="intake-form stack" onSubmit={submit} noValidate aria-busy={pending}>
+  return <form className="intake-form stack" onSubmit={submit} noValidate aria-busy={pending}><input type="hidden" name="businessId" value={businessId} />
     <fieldset className="form-section" disabled={pending}><legend><span>1</span><strong>Conoce la pieza</strong><small>Fotografía y detalles que la hacen única</small></legend><div className="form-section-body form-grid">
       <div className="field photo-field full"><label htmlFor="photo">Fotografía principal</label><div className={`photo-input ${preview ? "has-preview" : ""}`}>{preview ? <Image src={preview} alt="Vista previa de la pieza" fill sizes="(max-width: 760px) 100vw, 45vw" unoptimized /> : <div><span aria-hidden="true">+</span><strong>Toma o elige una foto</strong><small>La imagen será la portada del catálogo</small></div>}<input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required aria-invalid={Boolean(photoError)} aria-describedby={`photo-hint${photoError ? " photo-error" : ""}`} onChange={selectPhoto} /></div><span className="hint" id="photo-hint">JPG, PNG o WebP de hasta 32 MiB. Ajustamos la foto antes de subirla (máximo 4 MiB).{preview && " Toca la foto para cambiarla."}</span>{photoPending && <span className="hint" role="status">Preparando fotografía… Puedes seguir completando la pieza.</span>}{photoError && <span className="field-error" id="photo-error" role="alert">{photoError}</span>}</div>
       <div className="field"><label htmlFor="name">Nombre de la pieza</label><input id="name" name="name" required minLength={2} maxLength={120} placeholder="Ej. Cámara instantánea" {...fieldErrorProps(fieldErrors, "name")} /><FieldError errors={fieldErrors} name="name" /></div>

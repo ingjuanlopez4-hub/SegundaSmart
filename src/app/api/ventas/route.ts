@@ -1,3 +1,4 @@
+import { rejectIfBusinessChanged } from "@/lib/active-business";
 import { requireApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { apiError, handleApiError } from "@/lib/http";
@@ -8,7 +9,10 @@ export async function POST(request: Request) {
   const user = await requireApiUser();
   if (!user) return apiError("Inicia sesión para continuar", 401);
   try {
-    const input = saleSchema.parse(await request.json());
+    const body = await request.json() as unknown;
+    const businessChanged = rejectIfBusinessChanged(user.businessId, (body as { businessId?: unknown } | null)?.businessId);
+    if (businessChanged) return businessChanged;
+    const input = saleSchema.parse(body);
     const sale = await registerSale(db, { businessId: user.businessId, productId: input.productId, amountCents: input.amount });
     return Response.json({ id: sale.id }, { status: 201 });
   } catch (error) {
