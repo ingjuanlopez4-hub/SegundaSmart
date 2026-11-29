@@ -4,6 +4,7 @@ import { SaleForm } from "@/components/SaleForm";
 import { ProductSearch } from "@/components/ProductSearch";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { formatSaleDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { getSalesMetrics, getSalesPage, parseSalesPage } from "@/lib/sale-history";
 import { normalizeProductQuery, productSearchWhere } from "@/lib/product-search";
@@ -36,7 +37,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       </section>
       <section aria-labelledby="historial">
         <div className="section-heading"><h2 id="historial">Historial</h2><span>{metrics.count} ventas</span></div>
-        {sales.length === 0 ? <div className="empty-inline"><p>Aún no hay ventas.</p><span className="muted">Las ventas confirmadas aparecerán aquí.</span></div> : <div className="sale-list">{sales.map((sale) => <article className="sale-row" key={sale.id}><div><strong>{sale.product.name}</strong><div className="muted"><time dateTime={sale.soldAt.toISOString()}>{sale.soldAt.toLocaleDateString("es-MX")}</time><span>Ganancia {formatMoney(sale.amountCents - sale.product.costCents)}</span></div></div><span className="price">{formatMoney(sale.amountCents)}</span></article>)}</div>}
+        {sales.length === 0 ? <div className="empty-inline"><p>Aún no hay ventas.</p><span className="muted">Las ventas confirmadas aparecerán aquí.</span></div> : <div className="sale-list">{sales.map((sale) => <article className="sale-row" key={sale.id}><div><strong>{sale.product.name}</strong><div className="muted"><time dateTime={sale.soldAt.toISOString()}>{formatSaleDate(sale.soldAt)}</time><span>Ganancia {formatMoney(sale.amountCents - sale.product.costCents)}</span></div></div><span className="price">{formatMoney(sale.amountCents)}</span></article>)}</div>}
         {totalPages > 1 && <nav className="pagination" aria-label="Páginas del historial">
           {page > 1 ? <Link className="button secondary" href={`/app/ventas?pagina=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}>Anterior</Link> : <span />}
           <span className="muted">Página {page} de {totalPages}</span>

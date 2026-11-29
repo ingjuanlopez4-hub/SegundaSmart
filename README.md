@@ -57,6 +57,7 @@ Abre [http://localhost:3000](http://localhost:3000), crea una cuenta y registra 
 | `BLOB_READ_WRITE_TOKEN` | En Vercel | Guarda fotografías en Vercel Blob. |
 | `OPENAI_API_KEY` | No | Activa sugerencias con OpenAI. Nunca se envía al navegador. |
 | `OPENAI_MODEL` | No | Modelo de chat; por defecto `gpt-4o-mini`. |
+| `APP_TIME_ZONE` | No | Zona IANA para mostrar fechas de venta; por defecto `America/Mexico_City`. El servidor corre en UTC, así que sin zona explícita una venta de la noche aparecería con fecha del día siguiente. |
 
 `.env.example` no contiene secretos. `.env` y las bases SQLite están ignoradas por Git.
 
