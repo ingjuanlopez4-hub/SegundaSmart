@@ -272,6 +272,20 @@ describe("validación de fotografías antes de efectos externos", () => {
     expect(mocks.createProduct).not.toHaveBeenCalled();
   });
 
+  it("rechaza con 413 un cuerpo mayor al límite sin procesarlo", async () => {
+    const response = await POST(productRequest("image/png", new Uint8Array(5 * 1024 * 1024 + 70 * 1024)));
+    expect(response.status).toBe(413);
+    expect(mocks.storePhoto).not.toHaveBeenCalled();
+    expect(mocks.createProduct).not.toHaveBeenCalled();
+  });
+
+  it("valida los campos de texto antes de decodificar la imagen", async () => {
+    // A corrupt image with an invalid name reports the name: decoding never ran.
+    const response = await POST(productRequest("image/png", pngHeader, { name: " " }));
+    expect(response.status).toBe(422);
+    expect((await response.json()).error).not.toBe("El archivo no contiene una imagen válida");
+  });
+
   it("rechaza fotos mayores a 5 MB antes de almacenarlas", async () => {
     const bytes = new Uint8Array(5 * 1024 * 1024 + 1);
     bytes.set(png);
