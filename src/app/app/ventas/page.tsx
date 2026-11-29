@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatSaleDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { getSalesMetrics, getSalesPage, parseSalesPage, salesHref } from "@/lib/sale-history";
+import { getSaleOptions, getSalesMetrics, getSalesPage, parseSalesPage, SALE_OPTIONS_LIMIT, salesHref } from "@/lib/sale-history";
 import { normalizeProductQuery, productSearchWhere } from "@/lib/product-search";
 
 export const metadata = { title: "Ventas" };
@@ -14,8 +14,9 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   const params = await searchParams;
   const query = normalizeProductQuery(params.q);
-  const [products, metrics] = await Promise.all([
-    db.product.findMany({ where: productSearchWhere({ businessId: user.businessId, businessSlug: user.business.slug, query, status: "AVAILABLE" }), select: { id: true, reference: true, name: true, category: true, priceCents: true, costCents: true }, orderBy: { createdAt: "desc" } }),
+  const selectedId = Array.isArray(params.producto) ? params.producto[0] : params.producto;
+  const [{ products, truncated }, metrics] = await Promise.all([
+    getSaleOptions(db, productSearchWhere({ businessId: user.businessId, businessSlug: user.business.slug, query, status: "AVAILABLE" }), selectedId),
     getSalesMetrics(db, user.businessId),
   ]);
   const { sales, page, totalPages } = await getSalesPage(db, user.businessId, parseSalesPage(params.pagina), metrics.count);
@@ -32,7 +33,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     {!params.producto && <>{balance}{search}</>}
     <div className="sales-layout">
       <section aria-labelledby="registrar">
-        <div className="section-heading"><h2 id="registrar">Registrar venta</h2><span>{products.length} disponibles</span></div>
+        <div className="section-heading"><h2 id="registrar">Registrar venta</h2><span>{truncated ? `${SALE_OPTIONS_LIMIT}+ disponibles` : `${products.length} disponibles`}</span></div>
+        {truncated && <p className="hint">Mostramos las {SALE_OPTIONS_LIMIT} piezas más recientes. Busca por nombre, referencia o QR para encontrar otras.</p>}
         {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} businessId={user.businessId} products={products} initialId={params.producto} />}
       </section>
       <section aria-labelledby="historial">

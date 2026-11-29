@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireApiUser: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireApiUser: vi.fn(), revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidateTag: mocks.revalidateTag, unstable_cache: (fn: () => unknown) => fn }));
 vi.mock("@/lib/auth", () => ({ requireApiUser: mocks.requireApiUser }));
 vi.mock("@/lib/db", async () => {
   const { PrismaClient } = await import("@prisma/client");
@@ -31,7 +32,7 @@ beforeEach(async () => {
   otherBusinessId = other.id;
   const product = await db.product.create({ data: { businessId, reference: "PZ-VENTATEST", name: "Lámpara", category: "Hogar", condition: "Buen estado", description: "Lámpara usada de mesa", photoPath: "/test.jpg", costCents: 10000, priceCents: 18000 } });
   productId = product.id;
-  mocks.requireApiUser.mockResolvedValue({ businessId });
+  mocks.requireApiUser.mockResolvedValue({ businessId, business: { slug: "owned" } });
 });
 
 afterAll(() => db.$disconnect());
@@ -68,10 +69,27 @@ describe("contrato HTTP de ventas", () => {
     const { id } = await response.json();
     expect(await db.sale.findUniqueOrThrow({ where: { id } })).toMatchObject({ businessId, productId, amountCents: 17550 });
     expect((await db.product.findUniqueOrThrow({ where: { id: productId } })).status).toBe("SOLD");
+    expect(mocks.revalidateTag).toHaveBeenCalledWith("catalog:owned");
+  });
+
+  it("no invalida el catálogo si la venta no se confirma", async () => {
+    expect((await POST(request())).status).toBe(201);
+    mocks.revalidateTag.mockClear();
+    expect((await POST(request())).status).toBe(409);
+    expect(mocks.revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it("si invalidar el catálogo falla, la venta confirmada sigue respondiendo 201", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      mocks.revalidateTag.mockImplementation(() => { throw new Error("cache down"); });
+      expect((await POST(request())).status).toBe(201);
+      expect(await db.sale.count()).toBe(1);
+    } finally { log.mockRestore(); }
   });
 
   it("devuelve conflicto sin exponer una pieza ajena", async () => {
-    mocks.requireApiUser.mockResolvedValue({ businessId: otherBusinessId });
+    mocks.requireApiUser.mockResolvedValue({ businessId: otherBusinessId, business: { slug: "other" } });
     const response = await POST(request({ businessId: otherBusinessId }));
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: "El producto ya fue vendido o no existe" });

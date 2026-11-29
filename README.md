@@ -11,7 +11,8 @@ MVP local para que negocios de artículos de segunda mano administren piezas ún
 - QR descargable que abre la pieza dentro del catálogo público.
 - Venta atómica: una transacción reclama el producto solo si sigue disponible y después crea la venta. `Sale.productId` también es único.
 - Resumen global de ingresos y ganancias (`importe de venta - costo`) e historial de ventas paginado.
-- Catálogo público por negocio, limitado en la consulta a productos disponibles, con enlaces reales de WhatsApp y Facebook.
+- Catálogo público por negocio, limitado en la consulta a productos disponibles, con enlaces reales de WhatsApp y Facebook. Muestra 24 piezas por página (`?pagina=`). Los datos se cachean por negocio con `unstable_cache` y la etiqueta `catalog:<slug>`, que se invalida al registrar una pieza o una venta; como respaldo caducan a los 60 segundos. La ficha individual de cada pieza no se cachea, para que una pieza vendida deje de mostrarse al instante. Con varias instancias autoalojadas sin caché compartida, una invalidación solo llega a la instancia que la hizo y las demás tardan hasta esos 60 segundos; en Vercel la caché es compartida.
+- El formulario de venta lista las 50 piezas disponibles más recientes (más la pieza del enlace `?producto=`, aunque sea antigua) y avisa cuando hay más; el resto se encuentra con la búsqueda por nombre, referencia o QR.
 
 ## Experiencia de interfaz
 
@@ -72,7 +73,7 @@ Prisma usa SQLite local cuando no existe `TURSO_DATABASE_URL` y cambia al adapta
 ## Seguridad e integridad
 
 - Las rutas privadas requieren una sesión vigente y derivan el negocio desde ella.
-- No existe una API pública para consultar productos arbitrarios. El catálogo solo selecciona `AVAILABLE` por el `slug` del negocio.
+- No existe una API pública para consultar productos arbitrarios. El catálogo solo selecciona `AVAILABLE` por el `slug` del negocio, y tanto la lista como la ficha solo leen campos públicos: nunca costo, precio sugerido ni el ID del negocio.
 - Registro y venta usan transacciones. La venta usa una actualización condicional y una restricción única para evitar doble venta.
 - La creación autenticada de negocios guarda negocio, propiedad y selección activa en una transacción. Una clave de solicitud por usuario evita duplicados por doble envío o reintento. La consulta y selección por ID exigen propiedad; el cliente no puede asignar propietarios. Cambiar de negocio actualiza el negocio activo de la cuenta, compartido entre sus sesiones. Por eso los formularios de alta y venta envían el negocio con el que se mostró la página: si otra pestaña o dispositivo cambió de negocio, `POST /api/productos` y `POST /api/ventas` responden 409 con `code: "BUSINESS_CHANGED"` sin guardar nada, y el formulario pide recargar. Ese valor solo sirve para rechazar; el negocio donde se escribe sigue saliendo de la sesión. Cada petición autenticada comprueba además que la cuenta siga siendo propietaria de su negocio activo: si ya no lo es, pasa a otro negocio propio y, si no le queda ninguno, la sesión deja de ser válida.
 - Formularios aplican restricciones HTML y todas las entradas vuelven a validarse con Zod en el servidor.

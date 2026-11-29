@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => ({
   createProduct: vi.fn(),
   storePhoto: vi.fn(),
   removePhoto: vi.fn(),
+  revalidateTag: vi.fn(),
 }));
+vi.mock("next/cache", () => ({ revalidateTag: mocks.revalidateTag, unstable_cache: (fn: () => unknown) => fn }));
 
 vi.mock("@/lib/auth", () => ({ requireApiUser: mocks.requireApiUser }));
 vi.mock("@/lib/db", () => ({ db: { product: { create: mocks.createProduct } } }));
@@ -94,7 +96,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.requireApiUser.mockResolvedValue({ businessId: "business-owned" });
+  mocks.requireApiUser.mockResolvedValue({ businessId: "business-owned", business: { slug: "tienda-owned" } });
   mocks.createProduct.mockResolvedValue({ id: "product-created" });
   mocks.removePhoto.mockResolvedValue(undefined);
   mocks.storePhoto.mockResolvedValue({ url: "/photo.png", remove: mocks.removePhoto });
@@ -133,6 +135,7 @@ describe("validación de fotografías antes de efectos externos", () => {
     expect(mocks.createProduct).toHaveBeenCalledWith({ data: expect.objectContaining({
       businessId: "business-owned", photoPath: "/photo.png", costCents: 10_000, priceCents: 18_000,
     }) });
+    expect(mocks.revalidateTag).toHaveBeenCalledWith("catalog:tienda-owned");
   });
 
   it.each(["png", "jpeg", "webp"])("rechaza una imagen %s truncada aunque conserve cabecera y metadatos", async (format) => {
@@ -285,6 +288,7 @@ describe("validación de fotografías antes de efectos externos", () => {
       const response = await POST(productRequest("image/png", png));
       expect(response.status).toBe(500);
       expect(mocks.removePhoto).toHaveBeenCalledOnce();
+      expect(mocks.revalidateTag).not.toHaveBeenCalled();
       expect(await response.json()).toEqual({ error: "No pudimos completar la operación. Intenta de nuevo." });
 
       const retry = await POST(productRequest("image/png", png));

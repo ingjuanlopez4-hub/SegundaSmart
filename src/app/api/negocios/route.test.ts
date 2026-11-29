@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const cookie = vi.hoisted(() => ({ token: "" }));
+vi.mock("next/cache", () => ({ revalidateTag: () => undefined, unstable_cache: (fn: () => unknown) => fn }));
 vi.mock("next/headers", () => ({ cookies: async () => ({
   get: () => cookie.token ? { value: cookie.token } : undefined,
   set: (_name: string, value: string) => { cookie.token = value; },

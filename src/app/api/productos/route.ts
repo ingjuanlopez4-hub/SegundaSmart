@@ -5,6 +5,7 @@ import { requireApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { apiError, handleApiError } from "@/lib/http";
 import { storeProductPhoto } from "@/lib/photo-storage";
+import { invalidateCatalog } from "@/lib/public-catalog";
 import { generateProductReference } from "@/lib/product-reference";
 import { productSchema } from "@/lib/validation";
 
@@ -105,6 +106,7 @@ export async function POST(request: Request) {
       }
     }
     if (!product) throw new Error("No se pudo generar una referencia única");
+    invalidateCatalog(user.business.slug);
     return Response.json({ id: product.id }, { status: 201 });
   } catch (error) {
     if (removeSavedPhoto) await removeSavedPhoto().catch(() => undefined);

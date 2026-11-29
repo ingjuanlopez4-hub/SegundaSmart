@@ -1,6 +1,23 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 export const SALES_PAGE_SIZE = 20;
+// The sale selector lists recent pieces only; search (name, reference, QR)
+// finds the rest. Keeps the page and the client payload bounded.
+export const SALE_OPTIONS_LIMIT = 50;
+
+const saleOptionSelect = { id: true, reference: true, name: true, category: true, priceCents: true, costCents: true } as const;
+
+export async function getSaleOptions(client: PrismaClient, where: Prisma.ProductWhereInput, selectedId?: string) {
+  const recent = await client.product.findMany({ where, select: saleOptionSelect, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: SALE_OPTIONS_LIMIT + 1 });
+  const truncated = recent.length > SALE_OPTIONS_LIMIT;
+  const products = recent.slice(0, SALE_OPTIONS_LIMIT);
+  // A link from the inventory (?producto=) must still preselect an older piece.
+  if (selectedId && !products.some((product) => product.id === selectedId)) {
+    const selected = await client.product.findFirst({ where: { AND: [where, { id: selectedId }] }, select: saleOptionSelect });
+    if (selected) products.unshift(selected);
+  }
+  return { products, truncated };
+}
 
 export function parseSalesPage(value: string | string[] | undefined): number {
   const page = Array.isArray(value) ? value[0] : value;
