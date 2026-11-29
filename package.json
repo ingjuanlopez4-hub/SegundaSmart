@@ -11,7 +11,9 @@
     "test": "DATABASE_URL=file:./test.db prisma migrate reset --force --skip-seed --skip-generate && DATABASE_URL=file:./test.db vitest run",
     "db:push": "node --env-file=.env scripts/migrate-database.mjs",
     "db:generate": "prisma generate",
-    "db:init:turso": "node --env-file=.env.local scripts/init-turso.mjs"
+    "db:init:turso": "node --env-file=.env.local scripts/init-turso.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@libsql/client": "0.8.1",
@@ -33,6 +35,7 @@
     "@types/react-dom": "19.1.6",
     "eslint": "9.31.0",
     "eslint-config-next": "15.5.29",
+    "prettier": "3.10.1",
     "prisma": "6.12.0",
     "typescript": "5.8.3",
     "vitest": "3.2.7"
