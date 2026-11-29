@@ -83,6 +83,7 @@ export async function requireUser() {
   return user;
 }
 
+/** For route handlers: returns null instead of redirecting, so the API can answer 401. */
 export async function requireApiUser() {
   return getCurrentUser();
 }

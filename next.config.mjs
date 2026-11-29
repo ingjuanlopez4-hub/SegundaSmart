@@ -2,7 +2,6 @@ import { securityHeaders } from "./security-headers.mjs";
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   outputFileTracingRoot: process.cwd(),
   poweredByHeader: false,
   async headers() {
