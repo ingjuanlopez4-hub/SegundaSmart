@@ -5,6 +5,7 @@ import {
   getSalesPage,
   parseSalesPage,
   SALES_PAGE_SIZE,
+  salesHref,
 } from "./sale-history";
 
 const prisma = new PrismaClient();
@@ -107,5 +108,21 @@ describe("historial y métricas de ventas", () => {
     const page = await getSalesPage(prisma, first.id, 1, 2);
     expect(page.sales).toHaveLength(2);
     expect(page.sales.every((sale) => sale.businessId === first.id)).toBe(true);
+  });
+});
+
+describe("salesHref", () => {
+  it("conserva la pieza seleccionada y la búsqueda al paginar", () => {
+    expect(salesHref(2, { producto: "cabc123", query: "silla roja" })).toBe("/app/ventas?producto=cabc123&q=silla+roja&pagina=2");
+    expect(salesHref(3, { producto: ["cfirst", "csecond"] })).toBe("/app/ventas?producto=cfirst&pagina=3");
+  });
+
+  it("omite parámetros vacíos y la página 1", () => {
+    expect(salesHref(1, { query: "", producto: undefined })).toBe("/app/ventas");
+    expect(salesHref(1, { query: "mesa" })).toBe("/app/ventas?q=mesa");
+  });
+
+  it("codifica valores con caracteres especiales", () => {
+    expect(salesHref(2, { producto: "a&b=c" })).toBe("/app/ventas?producto=a%26b%3Dc&pagina=2");
   });
 });
