@@ -25,7 +25,7 @@ model User {
   name         String
   passwordHash String
   businessId   String
-  business     Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business     Business  @relation(fields: [businessId], references: [id], onDelete: Restrict)
   sessions     Session[]
   ownedBusinesses BusinessOwnership[]
   createdAt    DateTime  @default(now())

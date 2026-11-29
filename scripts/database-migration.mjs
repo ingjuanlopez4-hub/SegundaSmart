@@ -34,14 +34,19 @@ export async function migrateWithClient(client) {
   const upgrade = await readFile(new URL("../prisma/migrations/20260730010000_product_reference_defects/migration.sql", import.meta.url), "utf8");
   const ownership = await readFile(new URL("../prisma/migrations/20261022000000_business_ownership/migration.sql", import.meta.url), "utf8");
   const rateLimit = await readFile(new URL("../prisma/migrations/20261129000000_rate_limit/migration.sql", import.meta.url), "utf8");
+  const userRestrict = await readFile(new URL("../prisma/migrations/20261129010000_user_business_restrict/migration.sql", import.meta.url), "utf8");
   const oldTables = definitions(initial, "table");
   const tables = new Map(oldTables);
   tables.set("Product", definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"'));
+  // User exists in two accepted shapes: the initial ON DELETE CASCADE and the
+  // rebuilt ON DELETE RESTRICT. Anything else is rejected below.
+  const restrictedUser = definitions(userRestrict, "table").get("new_User").replace('"new_User"', '"User"');
   const indexes = new Map([...definitions(initial, "index"), ...definitions(upgrade, "index"), ...definitions(ownership, "index"), ...definitions(rateLimit, "index")]);
   const snapshot = (await client.execute(schemaQuery)).rows;
   const actualTables = new Map(snapshot.filter((r) => r.type === "table").map((r) => [r.name, r.sql]));
   const empty = snapshot.length === 0;
   const legacy = !empty && canonical(actualTables.get("Product") ?? "") === canonical(oldTables.get("Product"));
+  const userCascade = !empty && canonical(actualTables.get("User") ?? "") === canonical(oldTables.get("User"));
   if (actualTables.has("BusinessOwnership")) {
     const definition = definitions(ownership, "table").get("BusinessOwnership");
     if (canonical(actualTables.get("BusinessOwnership")) !== canonical(definition)) throw new Error("Esquema incompatible en BusinessOwnership; requiere revisión.");
@@ -54,8 +59,10 @@ export async function migrateWithClient(client) {
 
   if (!empty) {
     if (actualTables.has("new_Product")) throw new Error("Esquema parcial: existe new_Product; requiere recuperación desde respaldo.");
+    if (actualTables.has("new_User")) throw new Error("Esquema parcial: existe new_User; requiere recuperación desde respaldo.");
     for (const [name, sql] of legacy ? oldTables : tables) {
-      if (canonical(actualTables.get(name) ?? "") !== canonical(sql)) {
+      const accepted = name === "User" ? [sql, restrictedUser] : [sql];
+      if (!accepted.some((definition) => canonical(actualTables.get(name) ?? "") === canonical(definition))) {
         throw new Error(`Esquema parcial o restricciones incompatibles en ${name}; requiere revisión y respaldo.`);
       }
     }
@@ -66,6 +73,9 @@ export async function migrateWithClient(client) {
   if (empty || legacy) changes.push(...statements(upgrade).filter((s) => !/^PRAGMA /i.test(s)));
   if (!actualTables.has("BusinessOwnership")) changes.push(...statements(ownership));
   if (!actualTables.has("RateLimit")) changes.push(...statements(rateLimit));
+  // Rebuilding User runs with foreign_keys=OFF (set before BEGIN), so dropping
+  // the old table does not cascade into Session or BusinessOwnership.
+  if (empty || userCascade) changes.push(...statements(userRestrict).filter((s) => !/^PRAGMA /i.test(s)));
   // Missing indexes are recoverable. Existing names with different constraints
   // must not be silently accepted (nor dropped automatically).
   for (const [name, sql] of indexes) {

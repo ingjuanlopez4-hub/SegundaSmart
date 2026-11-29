@@ -52,10 +52,17 @@ export async function getCurrentUser() {
   if (!token) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: tokenHash(token) },
-    include: { user: { include: { business: true } } },
+    include: { user: { include: { business: true, ownedBusinesses: { select: { businessId: true } } } } },
   });
   if (!session || session.expiresAt <= new Date()) return null;
-  return session.user;
+  const { ownedBusinesses, ...user } = session.user;
+  // The active business must still be owned. Selection already enforces this,
+  // but ownership could be removed later: never act on a business the account
+  // no longer owns. Fall back to another owned business, or reject the session.
+  if (ownedBusinesses.some((owned) => owned.businessId === user.businessId)) return user;
+  const fallback = ownedBusinesses[0];
+  if (!fallback) return null;
+  return db.user.update({ where: { id: user.id }, data: { businessId: fallback.businessId }, include: { business: true } });
 }
 
 export async function requireUser() {

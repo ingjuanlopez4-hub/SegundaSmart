@@ -95,6 +95,27 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
     expect((await sell(request({ productId: piece.id, amount: "2", businessId: originalId }))).status).toBe(201);
   });
 
+  it("si se retira la propiedad del negocio activo, la sesión pasa a otro negocio propio y no opera sobre el ajeno", async () => {
+    const { id: secondId } = await (await create(request({ name: "Segundo", requestKey: crypto.randomUUID() }))).json();
+    expect((await getCurrentUser())?.businessId).toBe(secondId);
+    await db.businessOwnership.delete({ where: { userId_businessId: { userId: ownerId, businessId: secondId } } });
+    const user = await getCurrentUser();
+    expect(user?.businessId).toBe(originalId);
+    expect(user?.business.id).toBe(originalId);
+    expect((await db.user.findUniqueOrThrow({ where: { id: ownerId } })).businessId).toBe(originalId);
+  });
+
+  it("sin ningún negocio propio la sesión deja de ser válida", async () => {
+    await db.businessOwnership.deleteMany({ where: { userId: ownerId } });
+    expect(await getCurrentUser()).toBeNull();
+    expect((await create(request({ name: "Nuevo", requestKey: crypto.randomUUID() }))).status).toBe(401);
+  });
+
+  it("no permite borrar un negocio que es el activo de una cuenta (antes borraba la cuenta)", async () => {
+    await expect(db.business.delete({ where: { id: originalId } })).rejects.toThrow();
+    expect(await db.user.count({ where: { id: ownerId } })).toBe(1);
+  });
+
   it.each(["", " ", "a", "x".repeat(101), 123, null])("rechaza nombre inválido %j sin dejar filas incompletas", async (name) => {
     expect((await create(request({ name, requestKey: crypto.randomUUID() }))).status).toBe(422);
     expect(await db.business.count()).toBe(1);

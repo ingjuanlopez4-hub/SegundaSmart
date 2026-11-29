@@ -56,6 +56,13 @@ archivos versionados actuales (inicial, referencias, propiedad y `RateLimit`),
 sin triggers, comentarios ni `;` dentro de literales: si se agregan
 migraciones, debe ampliarse el ejecutor y sus pruebas. `RateLimit` es aditiva:
 se crea si falta y, si existe con otra definición, se rechaza sin modificarla.
+`User` se acepta en dos formas: la inicial (`ON DELETE CASCADE` hacia su
+negocio activo) y la reconstruida con `ON DELETE RESTRICT`. Si encuentra la
+inicial, la reconstruye (`new_User`, copia de filas, `DROP`, renombrado e
+índices) dentro de la misma transacción, con claves foráneas desactivadas para
+que el `DROP` no borre sesiones ni propiedad en cascada. Cualquier otra forma, o
+un resto `new_User`, se rechaza sin modificarlo. Prisma `migrate deploy`
+también conserva esas filas (comprobado sobre SQLite local).
 
 Integración incorporó este contrato a la sección Operación de README. Linter,
 tipos, las 137 pruebas globales (incluidas 15 de migraciones) y compilación

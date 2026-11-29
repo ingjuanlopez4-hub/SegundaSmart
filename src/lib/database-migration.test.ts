@@ -110,6 +110,43 @@ describe("migraciones atómicas en SQLite temporal", () => {
     expect(await migrateWithClient(client)).toEqual({ changed: false });
   });
 
+  it("reconstruye User con RESTRICT conservando usuarios, sesiones y propiedad", async () => {
+    await legacyFixture();
+    for (const name of ["20260730010000_product_reference_defects"]) {
+      await client.executeMultiple(await readFile(new URL(`../../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8"));
+    }
+    await client.execute("INSERT INTO Business (id, name, slug) VALUES ('b2', 'Segundo', 'segundo')");
+    await client.execute("INSERT INTO User (id,email,name,passwordHash,businessId,createdAt) VALUES ('u','qa@example.test','QA','hash','b','2026-07-01 10:00:00')");
+    await client.execute("INSERT INTO User (id,email,name,passwordHash,businessId) VALUES ('u2','qa2@example.test','QA2','hash2','b2')");
+    await client.execute("INSERT INTO Session (id,tokenHash,userId,expiresAt) VALUES ('s','token','u','2099-01-01')");
+    const users = (await client.execute("SELECT * FROM User ORDER BY id")).rows;
+    const sessions = (await client.execute("SELECT * FROM Session")).rows;
+    expect(await migrateWithClient(client)).toEqual({ changed: true });
+
+    const userSql = (await client.execute("SELECT sql FROM sqlite_master WHERE name = 'User'")).rows[0].sql as string;
+    expect(userSql).toMatch(/ON DELETE RESTRICT/);
+    expect((await client.execute("SELECT * FROM User ORDER BY id")).rows).toEqual(users);
+    expect((await client.execute("SELECT * FROM Session")).rows).toEqual(sessions);
+    expect((await client.execute("SELECT userId, businessId FROM BusinessOwnership ORDER BY userId")).rows)
+      .toEqual([{ userId: "u", businessId: "b" }, { userId: "u2", businessId: "b2" }]);
+    expect((await client.execute("SELECT name FROM sqlite_master WHERE tbl_name = 'User' AND type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name")).rows)
+      .toEqual([{ name: "User_businessId_idx" }, { name: "User_email_key" }]);
+    expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
+    expect(await migrateWithClient(client)).toEqual({ changed: false });
+
+    // Deleting an account's active business is now refused instead of deleting the account.
+    await client.execute("PRAGMA foreign_keys=ON");
+    await client.execute("DELETE FROM Sale"); await client.execute("DELETE FROM Product");
+    await expect(client.execute("DELETE FROM Business WHERE id = 'b'")).rejects.toThrow(/FOREIGN KEY/);
+    expect((await client.execute("SELECT COUNT(*) AS n FROM User")).rows[0].n).toBe(2);
+  });
+
+  it("rechaza un resto new_User en vez de borrarlo", async () => {
+    await migrateWithClient(client);
+    await client.execute('CREATE TABLE "new_User" ("id" TEXT NOT NULL PRIMARY KEY)');
+    await expect(migrateWithClient(client)).rejects.toThrow("new_User");
+  });
+
   it("rechaza una tabla RateLimit con definición diferente", async () => {
     await migrateWithClient(client);
     await client.executeMultiple('DROP TABLE "RateLimit"; CREATE TABLE "RateLimit" ("key" TEXT NOT NULL PRIMARY KEY, "count" INTEGER NOT NULL)');
