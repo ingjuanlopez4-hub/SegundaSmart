@@ -34,6 +34,7 @@ beforeEach(async () => {
   await db.businessOwnership.deleteMany();
   await db.user.deleteMany();
   await db.business.deleteMany();
+  await db.rateLimit.deleteMany();
   expect((await register(request(account))).status).toBe(201);
   const user = (await getCurrentUser())!;
   originalId = user.businessId;

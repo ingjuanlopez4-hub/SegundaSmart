@@ -96,6 +96,26 @@ describe("migraciones atómicas en SQLite temporal", () => {
     expect(await sales()).toHaveLength(1);
   });
 
+  it("añade RateLimit a una base con propiedad ya migrada sin tocar sus datos", async () => {
+    await legacyFixture();
+    await client.execute("INSERT INTO User (id,email,name,passwordHash,businessId) VALUES ('u','qa@example.test','QA','hash','b')");
+    for (const name of ["20260730010000_product_reference_defects", "20261022000000_business_ownership"]) {
+      await client.executeMultiple(await readFile(new URL(`../../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8"));
+    }
+    const ownership = (await client.execute("SELECT * FROM BusinessOwnership")).rows;
+    expect(await migrateWithClient(client)).toEqual({ changed: true });
+    expect((await client.execute("SELECT name FROM sqlite_master WHERE name LIKE 'RateLimit%' ORDER BY name")).rows)
+      .toEqual([{ name: "RateLimit" }, { name: "RateLimit_resetAt_idx" }]);
+    expect((await client.execute("SELECT * FROM BusinessOwnership")).rows).toEqual(ownership);
+    expect(await migrateWithClient(client)).toEqual({ changed: false });
+  });
+
+  it("rechaza una tabla RateLimit con definición diferente", async () => {
+    await migrateWithClient(client);
+    await client.executeMultiple('DROP TABLE "RateLimit"; CREATE TABLE "RateLimit" ("key" TEXT NOT NULL PRIMARY KEY, "count" INTEGER NOT NULL)');
+    await expect(migrateWithClient(client)).rejects.toThrow("RateLimit");
+  });
+
   it("crea el esquema completo desde vacío y es idempotente", async () => {
     expect(await migrateWithClient(client)).toEqual({ changed: true });
     const before = await schema();

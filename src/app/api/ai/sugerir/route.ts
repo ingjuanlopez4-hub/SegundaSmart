@@ -1,6 +1,7 @@
 import { requireApiUser } from "@/lib/auth";
 import { aiSchema } from "@/lib/validation";
 import { apiError, handleApiError } from "@/lib/http";
+import { consumeRateLimit, rateLimits, tooManyRequests } from "@/lib/rate-limit";
 
 type Suggestion = {
   description: string;
@@ -63,6 +64,9 @@ export async function POST(request: Request) {
   if (!user) return apiError("Inicia sesión para continuar", 401);
   try {
     const input = aiSchema.parse(await request.json());
+    // Each call may spend OpenAI credit; cap it per account.
+    const attempt = await consumeRateLimit("ai-user", user.id, rateLimits.aiUser);
+    if (!attempt.allowed) return tooManyRequests(attempt.retryAfterSeconds);
     return Response.json((await aiSuggestion(input)) ?? localSuggestion(input));
   } catch (error) { return handleApiError(error); }
 }

@@ -3,6 +3,11 @@ import { productSchema } from "@/lib/validation";
 
 const mocks = vi.hoisted(() => ({ requireApiUser: vi.fn(), fetch: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireApiUser: mocks.requireApiUser }));
+// Limits are covered against a real database in src/lib/rate-limit.test.ts.
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/rate-limit")>(),
+  consumeRateLimit: async () => ({ allowed: true, retryAfterSeconds: 0 }),
+}));
 
 import { POST } from "./route";
 

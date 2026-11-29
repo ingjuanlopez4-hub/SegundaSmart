@@ -52,8 +52,10 @@ No equivalen a una prueba contra Turso remoto: integración debe confirmar la
 secuencia en una base Turso desechable con sus credenciales y versión de
 servidor. El comparador es deliberadamente conservador, no un parser de
 equivalencia semántica de SQL. El separador de sentencias está acotado a los
-dos archivos actuales, sin triggers ni `;` dentro de literales: si se agregan
-migraciones, debe ampliarse el ejecutor y sus pruebas.
+archivos versionados actuales (inicial, referencias, propiedad y `RateLimit`),
+sin triggers, comentarios ni `;` dentro de literales: si se agregan
+migraciones, debe ampliarse el ejecutor y sus pruebas. `RateLimit` es aditiva:
+se crea si falta y, si existe con otra definición, se rechaza sin modificarla.
 
 Integración incorporó este contrato a la sección Operación de README. Linter,
 tipos, las 137 pruebas globales (incluidas 15 de migraciones) y compilación

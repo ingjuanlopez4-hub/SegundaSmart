@@ -97,3 +97,13 @@ model Sale {
 
   @@index([businessId, soldAt])
 }
+
+// Fixed-window counters for abuse limits. `key` is a SHA-256 digest of the
+// scope plus identifier (IP, email, user), so no raw IP or email is stored.
+model RateLimit {
+  key     String @id
+  count   Int
+  resetAt BigInt
+
+  @@index([resetAt])
+}
