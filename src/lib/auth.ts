@@ -22,6 +22,19 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return expected.length === derived.length && timingSafeEqual(expected, derived);
 }
 
+// Hash of a random password, created once per process. Login verifies against
+// it when the email does not exist, so both cases cost one scrypt and response
+// time does not reveal which emails are registered.
+let dummyHash: Promise<string> | undefined;
+
+/** Verifies a login attempt, spending the same work whether or not the user exists. */
+export async function verifyLoginPassword(password: string, storedHash: string | undefined): Promise<boolean> {
+  if (storedHash) return verifyPassword(password, storedHash);
+  dummyHash ??= hashPassword(randomBytes(32).toString("hex"));
+  await verifyPassword(password, await dummyHash);
+  return false;
+}
+
 function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }

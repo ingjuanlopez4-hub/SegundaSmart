@@ -1,4 +1,4 @@
-import { createSession, verifyPassword } from "@/lib/auth";
+import { createSession, verifyLoginPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { apiError, handleApiError } from "@/lib/http";
 import { clearRateLimit, clientIp, consumeRateLimit, rateLimits, tooManyRequests } from "@/lib/rate-limit";
@@ -16,8 +16,9 @@ export async function POST(request: Request) {
       if (!attempt.allowed) return tooManyRequests(attempt.retryAfterSeconds);
     }
     const user = await db.user.findUnique({ where: { email: input.email } });
-    if (!user || !(await verifyPassword(input.password, user.passwordHash)))
-      return apiError("Correo o contraseña incorrectos", 401);
+    // Always verify (against a dummy hash if needed) before branching on `user`.
+    const valid = await verifyLoginPassword(input.password, user?.passwordHash);
+    if (!user || !valid) return apiError("Correo o contraseña incorrectos", 401);
     await clearRateLimit("login-email", input.email);
     await createSession(user.id);
     return Response.json({ ok: true });
