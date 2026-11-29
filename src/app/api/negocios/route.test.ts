@@ -8,6 +8,9 @@ vi.mock("next/headers", () => ({
     set: (_name: string, value: string) => {
       cookie.token = value;
     },
+    delete: () => {
+      cookie.token = "";
+    },
   }),
 }));
 vi.mock("@/lib/db", async () => {
@@ -19,6 +22,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { POST as register } from "../auth/register/route";
 import { POST as login } from "../auth/login/route";
+import { POST as logout } from "../auth/logout/route";
 import { POST as create } from "./route";
 import { GET as read, POST as select } from "./[id]/route";
 import { GET as qr } from "../productos/[id]/qr/route";
@@ -185,6 +189,39 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
     expect(await db.session.count({ where: { expiresAt: { lte: new Date() } } })).toBe(0);
     expect(await db.session.count()).toBe(1);
     expect((await getCurrentUser())?.id).toBe(ownerId);
+  });
+
+  it("cerrar sesión borra la sesión del servidor y la cookie", async () => {
+    expect(await db.session.count({ where: { userId: ownerId } })).toBe(1);
+    expect((await logout()).status).toBe(200);
+    expect(cookie.token).toBe("");
+    expect(await db.session.count({ where: { userId: ownerId } })).toBe(0);
+    cookie.token = ownerToken; // The old token no longer authenticates.
+    expect(await getCurrentUser()).toBeNull();
+  });
+
+  it("el QR de una pieza propia es un PNG descargable y privado", async () => {
+    const piece = await db.product.create({
+      data: {
+        businessId: originalId,
+        reference: "PZ-QR",
+        name: "Mesa",
+        category: "Hogar",
+        condition: "Buen estado",
+        description: "Mesa de segunda mano",
+        photoPath: "/test.jpg",
+        costCents: 100,
+        priceCents: 200,
+      },
+    });
+    const response = await qr(new Request("http://localhost/api/productos/x/qr"), context(piece.id));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect([...bytes.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    cookie.token = "";
+    expect((await qr(new Request("http://localhost/api/productos/x/qr"), context(piece.id))).status).toBe(401);
   });
 
   it.each(["", " ", "a", "x".repeat(101), 123, null])(

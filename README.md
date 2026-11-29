@@ -153,6 +153,10 @@ En Chromium contra la compilación de producción y SQLite de prueba independien
 
 El informe local detallado está en `artifacts/qa-improvements.md` (directorio ignorado por Git). La evidencia temporal final está en `/tmp/opencode/ss-integral-1792553280786/`; no se garantiza su conservación tras limpiar el entorno. Las herramientas globales cargan dotenv automáticamente, con la base de pruebas y los proveedores explícitamente sobreescritos; el runtime del navegador se ejecutó sin dotenv. Los servidores de prueba quedaron detenidos.
 
+### Cobertura
+
+`npm run test:coverage` ejecuta las pruebas unitarias con cobertura V8 sobre `src/lib` y `src/app/api` (la preparación de fotos en el navegador queda para la suite E2E). Umbrales: 93 % de líneas, sentencias y funciones, y 88 % de ramas, unos puntos por debajo de la medición del 29 de noviembre de 2026 (95,4 / 90,5 / 96,2). La CI usa este script y falla si la cobertura baja. El informe HTML queda en `coverage/`.
+
 ### Pruebas E2E
 
 `npm run test:e2e` (después de `npm run build`) ejecuta Playwright con el Chrome del sistema en emulación móvil (Pixel 5). Arranca `next start` en el puerto 3300 sobre su propia base `prisma/e2e.db`, recién migrada, con almacenamiento en disco; Turso, Blob y OpenAI quedan desactivados aunque existan en `.env.local`. Al terminar borra las fotos que creó en `public/uploads`. Cubre registro, alta con foto, catálogo público sin sesión (cabeceras de seguridad, foto cargada, sin costo visible), venta desde el inventario, retirada inmediata del catálogo y de la ficha, y el rechazo de una venta desde una pestaña con otro negocio activo; falla ante errores de consola o excepciones. La CI lo ejecuta tras la compilación.

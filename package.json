@@ -14,7 +14,8 @@
     "db:init:turso": "node --env-file=.env.local scripts/init-turso.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:coverage": "DATABASE_URL=file:./test.db prisma migrate reset --force --skip-seed --skip-generate && DATABASE_URL=file:./test.db vitest run --coverage"
   },
   "dependencies": {
     "@libsql/client": "0.8.1",
@@ -35,6 +36,7 @@
     "@types/qrcode": "1.5.5",
     "@types/react": "19.1.8",
     "@types/react-dom": "19.1.6",
+    "@vitest/coverage-v8": "3.2.7",
     "eslint": "9.31.0",
     "eslint-config-next": "15.5.29",
     "prettier": "3.10.1",

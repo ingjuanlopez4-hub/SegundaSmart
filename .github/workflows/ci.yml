@@ -47,8 +47,8 @@ jobs:
         run: npm run typecheck
       - name: Format
         run: npm run format:check
-      - name: Test with disposable SQLite
-        run: npm test
+      - name: Test with disposable SQLite and coverage thresholds
+        run: npm run test:coverage
       - name: Audit production dependencies
         # Production only: dev-only advisories (vitest) are tracked separately.
         run: npm audit --omit=dev --audit-level=high
