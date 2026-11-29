@@ -84,8 +84,9 @@ function SaleEntry({ businessId, products, initialId }: SaleFormProps) {
         throw new Error(result.error ?? "No se pudo registrar la venta");
       }
       setSuccess("Venta registrada. La pieza ya no aparece en el catálogo público.");
+      // push alone: the destination is dynamic and fetched fresh. Calling
+      // router.refresh() right after could cancel this navigation.
       router.push("/app/ventas?venta=1");
-      router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo registrar la venta");
       saving.current = false;

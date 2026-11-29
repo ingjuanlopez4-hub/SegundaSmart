@@ -200,8 +200,9 @@ export function ProductForm({ businessId }: { businessId: string }) {
       const response = await fetch("/api/productos", { method: "POST", body });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No se pudo guardar el producto");
+      // push alone: the destination is dynamic and fetched fresh. Calling
+      // router.refresh() right after could cancel this navigation.
       router.push("/app/inventario?creado=1");
-      router.refresh();
     } catch (cause) {
       setError(
         cause instanceof TypeError || cause instanceof SyntaxError

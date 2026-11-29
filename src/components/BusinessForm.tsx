@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { businessSchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
@@ -12,7 +11,6 @@ export function BusinessForm({
   businesses: { id: string; name: string }[];
   activeId: string;
 }) {
-  const router = useRouter();
   const saving = useRef(false);
   const requestKey = useRef("");
   const [pending, setPending] = useState(false);
@@ -32,8 +30,9 @@ export function BusinessForm({
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No pudimos abrir el negocio");
-      router.push("/app");
-      router.refresh();
+      // Full load: the session/active business changed and shared layouts must
+      // re-render. (push + refresh could race and cancel the navigation.)
+      window.location.assign("/app");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos continuar. Intenta de nuevo.");
       saving.current = false;

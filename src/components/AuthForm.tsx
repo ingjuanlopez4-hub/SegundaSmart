@@ -1,12 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { loginSchema, registerSchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -38,8 +36,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No pudimos continuar");
-      router.push("/app");
-      router.refresh();
+      // Full load: the session/active business changed and shared layouts must
+      // re-render. (push + refresh could race and cancel the navigation.)
+      window.location.assign("/app");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos continuar");
       setPending(false);

@@ -1,9 +1,7 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function LogoutButton() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   return (
     <button
@@ -14,8 +12,9 @@ export function LogoutButton() {
         try {
           const response = await fetch("/api/auth/logout", { method: "POST" });
           if (!response.ok) throw new Error();
-          router.push("/login");
-          router.refresh();
+          // Full load: the session/active business changed and shared layouts must
+          // re-render. (push + refresh could race and cancel the navigation.)
+          window.location.assign("/login");
         } catch {
           setPending(false);
         }
