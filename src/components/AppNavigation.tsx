@@ -24,13 +24,39 @@ function isCurrent(pathname: string, href: string) {
 export function AppNavigation({ mobile = false }: { mobile?: boolean }) {
   const pathname = usePathname();
 
-  return <nav className={mobile ? "bottom-nav" : "side-nav"} aria-label="Navegación principal">
-    {links.map(([href, label, detail], index) => {
-      const current = isCurrent(pathname, href);
-      return <Link key={href} href={href} prefetch={false} aria-current={current ? "page" : undefined} className={href.includes("/nuevo") ? "nav-add" : undefined}>
-        <span className="nav-marker" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[index]} /></svg></span>
-        <span className="nav-copy"><strong>{mobile && href.includes("/nuevo") ? "Agregar" : label}</strong>{!mobile && <small>{detail}</small>}</span>
-      </Link>;
-    })}
-  </nav>;
+  return (
+    <nav className={mobile ? "bottom-nav" : "side-nav"} aria-label="Navegación principal">
+      {links.map(([href, label, detail], index) => {
+        const current = isCurrent(pathname, href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            prefetch={false}
+            aria-current={current ? "page" : undefined}
+            className={href.includes("/nuevo") ? "nav-add" : undefined}
+          >
+            <span className="nav-marker" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d={iconPaths[index]} />
+              </svg>
+            </span>
+            <span className="nav-copy">
+              <strong>{mobile && href.includes("/nuevo") ? "Agregar" : label}</strong>
+              {!mobile && <small>{detail}</small>}
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }

@@ -11,7 +11,8 @@ MVP local para que negocios de artículos de segunda mano administren piezas ún
 - QR descargable que abre la pieza dentro del catálogo público.
 - Venta atómica: una transacción reclama el producto solo si sigue disponible y después crea la venta. `Sale.productId` también es único.
 - Resumen global de ingresos y ganancias (`importe de venta - costo`) e historial de ventas paginado.
-- Catálogo público por negocio, limitado en la consulta a productos disponibles, con enlaces reales de WhatsApp y Facebook.
+- Catálogo público por negocio, limitado en la consulta a productos disponibles, con enlaces reales de WhatsApp y Facebook. Muestra 24 piezas por página (`?pagina=`). Los datos se cachean por negocio con `unstable_cache` y la etiqueta `catalog:<slug>`, que se invalida al registrar una pieza o una venta; como respaldo caducan a los 60 segundos. La ficha individual de cada pieza no se cachea, para que una pieza vendida deje de mostrarse al instante. Con varias instancias autoalojadas sin caché compartida, una invalidación solo llega a la instancia que la hizo y las demás tardan hasta esos 60 segundos; en Vercel la caché es compartida.
+- El formulario de venta lista las 50 piezas disponibles más recientes (más la pieza del enlace `?producto=`, aunque sea antigua) y avisa cuando hay más; el resto se encuentra con la búsqueda por nombre, referencia o QR.
 
 ## Experiencia de interfaz
 
@@ -27,6 +28,7 @@ MVP local para que negocios de artículos de segunda mano administren piezas ún
 
 ## Documentación de producto
 
+- [`mobile/android-poc/README.md`](mobile/android-poc/README.md): experimento Android aislado, comparación de arquitectura, MVP y estado de validación. No constituye aún una versión Android verificada.
 - [`PRODUCT.md`](PRODUCT.md): usuarios, posicionamiento, principios y límites del producto.
 - [`DESIGN.md`](DESIGN.md): sistema visual y reglas de interacción responsive.
 - [`COMPETITIVE_ANALYSIS.md`](COMPETITIVE_ANALYSIS.md): competidores, benchmarks UX y mapa de oportunidades con fuentes oficiales.
@@ -56,12 +58,13 @@ Abre [http://localhost:3000](http://localhost:3000), crea una cuenta y registra 
 | `BLOB_READ_WRITE_TOKEN` | En Vercel | Guarda fotografías en Vercel Blob. |
 | `OPENAI_API_KEY` | No | Activa sugerencias con OpenAI. Nunca se envía al navegador. |
 | `OPENAI_MODEL` | No | Modelo de chat; por defecto `gpt-4o-mini`. |
+| `APP_TIME_ZONE` | No | Zona IANA para mostrar fechas de venta; por defecto `America/Mexico_City`. El servidor corre en UTC, así que sin zona explícita una venta de la noche aparecería con fecha del día siguiente. |
 
 `.env.example` no contiene secretos. `.env` y las bases SQLite están ignoradas por Git.
 
 ## Persistencia local y serverless
 
-Las fotos se validan en backend con decodificación completa mediante Sharp: JPEG, PNG o WebP estático, MIME coincidente, máximo 5 MB, 8192 píxeles por lado y 16.777.216 píxeles totales. Se rechazan imágenes truncadas, corruptas y animaciones, incluido APNG. En desarrollo se guardan en `public/uploads/<businessId>`; cuando existe `BLOB_READ_WRITE_TOKEN`, se guardan en Vercel Blob y `photoPath` conserva la URL pública.
+Las fotos se validan en backend con decodificación completa mediante Sharp: JPEG, PNG o WebP estático, MIME coincidente, máximo **5.242.880 bytes (5 MiB)**, 8192 píxeles por lado y 16.777.216 píxeles totales. Se rechazan imágenes truncadas, corruptas y animaciones, incluido APNG. El cuerpo de la petición se lee con un límite de 5 MiB más 64 KiB sin fiarse de `Content-Length` (responde 413 al superarlo), y los campos de texto se validan antes de decodificar la imagen. Decodificar y recodificar fotos se limita a 2 a la vez por instancia, con hasta 8 en espera; más allá se responde 503 con `Retry-After` para reintentar. Antes de guardarla, el servidor vuelve a codificar la foto en su mismo formato: aplica la orientación EXIF a los píxeles y descarta EXIF (incluido GPS), XMP, IPTC y perfil ICC, aunque el cliente no los haya quitado. El formulario prepara imágenes de hasta 32 MiB en un worker: aplica orientación EXIF, limita el lado de salida a 2048, elimina metadatos originales y envía JPEG de hasta 4 MiB. Cancelar el selector o fallar una sustitución conserva la fotografía anterior y el formulario. Contrato y limitaciones en [`src/lib/photo-client.md`](src/lib/photo-client.md). En desarrollo se guardan en `public/uploads/<businessId>`; cuando existe `BLOB_READ_WRITE_TOKEN`, se guardan en Vercel Blob y `photoPath` conserva la URL pública.
 
 La ruta `/uploads/[businessId]/[filename]` sirve las fotos locales creadas después de iniciar el servidor de producción (`next start`), sin requerir reinicios. Solo admite identificadores de negocio y nombres UUID con extensión JPG, PNG o WebP generados por la aplicación; las fotos conservan su acceso público para el catálogo.
 
@@ -70,11 +73,13 @@ Prisma usa SQLite local cuando no existe `TURSO_DATABASE_URL` y cambia al adapta
 ## Seguridad e integridad
 
 - Las rutas privadas requieren una sesión vigente y derivan el negocio desde ella.
-- No existe una API pública para consultar productos arbitrarios. El catálogo solo selecciona `AVAILABLE` por el `slug` del negocio.
+- No existe una API pública para consultar productos arbitrarios. El catálogo solo selecciona `AVAILABLE` por el `slug` del negocio, y tanto la lista como la ficha solo leen campos públicos: nunca costo, precio sugerido ni el ID del negocio.
 - Registro y venta usan transacciones. La venta usa una actualización condicional y una restricción única para evitar doble venta.
-- La creación autenticada de negocios guarda negocio, propiedad y selección activa en una transacción. Una clave de solicitud por usuario evita duplicados por doble envío o reintento. La consulta y selección por ID exigen propiedad; el cliente no puede asignar propietarios. Cambiar de negocio actualiza el negocio activo de la cuenta, compartido entre sus sesiones.
+- La creación autenticada de negocios guarda negocio, propiedad y selección activa en una transacción. Una clave de solicitud por usuario evita duplicados por doble envío o reintento. La consulta y selección por ID exigen propiedad; el cliente no puede asignar propietarios. Cambiar de negocio actualiza el negocio activo de la cuenta, compartido entre sus sesiones. Por eso los formularios de alta y venta envían el negocio con el que se mostró la página: si otra pestaña o dispositivo cambió de negocio, `POST /api/productos` y `POST /api/ventas` responden 409 con `code: "BUSINESS_CHANGED"` sin guardar nada, y el formulario pide recargar. Ese valor solo sirve para rechazar; el negocio donde se escribe sigue saliendo de la sesión. Cada petición autenticada comprueba además que la cuenta siga siendo propietaria de su negocio activo: si ya no lo es, pasa a otro negocio propio y, si no le queda ninguno, la sesión deja de ser válida.
 - Formularios aplican restricciones HTML y todas las entradas vuelven a validarse con Zod en el servidor.
 - Cookies con `SameSite=Lax`, `HttpOnly` y `Secure` en producción.
+- Todas las rutas envían cabeceras de seguridad definidas en [`security-headers.mjs`](security-headers.mjs): CSP con `frame-ancestors 'none'`, `object-src 'none'`, `base-uri` y `form-action` limitados al propio origen, scripts, workers y conexiones solo del propio origen e imágenes del propio origen, `data:`, `blob:` y Vercel Blob; además `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (cámara solo para el propio origen, por el escáner QR; sin micrófono ni ubicación) y `Cross-Origin-Opener-Policy: same-origin`. `script-src` conserva `'unsafe-inline'` porque Next inserta scripts en línea; una CSP con nonce obligaría a renderizar todas las páginas en cada visita, incluido el catálogo público. HSTS no se declara: Vercel lo añade en sus dominios HTTPS. Si se agrega un servicio externo (analítica, fuentes, otro almacén de fotos), hay que ampliar la CSP.
+- Límites de intentos por ventana fija, guardados en la tabla `RateLimit` (contador atómico; la clave es un hash SHA-256, sin IP ni correo en claro). Login: 20 intentos por IP y 10 por correo cada 15 minutos; un acceso correcto reinicia el contador del correo. Registro: 5 cuentas por IP por hora. Sugerencia con IA: 30 por usuario por hora. Al superarlos se responde 429 con `Retry-After`. La IP se toma de `x-real-ip` o del primer valor de `x-forwarded-for`, que Vercel sobrescribe; sin un proxy de confianza delante esos encabezados pueden falsificarse o faltar, lo que solo debilita el límite por IP. El límite por correo permite que alguien retrase el acceso de otra cuenta durante una ventana. Configuración en [`src/lib/rate-limit.ts`](src/lib/rate-limit.ts).
 - Las respuestas externas de IA se validan y, si son inválidas, se ignoran.
 - Las sugerencias locales y sus rangos respetan el máximo de 1,000,000 MXN. El rango siempre contiene el precio sugerido, incluso para importes de centavos. Respuestas IA con descripción vacía, precio no finito o que se redondea a cero activan la alternativa local.
 
@@ -148,6 +153,16 @@ En Chromium contra la compilación de producción y SQLite de prueba independien
 
 El informe local detallado está en `artifacts/qa-improvements.md` (directorio ignorado por Git). La evidencia temporal final está en `/tmp/opencode/ss-integral-1792553280786/`; no se garantiza su conservación tras limpiar el entorno. Las herramientas globales cargan dotenv automáticamente, con la base de pruebas y los proveedores explícitamente sobreescritos; el runtime del navegador se ejecutó sin dotenv. Los servidores de prueba quedaron detenidos.
 
+### Cobertura
+
+`npm run test:coverage` ejecuta las pruebas unitarias con cobertura V8 sobre `src/lib` y `src/app/api` (la preparación de fotos en el navegador queda para la suite E2E). Umbrales: 93 % de líneas, sentencias y funciones, y 88 % de ramas, unos puntos por debajo de la medición del 29 de noviembre de 2026 (95,4 / 90,5 / 96,2). La CI usa este script y falla si la cobertura baja. El informe HTML queda en `coverage/`.
+
+### Pruebas E2E
+
+`npm run test:e2e` (después de `npm run build`) ejecuta Playwright con el Chrome del sistema en emulación móvil (Pixel 5). Arranca `next start` en el puerto 3300 sobre su propia base `prisma/e2e.db`, recién migrada, con almacenamiento en disco; Turso, Blob y OpenAI quedan desactivados aunque existan en `.env.local`. Al terminar borra las fotos que creó en `public/uploads`. Cubre registro, alta con foto, catálogo público sin sesión (cabeceras de seguridad, foto cargada, sin costo visible), venta desde el inventario, retirada inmediata del catálogo y de la ficha, y el rechazo de una venta desde una pestaña con otro negocio activo; falla ante errores de consola o excepciones. La CI lo ejecuta tras la compilación.
+
+Hallazgo abierto: en emulación móvil headless, activar el enlace «Ver y compartir pieza» del catálogo público a veces no navega (alrededor de 1 de cada 6 intentos con `tap`). No se reprodujo con clic aislado ni en pruebas manuales; la prueba navega por el `href` del enlace mientras se investiga.
+
 ## Estructura
 
 - `src/app/(auth)`: registro e inicio de sesión.
@@ -159,7 +174,12 @@ El informe local detallado está en `artifacts/qa-improvements.md` (directorio i
 
 ## Operación
 
-`npm run db:push` crea o actualiza de forma idempotente la base SQLite local usando las migraciones versionadas. `npm run db:init:turso` aplica el mismo flujo a Turso. La migración de referencias reconstruye `Product`, conserva filas existentes y las rellena con una referencia derivada de su ID; las altas nuevas reciben referencias aleatorias desde el backend.
+Para preparar HTTPS local aislado y desplegar un servidor exclusivo de pruebas,
+consulta [`scripts/staging.md`](scripts/staging.md). Incluye recursos, variables,
+autorización externa pendiente y resultados actuales de adb; no requiere usar las
+credenciales ni la vinculación Vercel existentes.
+
+`npm run db:push` crea o actualiza de forma idempotente la base SQLite local usando las migraciones versionadas. `npm run db:init:turso` aplica el mismo flujo a Turso. La migración `20261129000000_rate_limit` añade la tabla `RateLimit` y debe aplicarse antes de desplegar el código que la usa; sin ella, login, registro y sugerencias responden con error. La migración `20261129010000_user_business_restrict` reconstruye `User` para que su negocio activo use `ON DELETE RESTRICT`: borrar un negocio que es el activo de alguna cuenta ahora falla en lugar de borrar la cuenta en cascada. Conserva usuarios, sesiones y propiedad (la reconstrucción corre con claves foráneas desactivadas) y requiere respaldo previo como cualquier reconstrucción de tabla. La migración de referencias reconstruye `Product`, conserva filas existentes y las rellena con una referencia derivada de su ID; las altas nuevas reciben referencias aleatorias desde el backend.
 
 El ejecutor aplica los cambios dentro de una transacción, comprueba las definiciones de tablas e índices y verifica las claves foráneas antes de confirmar. Los índices ausentes se reconstruyen; esquemas parciales o incompatibles se rechazan sin borrar sus datos. La atomicidad, rollback y reintento se prueban con SQLite local; la secuencia contra Turso remoto requiere comprobación independiente. Antes de migrar datos reales, conserva respaldos de la base y del almacén Blob y usa una ventana de mantenimiento sin escrituras concurrentes. Contrato y límites en [`scripts/database-migration.md`](scripts/database-migration.md).
 

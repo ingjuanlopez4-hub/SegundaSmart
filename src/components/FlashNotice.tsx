@@ -9,5 +9,9 @@ export function FlashNotice({ param, children }: { param: string; children: Reac
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }, [param]);
 
-  return <div className="alert success" role="status">{children}</div>;
+  return (
+    <div className="alert success" role="status">
+      {children}
+    </div>
+  );
 }

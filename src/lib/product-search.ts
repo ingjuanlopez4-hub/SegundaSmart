@@ -24,9 +24,6 @@ export function productSearchWhere(input: {
   const reference = normalizeProductReference(input.query);
   return {
     ...base,
-    OR: [
-      { name: { contains: input.query } },
-      { reference: { contains: reference } },
-    ],
+    OR: [{ name: { contains: input.query } }, { reference: { contains: reference } }],
   };
 }

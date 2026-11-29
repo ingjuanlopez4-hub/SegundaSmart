@@ -16,7 +16,19 @@ afterAll(() => prisma.$disconnect());
 async function fixture() {
   const first = await prisma.business.create({ data: { name: "Tienda Uno", slug: `uno-${crypto.randomUUID()}` } });
   const second = await prisma.business.create({ data: { name: "Tienda Dos", slug: `dos-${crypto.randomUUID()}` } });
-  const product = await prisma.product.create({ data: { businessId: first.id, reference: "PZ-LAMPARA01", name: "Lámpara", category: "Hogar", condition: "Buen estado", description: "Lámpara de mesa usada", photoPath: "/test.jpg", costCents: 10000, priceCents: 18000 } });
+  const product = await prisma.product.create({
+    data: {
+      businessId: first.id,
+      reference: "PZ-LAMPARA01",
+      name: "Lámpara",
+      category: "Hogar",
+      condition: "Buen estado",
+      description: "Lámpara de mesa usada",
+      photoPath: "/test.jpg",
+      costCents: 10000,
+      priceCents: 18000,
+    },
+  });
   return { first, second, product };
 }
 
@@ -31,7 +43,9 @@ describe("registro transaccional de ventas", () => {
   it("impide vender dos veces la misma pieza", async () => {
     const { first, product } = await fixture();
     await registerSale(prisma, { businessId: first.id, productId: product.id, amountCents: 18000 });
-    await expect(registerSale(prisma, { businessId: first.id, productId: product.id, amountCents: 18000 })).rejects.toBeInstanceOf(ProductAlreadySoldError);
+    await expect(
+      registerSale(prisma, { businessId: first.id, productId: product.id, amountCents: 18000 }),
+    ).rejects.toBeInstanceOf(ProductAlreadySoldError);
     expect(await prisma.sale.count({ where: { productId: product.id } })).toBe(1);
   });
 
@@ -49,13 +63,17 @@ describe("registro transaccional de ventas", () => {
 
   it("no permite vender una pieza perteneciente a otro negocio", async () => {
     const { second, product } = await fixture();
-    await expect(registerSale(prisma, { businessId: second.id, productId: product.id, amountCents: 18000 })).rejects.toBeInstanceOf(ProductAlreadySoldError);
+    await expect(
+      registerSale(prisma, { businessId: second.id, productId: product.id, amountCents: 18000 }),
+    ).rejects.toBeInstanceOf(ProductAlreadySoldError);
     expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).status).toBe("AVAILABLE");
   });
 
   it("revierte el cambio de estado si no puede persistir la venta", async () => {
     const { first, product } = await fixture();
-    await expect(registerSale(prisma, { businessId: first.id, productId: product.id, amountCents: Number.NaN })).rejects.toThrow();
+    await expect(
+      registerSale(prisma, { businessId: first.id, productId: product.id, amountCents: Number.NaN }),
+    ).rejects.toThrow();
     expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).status).toBe("AVAILABLE");
     expect(await prisma.sale.count({ where: { productId: product.id } })).toBe(0);
     await registerSale(prisma, { businessId: first.id, productId: product.id, amountCents: 18000 });

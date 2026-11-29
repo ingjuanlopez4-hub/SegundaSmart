@@ -1,7 +1,13 @@
 type Detector = { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> };
 
 /** Each invocation owns its stream, timer and continuations; cancellation is terminal. */
-export function startQrScannerSession({ video, getStream, detector, onResult, onError }: {
+export function startQrScannerSession({
+  video,
+  getStream,
+  detector,
+  onResult,
+  onError,
+}: {
   video: HTMLVideoElement;
   getStream: () => Promise<MediaStream>;
   detector: Detector;
@@ -34,7 +40,9 @@ export function startQrScannerSession({ video, getStream, detector, onResult, on
         cancel();
         onResult(value);
       } else {
-        timer = setTimeout(() => { void detect(); }, 250);
+        timer = setTimeout(() => {
+          void detect();
+        }, 250);
       }
     } catch {
       if (!active) return;
