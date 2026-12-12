@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 316" fill="none">
+  <path d="M4 294H456" stroke="#a9b8ad" stroke-width="3"/>
+  <!-- Lámpara de sobremesa -->
+  <path fill="#e7f1eb" d="M109 36h9v227h-9zM51 293a62 29 0 0 1 124 0z"/>
+  <path fill="#96c4a0" d="M17 153a96 123 0 0 1 192 0z"/>
+  <path fill="#d9e7c8" d="M17 153a96 123 0 0 1 96-123q-48 22-50 123z"/>
+  <path fill="#fff4cd" d="M17 153q96 24 192 0z"/>
+  <path stroke="#fff4cd" stroke-width="3" d="M63 156v51"/>
+  <circle cx="63" cy="209" r="6" fill="#fff4cd"/>
+  <!-- Libros -->
+  <path fill="#96c4a0" d="M183 256h174v37H183a18.5 18.5 0 0 1 0-37"/>
+  <path fill="#fff4cd" d="M220 262h137q-6 13 0 25H220z"/>
+  <path fill="#efae79" d="M191 222h173a17 17 0 0 1 0 34H191z"/>
+  <path fill="#fff4cd" d="M191 227h143v24H191q6-12 0-24"/>
+  <path stroke="#154b39" stroke-width="3" d="M185 262v25m8-25v25m161-60v24"/>
+  <!-- Jarrón de cerámica -->
+  <path d="M284 140q6-67-51-109m55 103q8-63 80-95m-87 62 17-77" stroke="#d9e7c8" stroke-width="4"/>
+  <path fill="#96c4a0" d="M273 83q-60-8-59-72 58 15 59 72m16-19q-15-36 17-62 16 34-17 62m23 22q7-57 88-61-29 55-88 61"/>
+  <circle cx="334" cy="166" r="39" stroke="#efae79" stroke-width="14"/>
+  <path fill="#fff4cd" d="M253 109h66q-16 36 2 49 34 31-6 64h-59q-40-33-6-64 18-13 3-49"/>
+  <path fill="#efae79" d="M250 158h71q12 11 13 23h-96q1-12 12-23m-12 31h96l-4 10h-88z"/>
+</svg>

@@ -330,51 +330,6 @@ p {
   color: white;
 }
 
-.auth-shell {
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  padding-block: clamp(1rem, 4vh, 3rem);
-  background: var(--archive-soft);
-}
-.auth-shell .narrow {
-  max-width: 30rem;
-}
-.access-card {
-  --inset: clamp(1.125rem, 6vw, 2.5rem);
-  background: var(--sheet);
-  border-radius: 1rem;
-  padding: 1.25rem var(--inset);
-  box-shadow: var(--shadow);
-  gap: 1rem;
-}
-.access-card .brand {
-  justify-self: start;
-}
-.access-card header {
-  border-top: 1px dashed #a9b8ad;
-  padding-top: 1.25rem;
-}
-.access-card h1 {
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-}
-.access-card header p {
-  margin: 0.5rem 0 0;
-}
-.access-card > .muted:last-child {
-  margin: 0;
-  text-align: center;
-}
-.access-card p a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--archive-dark);
-  font-weight: 650;
-  text-underline-offset: 0.2em;
-}
-
 .auth-card {
   position: relative;
   background: white;
