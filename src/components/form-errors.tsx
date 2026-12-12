@@ -29,5 +29,9 @@ export function focusFirstError(form: HTMLFormElement, errors: FieldErrors) {
 }
 
 export function FieldError({ errors, name }: { errors: FieldErrors; name: string }) {
-  return errors[name] ? <span className="field-error" id={`${name}-error`}>{errors[name]}</span> : null;
+  return errors[name] ? (
+    <span className="field-error" id={`${name}-error`}>
+      {errors[name]}
+    </span>
+  ) : null;
 }

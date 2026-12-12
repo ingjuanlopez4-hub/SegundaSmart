@@ -223,3 +223,9 @@ La venta mantiene validación, confirmación previa, bloqueo de duplicados, trat
 - **Don't** cargar Google Fonts o introducir una familia monoespaciada para los importes.
 - **Don't** recortar fotografías de piezas para llenar una composición.
 - **Don't** inventar tendencias, comparativas, métricas comerciales o garantías de IA.
+
+## Acceso y registro
+
+En `/login` y `/registro`, el estilo «El escaparate» agrupa la marca y una ilustración decorativa sobre verde bosque. La cabecera móvil pasa a ser un panel lateral desde 56rem. El título nombra la acción y el formulario ocupa una columna de hasta 26rem. El enlace al otro formulario tiene 44px de altura mínima. A 320 × 640, Entrar debe verse completo sin desplazamiento inicial. Verificar con `npm run test:e2e -- access.spec.ts` después de compilar.
+
+En acceso y registro, Mostrar y Ocultar permiten revisar la contraseña sin enviar el formulario. Se oculta al iniciar el envío. Solo el registro muestra la longitud mínima.

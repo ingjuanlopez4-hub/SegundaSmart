@@ -15,3 +15,9 @@ artifacts/
 .impeccable/questions/
 .vercel/
 .env.local
+.env.staging.local
+
+# Playwright
+/test-results/
+/playwright-report/
+/prisma/e2e.db*

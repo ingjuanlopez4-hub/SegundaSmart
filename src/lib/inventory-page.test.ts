@@ -16,12 +16,22 @@ afterAll(() => prisma.$disconnect());
 async function fixture() {
   const own = await prisma.business.create({ data: { name: "Propio", slug: "propio" } });
   const other = await prisma.business.create({ data: { name: "Ajeno", slug: "ajeno" } });
-  await prisma.product.createMany({ data: Array.from({ length: 70 }, (_, i) => ({
-    id: `c${String(i).padStart(24, "0")}`, businessId: i < 65 ? own.id : other.id,
-    reference: `PZ-${i}`, name: i % 2 ? "Mesa" : "Silla", category: "Hogar", condition: "Buen estado",
-    description: "Fixture", photoPath: "/fixture.jpg", costCents: 100, priceCents: 200,
-    status: i < 30 ? "SOLD" : "AVAILABLE", createdAt: new Date("2026-01-01"),
-  })) });
+  await prisma.product.createMany({
+    data: Array.from({ length: 70 }, (_, i) => ({
+      id: `c${String(i).padStart(24, "0")}`,
+      businessId: i < 65 ? own.id : other.id,
+      reference: `PZ-${i}`,
+      name: i % 2 ? "Mesa" : "Silla",
+      category: "Hogar",
+      condition: "Buen estado",
+      description: "Fixture",
+      photoPath: "/fixture.jpg",
+      costCents: 100,
+      priceCents: 200,
+      status: i < 30 ? "SOLD" : "AVAILABLE",
+      createdAt: new Date("2026-01-01"),
+    })),
+  });
   return { businessId: own.id, businessSlug: own.slug, query: "", status: "todas" as const, page: 1 };
 }
 
@@ -48,11 +58,18 @@ describe("inventario paginado", () => {
   });
 
   it("normaliza páginas inválidas, limita páginas obsoletas y conserva el estado vacío", async () => {
-    for (const raw of [undefined, "0", "-1", "1.5", "Infinity", "9007199254740992", "abc"]) expect(parseInventoryPage(raw)).toBe(1);
+    for (const raw of [undefined, "0", "-1", "1.5", "Infinity", "9007199254740992", "abc"])
+      expect(parseInventoryPage(raw)).toBe(1);
     expect(parseInventoryPage(["2", "3"])).toBe(2);
     const input = await fixture();
     expect((await getInventoryPage(prisma, { ...input, page: Number.MAX_SAFE_INTEGER })).page).toBe(3);
-    expect(await getInventoryPage(prisma, { ...input, query: "Inexistente", page: 99 })).toMatchObject({ products: [], matching: 0, totalProducts: 65, page: 1, totalPages: 1 });
+    expect(await getInventoryPage(prisma, { ...input, query: "Inexistente", page: 99 })).toMatchObject({
+      products: [],
+      matching: 0,
+      totalProducts: 65,
+      page: 1,
+      totalPages: 1,
+    });
   });
 
   it("refleja una venta en consultas posteriores sin caché de disponibilidad", async () => {

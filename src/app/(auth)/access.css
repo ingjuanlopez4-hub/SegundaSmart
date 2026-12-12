@@ -1,0 +1,132 @@
+/* Hallmark · El escaparate · SegundaSmart · DESIGN.md */
+/* La ilustración deja espacio a los controles en pantallas estrechas. */
+.auth-shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--sheet);
+}
+.showcase {
+  display: flex;
+  align-items: center;
+  padding: 1rem clamp(1rem, 6vw, 3rem);
+  min-height: clamp(6rem, 16dvh, 9rem);
+  background: var(--archive-dark);
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.showcase::after {
+  content: "";
+  width: min(40%, 11rem);
+  aspect-ratio: 460 / 316;
+  background: url("/escaparate.svg") center / contain no-repeat;
+}
+.showcase .brand {
+  color: var(--sheet);
+  min-height: 44px;
+}
+.showcase .brand:active {
+  opacity: 0.85;
+}
+.showcase .brand-smart {
+  color: var(--archive-soft);
+}
+.showcase .brand-index {
+  background: var(--archive-soft);
+  color: var(--archive-dark);
+}
+.showcase .brand:focus-visible {
+  outline: 3px solid var(--sheet);
+}
+.access-card {
+  width: min(88%, 26rem);
+  place-self: center;
+  padding-block: clamp(1.25rem, 4vh, 3rem);
+  gap: 1rem;
+}
+.access-card h1 {
+  text-wrap: balance;
+  font-size: clamp(2rem, 5vw, 2.7rem);
+  color: var(--archive-dark);
+}
+@media (min-width: 56rem) {
+  .auth-shell {
+    grid-template-columns: 44% 1fr;
+    grid-template-rows: 1fr;
+  }
+  .showcase {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4rem;
+  }
+  .showcase .brand {
+    font-size: 1.6rem;
+  }
+  .showcase::after {
+    width: min(125%, 32rem);
+  }
+  .access-card {
+    gap: 1.5rem;
+  }
+}
+.access-card header p {
+  margin: 0.5rem 0 0;
+}
+.access-card > .muted:last-child {
+  margin: 0;
+  text-align: center;
+}
+.access-card p a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--archive-dark);
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+
+.access-card form {
+  gap: 1rem;
+}
+.password-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  align-items: center;
+}
+.password-control input {
+  grid-area: 1 / 1 / 2 / -1;
+  padding-inline-end: 5.5rem;
+  min-width: 0;
+}
+.password-control button {
+  grid-area: 1 / 2;
+  position: relative;
+  margin-inline-end: 3px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--archive);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.password-control button:is(:hover, :focus-visible) {
+  background: var(--archive-soft);
+  color: var(--archive-dark);
+}
+.password-control button:disabled {
+  color: var(--muted);
+  cursor: wait;
+}
+.access-card > .muted:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+@media (max-height: 720px) {
+  .access-card.stack {
+    gap: 0.75rem;
+    padding-block: 1rem;
+  }
+}

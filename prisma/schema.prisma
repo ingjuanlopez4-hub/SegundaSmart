@@ -25,7 +25,7 @@ model User {
   name         String
   passwordHash String
   businessId   String
-  business     Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business     Business  @relation(fields: [businessId], references: [id], onDelete: Restrict)
   sessions     Session[]
   ownedBusinesses BusinessOwnership[]
   createdAt    DateTime  @default(now())
@@ -96,4 +96,14 @@ model Sale {
   soldAt     DateTime @default(now())
 
   @@index([businessId, soldAt])
+}
+
+// Fixed-window counters for abuse limits. `key` is a SHA-256 digest of the
+// scope plus identifier (IP, email, user), so no raw IP or email is stored.
+model RateLimit {
+  key     String @id
+  count   Int
+  resetAt BigInt
+
+  @@index([resetAt])
 }

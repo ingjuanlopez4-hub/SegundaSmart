@@ -14,7 +14,11 @@ export async function migrateDatabase({ url, authToken }) {
   const client = createClient({ url: resolveDatabaseUrl(url), authToken });
   try {
     const { changed } = await migrateWithClient(client);
-    console.log(changed ? "Migraciones aplicadas e integridad verificada." : "La base de datos está actualizada; integridad verificada.");
+    console.log(
+      changed
+        ? "Migraciones aplicadas e integridad verificada."
+        : "La base de datos está actualizada; integridad verificada.",
+    );
   } finally {
     client.close();
   }

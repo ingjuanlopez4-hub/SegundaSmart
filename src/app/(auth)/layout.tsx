@@ -1,3 +1,9 @@
+import "./access.css";
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return <div className="auth-shell"><main id="contenido" className="narrow">{children}</main></div>;
+  return (
+    <main id="contenido" className="auth-shell">
+      {children}
+    </main>
+  );
 }

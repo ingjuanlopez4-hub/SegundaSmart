@@ -7,7 +7,11 @@ type StoredPhoto = {
   remove: () => Promise<void>;
 };
 
-export async function storeProductPhoto(businessId: string, bytes: Uint8Array, extension: string): Promise<StoredPhoto> {
+export async function storeProductPhoto(
+  businessId: string,
+  bytes: Uint8Array,
+  extension: string,
+): Promise<StoredPhoto> {
   const filename = `${crypto.randomUUID()}.${extension}`;
 
   if (process.env.BLOB_READ_WRITE_TOKEN) {

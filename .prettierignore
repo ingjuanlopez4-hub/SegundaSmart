@@ -1,0 +1,12 @@
+# Formatting is enforced on application code and config only.
+node_modules/
+.next/
+artifacts/
+graphify-out/
+mobile/
+coverage/
+public/
+prisma/migrations/
+*.md
+package-lock.json
+.impeccable/

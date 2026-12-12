@@ -10,13 +10,21 @@ const businessId = "cmvg996uc0000jf716pwmp7jx";
 const filename = "43a3e8c5-bc9b-4a65-aafc-91ecb026f9a9.png";
 
 function getPhoto(business = businessId, file = filename) {
-  return GET(new Request("http://localhost/uploads/photo"), { params: Promise.resolve({ businessId: business, filename: file }) });
+  return GET(new Request("http://localhost/uploads/photo"), {
+    params: Promise.resolve({ businessId: business, filename: file }),
+  });
 }
 
-beforeEach(() => { vi.resetAllMocks(); });
+beforeEach(() => {
+  vi.resetAllMocks();
+});
 
 describe("fotografías locales creadas después del arranque", () => {
-  it.each([["png", "image/png"], ["jpg", "image/jpeg"], ["webp", "image/webp"]])("sirve los bytes de una foto %s con tipo correcto", async (extension, type) => {
+  it.each([
+    ["png", "image/png"],
+    ["jpg", "image/jpeg"],
+    ["webp", "image/webp"],
+  ])("sirve los bytes de una foto %s con tipo correcto", async (extension, type) => {
     const bytes = new Uint8Array([1, 2, 3]);
     mocks.readFile.mockResolvedValue(bytes);
     const file = filename.replace(/png$/, extension);
