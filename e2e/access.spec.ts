@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open } from "./helpers";
+import { open, register } from "./helpers";
 
 test("acceso y registro en una pantalla estrecha", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
@@ -37,4 +37,35 @@ test("el escaparate y el formulario comparten la vista de escritorio", async ({ 
     expect(left!.x + left!.width).toBeLessThan(right!.x);
     await page.screenshot({ path: test.info().outputPath(route.slice(1) + ".png") });
   }
+});
+
+test("Salir avisa del fallo y permite cerrar la sesión al reintentar", async ({ page }) => {
+  await register(page, "Tienda de prueba");
+  await open(page, "/app", "button.link-button");
+  const exit = page.getByRole("button", { name: "Salir", exact: true });
+  const alert = page.getByRole("alert").filter({ hasText: "No pudimos confirmar el cierre" });
+  await expect(alert).toHaveCount(0);
+  const request = page.waitForEvent("request", (req) => req.url().endsWith("/api/auth/logout"));
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    "**/api/auth/logout",
+    async (route) => {
+      await hold;
+      await route.fulfill({ status: 503 });
+    },
+    { times: 1 },
+  );
+  await exit.click();
+  await request;
+  await expect(page.getByRole("button", { name: "Saliendo…" })).toBeDisabled();
+  release();
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const brand = await page.locator(".app-header .brand").boundingBox();
+  expect((await alert.boundingBox())!.y).toBeGreaterThanOrEqual(brand!.y + brand!.height);
+  await test.info().attach("Aviso de cierre", { body: await page.screenshot(), contentType: "image/png" });
+  await exit.click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/login/);
 });

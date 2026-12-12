@@ -387,6 +387,15 @@ p {
   font-size: 0.78rem;
   font-weight: 700;
 }
+.app-header .header-actions:has(.logout-error) {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.header-actions .logout-error {
+  flex-basis: 100%;
+}
 .header-actions a {
   color: var(--archive);
 }

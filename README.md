@@ -4,7 +4,7 @@ MVP local para que negocios de artículos de segunda mano administren piezas ún
 
 ## Funcionalidad
 
-- Registro y acceso con contraseña protegida mediante `scrypt`, sesiones persistentes en cookie `HttpOnly` y cierre de sesión real.
+- Registro y acceso con contraseña protegida mediante `scrypt`, sesiones persistentes en cookie `HttpOnly` y cierre de sesión real. Si el cierre falla, una alerta indica cómo reintentar con `Salir`.
 - Cada cuenta crea su primer negocio al registrarse. Desde el nombre del negocio → `Mis negocios` puede crear y abrir otro o volver a uno propio. La propiedad queda persistida por usuario; todas las consultas privadas y mutaciones se limitan por el negocio activo obtenido de la sesión, nunca por datos enviados por el cliente.
 - Inventario de piezas únicas con foto, costo, precio, condición, descripción y estado disponible/vendido.
 - Sugerencia editable de descripción y precio. Usa OpenAI si se configura; ante ausencia, timeout o respuesta inválida usa una sugerencia local determinista.
