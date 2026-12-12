@@ -58,7 +58,8 @@ export async function POST(request: Request) {
   if (!user) return apiError("Inicia sesión para continuar", 401);
   let removeSavedPhoto: (() => Promise<void>) | null = null;
   try {
-    const form = await request.formData();
+    const form = await request.formData().catch(() => null);
+    if (!form) return apiError("Envía un formulario con la fotografía de la pieza", 422);
     const photo = form.get("photo");
     if (!(photo instanceof File)) return apiError("Agrega una fotografía", 422);
     if (!Object.prototype.hasOwnProperty.call(imageTypes, photo.type)) return apiError("La foto debe ser JPG, PNG o WebP", 422);
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     const mime = photo.type as keyof typeof imageTypes;
     if (!await isValidPhoto(bytes, mime)) return apiError("El archivo no contiene una imagen válida", 422);
     const input = productSchema.parse({
-      name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects"),
+      name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects") ?? undefined,
       description: form.get("description"), cost: form.get("cost"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
     });
     const photoStorage = await storeProductPhoto(user.businessId, bytes, imageTypes[mime]);

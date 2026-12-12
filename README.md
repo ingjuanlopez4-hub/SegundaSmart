@@ -8,7 +8,7 @@ MVP local para que negocios de artículos de segunda mano administren piezas ún
 - Cada cuenta crea su primer negocio al registrarse. Desde el nombre del negocio → `Mis negocios` puede crear y abrir otro o volver a uno propio. La propiedad queda persistida por usuario; todas las consultas privadas y mutaciones se limitan por el negocio activo obtenido de la sesión, nunca por datos enviados por el cliente.
 - Inventario de piezas únicas con foto, costo, precio, condición, descripción y estado disponible/vendido.
 - Sugerencia editable de descripción y precio. Usa OpenAI si se configura; ante ausencia, timeout o respuesta inválida usa una sugerencia local determinista.
-- QR descargable que abre la pieza dentro del catálogo público.
+- QR descargable solo para piezas propias disponibles. Tras la venta, el inventario oculta la descarga y la API responde 404. Los códigos impresos abren el aviso de pieza no disponible.
 - Venta atómica: una transacción reclama el producto solo si sigue disponible y después crea la venta. `Sale.productId` también es único.
 - Resumen global de ingresos y ganancias (`importe de venta - costo`) e historial de ventas paginado.
 - Catálogo público por negocio, limitado en la consulta a productos disponibles, con enlaces reales de WhatsApp y Facebook.
@@ -78,7 +78,13 @@ Prisma usa SQLite local cuando no existe `TURSO_DATABASE_URL` y cambia al adapta
 - Las respuestas externas de IA se validan y, si son inválidas, se ignoran.
 - Las sugerencias locales y sus rangos respetan el máximo de 1,000,000 MXN. El rango siempre contiene el precio sugerido, incluso para importes de centavos. Respuestas IA con descripción vacía, precio no finito o que se redondea a cero activan la alternativa local.
 
+Las rutas de escritura rechazan JSON mal formado y el alta de piezas rechaza cuerpos sin formulario con HTTP 422. El campo `defects` se puede omitir salvo en piezas con estado «Con detalles». El acceso y el registro aceptan correos de hasta 254 caracteres.
+
 ## Verificación
+
+Ejecuta `npm run build`, `npm run lint`, `npm run typecheck` y `npm test`. El paso `pretest` crea el archivo SQLite de pruebas si falta para que Prisma pueda reiniciarlo en una instalación nueva. El reinicio afecta a `prisma/test.db`.
+
+Para comprobar el flujo móvil, registra una cuenta de prueba, guarda una pieza con foto y sugerencia editada, abre su catálogo sin sesión y descarga el QR. Registra la venta, comprueba la ganancia y verifica que la ficha pública deje de mostrar la pieza. Si falla el cierre de sesión, el botón permite reintentar.
 
 ### Creación autenticada de negocios — 22 de octubre de 2026
 
