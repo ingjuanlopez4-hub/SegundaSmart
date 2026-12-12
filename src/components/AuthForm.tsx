@@ -6,6 +6,7 @@ import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type 
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState("");
+  const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const saving = useRef(false);
@@ -27,6 +28,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     saving.current = true;
     setFieldErrors({});
     setError("");
+    setVisible(false);
     setPending(true);
     try {
       const response = await fetch(`/api/auth/${mode}`, {
@@ -102,20 +104,28 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       </div>
       <div className="field">
         <label htmlFor="password">Contraseña</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          minLength={mode === "register" ? 8 : 1}
-          maxLength={128}
-          autoComplete={mode === "register" ? "new-password" : "current-password"}
-          disabled={pending}
-          {...fieldErrorProps(fieldErrors, "password", "password-hint")}
-        />
-        <span className="hint" id="password-hint">
-          {mode === "register" ? "Mínimo 8 caracteres." : ""}
-        </span>
+        <div className="password-control">
+          <input
+            id="password"
+            name="password"
+            type={visible ? "text" : "password"}
+            required
+            minLength={mode === "register" ? 8 : 1}
+            maxLength={128}
+            autoComplete={mode === "register" ? "new-password" : "current-password"}
+            disabled={pending}
+            {...fieldErrorProps(fieldErrors, "password", mode === "register" ? "password-hint" : undefined)}
+          />
+          <button type="button" aria-controls="password" disabled={pending} onClick={() => setVisible(!visible)}>
+            {visible ? "Ocultar" : "Mostrar"}
+            <span className="sr-only"> contraseña</span>
+          </button>
+        </div>
+        {mode === "register" && (
+          <span className="hint" id="password-hint">
+            Mínimo 8 caracteres.
+          </span>
+        )}
         <FieldError errors={fieldErrors} name="password" />
       </div>
       {error && (
@@ -124,7 +134,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </div>
       )}
       <button className="button" disabled={pending}>
-        {pending ? "Guardando…" : mode === "login" ? "Entrar" : "Crear mi negocio"}
+        {pending
+          ? mode === "login"
+            ? "Entrando…"
+            : "Creando negocio…"
+          : mode === "login"
+            ? "Entrar"
+            : "Crear mi negocio"}
       </button>
     </form>
   );

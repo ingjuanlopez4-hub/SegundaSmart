@@ -69,3 +69,21 @@ test("Salir avisa del fallo y permite cerrar la sesión al reintentar", async ({
   await page.goto("/app");
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("revisar la contraseña conserva el valor y no envía el formulario", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const route of ["/login", "/registro"]) {
+    await open(page, route, "form");
+    const password = page.locator("#password");
+    await expect(password).toHaveAttribute("type", "password");
+    await password.fill("ejemplo de prueba");
+    await page.getByRole("button", { name: "Mostrar contraseña" }).click({ timeout: 3000 });
+    await expect(password).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: "Ocultar contraseña" }).press("Enter");
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(password).toHaveValue("ejemplo de prueba");
+    await expect(page.locator("#form-error")).toHaveCount(0);
+    await password.clear();
+    await page.screenshot({ path: test.info().outputPath(route.slice(1) + "-mobile.png"), fullPage: true });
+  }
+});
