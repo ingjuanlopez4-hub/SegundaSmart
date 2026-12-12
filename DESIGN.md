@@ -223,3 +223,7 @@ La venta mantiene validación, confirmación previa, bloqueo de duplicados, trat
 - **Don't** cargar Google Fonts o introducir una familia monoespaciada para los importes.
 - **Don't** recortar fotografías de piezas para llenar una composición.
 - **Don't** inventar tendencias, comparativas, métricas comerciales o garantías de IA.
+
+## Acceso y registro
+
+En `/login` y `/registro`, la marca y una línea discontinua evocan una ficha de inventario. El título nombra la acción y el formulario ocupa una columna de hasta 30rem. El enlace al otro formulario tiene 44px de altura mínima. A 320 × 640, Entrar debe verse completo sin desplazamiento inicial. Verificar con `npm run test:e2e -- access.spec.ts` después de compilar.

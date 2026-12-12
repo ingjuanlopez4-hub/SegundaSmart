@@ -8,13 +8,12 @@ export const metadata = { title: "Entrar" };
 export default async function LoginPage() {
   if (await getCurrentUser()) redirect("/app");
   return (
-    <div className="auth-card stack">
+    <div className="access-card stack">
       <Brand href="/login" />
-      <div>
-        <p className="kicker">Tu mesa de registro</p>
-        <h1>Vuelve a tus piezas.</h1>
-        <p className="muted">Administra inventario, ventas y catálogo desde un solo lugar.</p>
-      </div>
+      <header>
+        <h1>Inicia sesión</h1>
+        <p className="muted">Accede a tu inventario, tus ventas y tu catálogo.</p>
+      </header>
       <AuthForm mode="login" />
       <p className="muted">
         ¿Aún no tienes cuenta? <Link href="/registro">Crea tu negocio</Link>
