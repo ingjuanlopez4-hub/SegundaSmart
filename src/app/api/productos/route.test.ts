@@ -97,6 +97,17 @@ beforeEach(() => {
 });
 
 describe("validación de fotografías antes de efectos externos", () => {
+  it("acepta omitir detalles opcionales", async () => {
+    const form = await productRequest("image/png", png).formData();
+    form.delete("defects");
+    expect((await POST(new Request("http://localhost/api/productos", { method: "POST", body: form }))).status).toBe(201);
+  });
+
+  it("rechaza cuerpos sin formulario antes de guardar", async () => {
+    expect((await POST(new Request("http://localhost/api/productos", { method: "POST", body: "{}" }))).status).toBe(422);
+    expect(mocks.storePhoto).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["constructor", webpHeader],
     ["image/gif", webpHeader],

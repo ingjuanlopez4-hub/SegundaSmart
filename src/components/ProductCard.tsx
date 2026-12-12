@@ -17,7 +17,7 @@ export function ProductCard({ product, privateView = false, publicHref }: Produc
     {privateView && <div className="card-actions">
       {product.status === "AVAILABLE" && <Link className="button" href={`/app/ventas?producto=${product.id}`}>Registrar venta</Link>}
       {product.status === "AVAILABLE" && publicHref && <Link className="button secondary" href={publicHref} target="_blank">Ver y compartir <span className="sr-only">{product.name} (abre otra pestaña)</span></Link>}
-      <a className="button secondary" href={`/api/productos/${product.id}/qr`} download={`qr-${product.name}.png`}>Descargar QR <span className="sr-only">de {product.name}</span></a>
+      {product.status === "AVAILABLE" && <a className="button secondary" href={`/api/productos/${product.id}/qr`} download={`qr-${product.name}.png`}>Descargar QR <span className="sr-only">de {product.name}</span></a>}
     </div>}
   </article>;
 }

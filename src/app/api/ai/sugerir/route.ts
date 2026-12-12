@@ -1,6 +1,6 @@
 import { requireApiUser } from "@/lib/auth";
 import { aiSchema } from "@/lib/validation";
-import { apiError, handleApiError } from "@/lib/http";
+import { apiError, handleApiError, readJson } from "@/lib/http";
 
 type Suggestion = {
   description: string;
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const user = await requireApiUser();
   if (!user) return apiError("Inicia sesión para continuar", 401);
   try {
-    const input = aiSchema.parse(await request.json());
+    const input = aiSchema.parse(await readJson(request));
     return Response.json((await aiSuggestion(input)) ?? localSuggestion(input));
   } catch (error) { return handleApiError(error); }
 }

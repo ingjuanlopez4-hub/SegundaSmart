@@ -23,7 +23,7 @@ Evidencia: siete repeticiones HTTP y cinco de navegador por pantalla y lote, lí
 - Los conteos corresponden a la consulta actual, no a supuestas métricas globales. Se mantiene la cantidad total registrada en la cabecera.
 - Búsqueda manual y escáner conservan estado; limpiar quita solo `q`. El campo se sincroniza al cambiar la URL mediante navegación cliente. Se evita precargar destinos operativos para no anticipar instantáneas de inventario que puede cambiar.
 - Contenedor útil de 560/960px para dos/tres columnas; una columna en 800px de ventana. No se oculta overflow para disimular problemas.
-- Venta primero en un footer separado; vendidas sin venta ni enlace público. QR mantiene el endpoint autenticado existente. La venta conserva confirmación y garantías transaccionales.
+- Venta primero en un footer separado; vendidas sin venta ni enlace público. La descarga de QR exige una pieza disponible tanto en la ficha como en el endpoint autenticado. La venta conserva confirmación y garantías transaccionales.
 - `ProductPhoto` usa Next Image con carga nativa, nombre alternativo y reintento ante error. Inventario privado encuadra la pieza completa; catálogo mantiene el recorte anterior. Solo se pasan URL y nombre al cliente, nunca el registro privado completo.
 - Navegación: iconos SVG locales y texto, selección textual/estructural, foco visible, contexto del negocio con reflujo y rail desplazable. No hay dependencias nuevas.
 

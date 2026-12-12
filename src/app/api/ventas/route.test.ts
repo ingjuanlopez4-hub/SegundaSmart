@@ -8,6 +8,7 @@ vi.mock("@/lib/db", async () => {
 });
 
 import { db } from "@/lib/db";
+import { GET as downloadQr } from "../productos/[id]/qr/route";
 import { POST } from "./route";
 
 let businessId: string;
@@ -37,6 +38,22 @@ beforeEach(async () => {
 afterAll(() => db.$disconnect());
 
 describe("contrato HTTP de ventas", () => {
+  it("rechaza JSON incompleto sin vender la pieza", async () => {
+    const malformed = new Request("http://localhost/api/ventas", { method: "POST", body: "{" });
+    expect((await POST(malformed)).status).toBe(422);
+    expect(await db.sale.count()).toBe(0);
+  });
+
+  it("solo emite QR para piezas propias disponibles", async () => {
+    const qr = () => downloadQr(new Request("http://localhost/"), { params: Promise.resolve({ id: productId }) });
+    mocks.requireApiUser.mockResolvedValueOnce({ businessId: otherBusinessId });
+    expect((await qr()).status).toBe(404);
+    mocks.requireApiUser.mockResolvedValue({ businessId, business: { slug: "propietario" } });
+    expect((await qr()).headers.get("Content-Type")).toBe("image/png");
+    expect((await POST(request())).status).toBe(201);
+    expect((await qr()).status).toBe(404);
+  });
+
   it("requiere sesión y no modifica la pieza", async () => {
     mocks.requireApiUser.mockResolvedValue(null);
     expect((await POST(request())).status).toBe(401);
