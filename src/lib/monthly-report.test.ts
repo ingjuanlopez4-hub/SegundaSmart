@@ -39,8 +39,9 @@ it("separa ventas, cobros posteriores y devoluciones sin reescribir meses previo
   expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ sales: 0, quantity: 0, due: 0, net: 32000, refunds: 0 });
   expect(await monthlyReport(db, shop.id, jan)).toMatchObject({ net: -5000, refunds: 5000, due: 0, reimbursed: 5000 });
   const empty = await business();
-  const { byMethod, ...totals } = await monthlyReport(db, empty.id, dec);
+  const { byMethod, pendingCost, ...totals } = await monthlyReport(db, empty.id, dec);
   expect(Object.values(totals).every(n => n === 0)).toBe(true);
+  expect(pendingCost).toEqual({ quantity: 0, sales: 0 });
   expect(byMethod).toEqual({ cash: { quantity: 0, sales: 0 }, transfer: { quantity: 0, sales: 0 }, unrecorded: { quantity: 0, sales: 0 } });
 });
 
@@ -95,4 +96,19 @@ it("separa las ventas del mes por medio declarado sin contarlo como cobro", asyn
     transfer: { quantity: 1, sales: 10002 },
     unrecorded: { quantity: 1, sales: 10003 },
   });
+});
+
+it("excluye de la ganancia las ventas con costo pendiente y las informa aparte", async () => {
+  const shop = await business();
+  const known = await product(shop.id);
+  const pending = await db.product.update({ where: { id: (await product(shop.id)).id }, data: { costCents: 0, costPending: true } });
+  const inDec = new Date(dec.start + 1000);
+  await db.sale.create({ data: { productId: known.id, businessId: shop.id, amountCents: 30000, soldAt: inDec } });
+  await db.sale.create({ data: { productId: pending.id, businessId: shop.id, amountCents: 20000, soldAt: inDec } });
+  expect(await monthlyReport(db, shop.id, dec)).toMatchObject({
+    quantity: 2, sales: 50000, costs: 15000, gross: 15000, pendingCost: { quantity: 1, sales: 20000 },
+  });
+  // Al completar el costo, la ganancia del mes deja de estar incompleta.
+  await db.product.update({ where: { id: pending.id }, data: { costCents: 8000, costPending: false } });
+  expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ costs: 23000, gross: 27000, pendingCost: { quantity: 0, sales: 0 } });
 });

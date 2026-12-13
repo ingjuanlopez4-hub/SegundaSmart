@@ -14,7 +14,7 @@ type Option = { id: string; name: string; cost: string; left: number };
 /** Pieza existente que se edita; importes en pesos como texto para los campos. */
 export type EditableProduct = {
   id: string; version: string; name: string; category: string; condition: string; defects: string;
-  description: string; cost: string; price: string; suggestedPrice: string; photoPath: string; baleName: string | null;
+  description: string; cost: string; costPending: boolean; price: string; suggestedPrice: string; photoPath: string; baleName: string | null;
 };
 
 export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; initial?: Option; product?: EditableProduct }) {
@@ -34,13 +34,16 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
   const cameraPhoto = useRef<File | null>(null);
   const [condition, setCondition] = useState(product?.condition ?? "Buen estado");
   const [cost, setCost] = useState(product?.cost ?? initial?.cost ?? "");
+  const [costPending, setCostPending] = useState(product?.costPending ?? false);
   const [price, setPrice] = useState(product?.price ?? "");
   const [suggestedPrice, setSuggestedPrice] = useState(product?.suggestedPrice ?? "");
   const [suggestedRange, setSuggestedRange] = useState<{ min: string; max: string; explanation: string } | null>(null);
 
   const costCents = toCents(cost);
   const priceCents = toCents(price);
-  const estimatedProfit = costCents !== null && priceCents !== null ? priceCents - costCents : null;
+  const estimatedProfit = !costPending && costCents !== null && priceCents !== null ? priceCents - costCents : null;
+  // Las piezas de paca reciben su costo de la paca: no pueden quedar pendientes.
+  const canLeaveCostPending = !lot && !product?.baleName;
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   useEffect(() => () => { suggestionRequest.current?.abort(); suggestionRequest.current = null; }, []);
@@ -95,6 +98,10 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
     const requiredForSuggestion = ["name", "category", "cost"] as const;
     const input = aiSchema.safeParse(Object.fromEntries(data));
     const missing = input.success ? undefined : String(input.error.issues[0]?.path[0]);
+    if (missing === "cost" && costPending) {
+      setError("La sugerencia de precio se calcula desde el costo. Escribe el costo o define tú el precio; también puedes guardar sin sugerencia.");
+      return;
+    }
     if (missing) {
       const field = form.elements.namedItem(missing) as HTMLInputElement;
       setError(`Revisa ${missing === "name" ? "el nombre (al menos 2 caracteres)" : missing === "category" ? "la categoría (al menos 2 caracteres)" : "el costo (de 0 a 1,000,000 MXN, con hasta 2 decimales)"} antes de crear una sugerencia.`);
@@ -202,6 +209,7 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
           const selected = lots.find(option => option.id === event.target.value);
           setLot(selected);
           setCost(selected?.cost ?? "");
+          if (selected) setCostPending(false);
           if (aiPending) cancelSuggestion();
         }}>
           <option value="">Sin paca · costo individual</option>
@@ -209,10 +217,12 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
         </select>
         {lot && <small>El costo se distribuye entre todas las prendas de la paca.</small>}
       </div>}
-      <div className="field"><label htmlFor="cost">Costo (MXN)</label><input id="cost" name="cost" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required placeholder="0.00" readOnly={!!lot || !!product?.baleName} value={cost} onChange={(event) => setCost(event.target.value)} {...fieldErrorProps(fieldErrors, "cost")} /><FieldError errors={fieldErrors} name="cost" /></div>
+      <div className="field"><label htmlFor="cost">Costo (MXN)</label><input id="cost" name="cost" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required={!costPending} disabled={costPending} placeholder={costPending ? "Pendiente" : "0.00"} readOnly={!!lot || !!product?.baleName} value={cost} onChange={(event) => setCost(event.target.value)} {...fieldErrorProps(fieldErrors, "cost", canLeaveCostPending ? "cost-pending-hint" : undefined)} /><FieldError errors={fieldErrors} name="cost" />
+        {canLeaveCostPending && <><label className="check-field"><input type="checkbox" name="costPending" checked={costPending} onChange={(event) => { setCostPending(event.target.checked); if (event.target.checked) setCost(""); setFieldErrors((current) => { const next = { ...current }; delete next.cost; return next; }); }} />Aún no sé el costo</label>
+        <span className="hint" id="cost-pending-hint">{costPending ? "Podrás registrarlo después desde el inventario o el historial de ventas. Mientras tanto, su ganancia quedará incompleta." : "Márcalo si recibiste la pieza sin precio de compra."}</span></>}</div>
       <div className="field"><label htmlFor="price">Precio de venta (MXN)</label><input id="price" name="price" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required placeholder="0.00" value={price} onChange={(event) => setPrice(event.target.value)} {...fieldErrorProps(fieldErrors, "price")} /><FieldError errors={fieldErrors} name="price" /></div>
       <div className="field full"><label htmlFor="suggestedPrice">Precio orientativo (MXN)</label><input id="suggestedPrice" name="suggestedPrice" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" placeholder="Se completa al pedir una sugerencia" value={suggestedPrice} onChange={(event) => setSuggestedPrice(event.target.value)} {...fieldErrorProps(fieldErrors, "suggestedPrice", "suggestedPrice-hint")} /><span className="hint" id="suggestedPrice-hint">Es una referencia editable, no una tasación, y no cambia tu precio final.</span><FieldError errors={fieldErrors} name="suggestedPrice" />{suggestedRange && <div className="estimate-note" role="status"><strong>Rango orientativo: ${suggestedRange.min}–${suggestedRange.max} MXN</strong><span>{suggestedRange.explanation}</span></div>}</div>
-      <div className="field full"><div className="estimate-note" aria-live="polite"><span>Ganancia estimada al precio de venta</span><strong>{estimatedProfit === null ? "Completa costo y precio" : formatMoney(estimatedProfit)}</strong><small>Precio de venta menos costo; no incluye otros gastos.</small></div></div>
+      <div className="field full"><div className="estimate-note" aria-live="polite"><span>Ganancia estimada al precio de venta</span><strong>{costPending ? "Pendiente · falta el costo" : estimatedProfit === null ? "Completa costo y precio" : formatMoney(estimatedProfit)}</strong><small>Precio de venta menos costo; no incluye otros gastos.</small></div></div>
     </div></fieldset>
     <fieldset className="form-section" disabled={pending}><legend><span>3</span><strong>Ficha publicable</strong><small>El texto que verá quien abra tu catálogo</small></legend><div className="form-section-body">
       <div className="field"><label htmlFor="description">Descripción</label><textarea id="description" name="description" defaultValue={product?.description} required minLength={10} maxLength={1200} placeholder="Describe materiales, medidas y detalles visibles." {...fieldErrorProps(fieldErrors, "description")} /><FieldError errors={fieldErrors} name="description" /></div>

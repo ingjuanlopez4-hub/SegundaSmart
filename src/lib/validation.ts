@@ -27,16 +27,25 @@ const optionalDefects = z.preprocess(
   z.string().trim().max(600, "Describe los defectos en menos de 600 caracteres").optional(),
 );
 
+// Casilla «Aún no sé el costo»: el navegador envía "on" solo si está marcada.
+const costPendingFlag = z.preprocess((value) => value === "on" || value === "true" || value === true, z.boolean());
+const optionalCost = z.preprocess((value) => typeof value === "string" && value.trim() === "" ? undefined : value ?? undefined, money.optional());
+export const COST_REQUIRED = "Escribe el costo o marca «Aún no sé el costo»";
+export const COST_CONFLICT = "Deja el costo vacío o desmarca «Aún no sé el costo»";
+
 export const productSchema = z.object({
   name: z.string().trim().min(2, "Escribe el nombre del producto").max(120),
   category: z.string().trim().min(2, "Escribe una categoría").max(60),
   condition: z.enum(["Como nuevo", "Buen estado", "Con detalles"]),
   defects: optionalDefects,
   description: z.string().trim().min(10, "Agrega al menos 10 caracteres").max(1200),
-  cost: money,
+  cost: optionalCost,
+  costPending: costPendingFlag,
   price: money.pipe(z.number().positive("El precio debe ser mayor a cero")),
   suggestedPrice: z.union([z.literal(""), money]).optional(),
 }).superRefine((product, context) => {
+  if (product.costPending && product.cost !== undefined) context.addIssue({ code: z.ZodIssueCode.custom, path: ["cost"], message: COST_CONFLICT });
+  if (!product.costPending && product.cost === undefined) context.addIssue({ code: z.ZodIssueCode.custom, path: ["cost"], message: COST_REQUIRED });
   if (product.condition === "Con detalles" && !product.defects) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
@@ -44,7 +53,11 @@ export const productSchema = z.object({
       message: "Describe los defectos visibles de la pieza",
     });
   }
-});
+// Con costo pendiente se guarda 0 y la bandera; nunca se usa como costo real.
+}).transform((product) => ({ ...product, cost: product.costPending ? 0 : product.cost ?? 0 }));
+
+/** Completar el costo de una pieza registrada sin él (vendida, apartada o disponible). */
+export const costCompletion = z.object({ cost: money }).strict();
 
 export const aiSchema = z.object({
   name: z.string().trim().min(2).max(120),

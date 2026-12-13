@@ -37,11 +37,23 @@ const addMethod = (name) => `ALTER TABLE "${name}" ADD COLUMN ${methodColumn}`;
 const additiveSale = (initialSale) => withMethod("Sale", initialSale);
 // Copia de seguridad en la misma base y transacción antes de alterar una tabla
 // con datos. Si ya existe una copia, algo quedó a medias: no se sobrescribe.
-export const backupTable = (name) => `Respaldo_${name}_20261214`;
-function backupThenAddMethod(name, schema) {
+const backupDates = { Sale: "20261214", SaleMovement: "20261214", Product: "20261215" };
+export const backupTable = (name) => `Respaldo_${name}_${backupDates[name]}`;
+function backup(name, schema) {
   if (schema.has(backupTable(name))) throw new Error(`Ya existe ${backupTable(name)}. Revisa el respaldo antes de continuar.`);
-  return [`CREATE TABLE "${backupTable(name)}" AS SELECT * FROM "${name}"`, addMethod(name)];
+  return `CREATE TABLE "${backupTable(name)}" AS SELECT * FROM "${name}"`;
 }
+function backupThenAddMethod(name, schema) {
+  return [backup(name, schema), addMethod(name)];
+}
+
+// Costo pendiente (20261215000000_product_cost_pending). Las dos versiones
+// conocidas de Product (reconstruida o ampliada en sitio) tienen la misma
+// primera restricción, así que la columna queda en el mismo lugar.
+const costColumn = '"costPending" BOOLEAN NOT NULL DEFAULT false';
+const productAnchor = 'CONSTRAINT "Product_businessId_fkey"';
+const withCost = (sql) => sql.replace(productAnchor, `${costColumn}, ${productAnchor}`);
+const addCost = `ALTER TABLE "Product" ADD COLUMN ${costColumn}`;
 function checkBales(schema) {
   const count = ["Bale", "BaleItem", "BaleMovement"].filter(name => schema.has(name)).length;
   if (count && count !== 3) throw new Error("Esquema parcial de pacas. Revisa el respaldo antes de continuar.");
@@ -73,7 +85,10 @@ export async function migrateWithClient(client) {
   const empty = snapshot.length === 0;
   const legacy = !empty && canonical(actualTables.get("Product") ?? "") === canonical(oldTables.get("Product"));
   const additive = additiveProduct(oldTables.get("Product"));
-  if (canonical(actualTables.get("Product") ?? "") === canonical(additive)) tables.set("Product", additive);
+  const actualProduct = canonical(actualTables.get("Product") ?? "");
+  if (actualProduct === canonical(additive)) tables.set("Product", additive);
+  const productWithCost = [withCost(tables.get("Product")), withCost(additive)].find(sql => canonical(sql) === actualProduct);
+  if (productWithCost) tables.set("Product", productWithCost);
   const saleWithMethod = additiveSale(oldTables.get("Sale"));
   const saleHasMethod = canonical(actualTables.get("Sale") ?? "") === canonical(saleWithMethod);
   if (saleHasMethod) tables.set("Sale", saleWithMethod);
@@ -93,7 +108,10 @@ export async function migrateWithClient(client) {
 
   const changes = [];
   if (empty) changes.push(...statements(initial));
+  // La versión original se reconstruye: se copia antes, en la misma transacción.
+  if (legacy) changes.push(backup("Product", actualTables));
   if (empty || legacy) changes.push(...statements(upgrade).filter((s) => !/^PRAGMA /i.test(s)));
+  if (!productWithCost) changes.push(...(empty || legacy ? [addCost] : [backup("Product", actualTables), addCost]));
   if (!actualTables.has("BusinessOwnership")) changes.push(...statements(ownership));
   if (!saleHasMethod) changes.push(...(actualTables.has("Sale") ? backupThenAddMethod("Sale", actualTables) : [addMethod("Sale")]));
   if (actualTables.has("Reservation") !== actualTables.has("ReservationEntry")) {
@@ -170,7 +188,8 @@ export async function ensureReservations(client) {
     checkBales(before);
     const product = canonical(before.get("Product") ?? "");
     const legacy = product === canonical(original);
-    if (!legacy && product !== canonical(upgraded) && product !== canonical(additive)) {
+    const hasCost = [withCost(upgraded), withCost(additive)].some(sql => canonical(sql) === product);
+    if (!legacy && !hasCost && product !== canonical(upgraded) && product !== canonical(additive)) {
       throw new Error("Versión de Product desconocida. Despliegue detenido.");
     }
     if (before.has("new_Product") || before.has("Reservation") !== before.has("ReservationEntry")) {
@@ -188,6 +207,7 @@ export async function ensureReservations(client) {
     }
     const changes = [];
     if (sale === canonical(originalSale)) changes.push(...backupThenAddMethod("Sale", before));
+    if (!hasCost) changes.push(backup("Product", before));
     if (legacy) {
       const triggers = await tx.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' AND tbl_name='Product' LIMIT 1");
       if (triggers.rows.length) throw new Error("Revisar los triggers de Product antes de migrar.");
@@ -197,6 +217,7 @@ export async function ensureReservations(client) {
         `UPDATE "Product" SET "reference" = 'PZ-' || UPPER("id") WHERE "reference" = ''`,
       );
     }
+    if (!hasCost) changes.push(addCost);
     for (const [name, statement] of expected) {
       if (before.has(name)) continue;
       changes.push(statement);
@@ -208,12 +229,13 @@ export async function ensureReservations(client) {
     else if (movement === canonical(originalMovement)) changes.push(...backupThenAddMethod("SaleMovement", before));
     await tx.batch([
       ...changes,
-      'SELECT id, businessId, priceCents, reference, defects, status FROM Product LIMIT 0',
+      'SELECT id, businessId, priceCents, costCents, costPending, reference, defects, status FROM Product LIMIT 0',
       'SELECT productId, businessId, amountCents, method FROM Sale LIMIT 0',
       'SELECT id, saleId, amountCents, method FROM SaleMovement LIMIT 0',
     ]);
     const after = await readSchema();
-    expected.set("Product", legacy ? additive : before.get("Product"));
+    const productBefore = legacy ? additive : before.get("Product");
+    expected.set("Product", hasCost ? productBefore : withCost(productBefore));
     expected.set("Sale", saleWithMethod);
     expected.set("SaleMovement", movementWithMethod);
     for (const [name, statement] of expected) {

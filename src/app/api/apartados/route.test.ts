@@ -95,6 +95,7 @@ it("aparta por 100, bloquea venta directa y catálogo, liquida por 350 una sola 
     count: 1,
     revenue: 35000,
     profit: 20000,
+    pendingCost: { count: 0, revenue: 0 },
   });
   expect(await held()).toBeNull();
   expect(await db.reservationEntry.count({ where: { productId } })).toBe(3);

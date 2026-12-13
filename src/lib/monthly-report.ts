@@ -66,7 +66,7 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
         SUM(CASE WHEN stamp >= ${start} AND source = 'hold' AND amount < 0 THEN -amount ELSE 0 END) AS cancelled
       FROM events WHERE stamp < ${end} GROUP BY pid
     ), deals AS (
-      SELECT s.amountCents AS price, p.costCents AS cost, s.method AS method, ${timestamp(Prisma.sql`s.soldAt`)} AS sold,
+      SELECT s.amountCents AS price, p.costCents AS cost, p.costPending AS pending, s.method AS method, ${timestamp(Prisma.sql`s.soldAt`)} AS sold,
         s.amountCents - COALESCE(c.paid,0) AS difference, COALESCE(c.returned,0) AS refunded
       FROM Sale s JOIN Product p ON s.productId = p.id LEFT JOIN cash c ON c.pid = p.id
       WHERE s.businessId = ${businessId} AND p.businessId = ${businessId}
@@ -74,7 +74,9 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
     SELECT
       COUNT(CASE WHEN sold >= ${start} THEN 1 END) AS quantity,
       COALESCE(SUM(CASE WHEN sold >= ${start} THEN price END),0) AS sales,
-      COALESCE(SUM(CASE WHEN sold >= ${start} THEN cost END),0) AS costs,
+      COALESCE(SUM(CASE WHEN sold >= ${start} AND NOT pending THEN cost END),0) AS costs,
+      COUNT(CASE WHEN sold >= ${start} AND pending THEN 1 END) AS pendingQuantity,
+      COALESCE(SUM(CASE WHEN sold >= ${start} AND pending THEN price END),0) AS pendingSales,
       COUNT(CASE WHEN sold >= ${start} AND method = 'Efectivo' THEN 1 END) AS cashQuantity,
       COALESCE(SUM(CASE WHEN sold >= ${start} AND method = 'Efectivo' THEN price END),0) AS cashSales,
       COUNT(CASE WHEN sold >= ${start} AND method = 'Transferencia' THEN 1 END) AS transferQuantity,
@@ -91,9 +93,11 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
     FROM deals WHERE sold < ${end}
   `;
   const sales = Number(row.sales), costs = Number(row.costs);
+  const pendingCost = { quantity: Number(row.pendingQuantity), sales: Number(row.pendingSales) };
   const receipts = Number(row.receipts), refunds = Number(row.refunds);
   return {
-    quantity: Number(row.quantity), sales, costs, gross: sales - costs,
+    // La ganancia bruta solo usa ventas con costo conocido; las demás se informan aparte.
+    quantity: Number(row.quantity), sales, costs, gross: sales - pendingCost.sales - costs, pendingCost,
     receipts, refunds, net: receipts - refunds, deposits: Number(row.deposits),
     heldDue: Number(row.heldDue), cancelled: Number(row.cancelled), due: Number(row.due), reimbursed: Number(row.reimbursed),
     // Medio declarado al vender; no equivale a dinero recibido.

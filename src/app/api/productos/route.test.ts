@@ -125,8 +125,21 @@ describe("validación de fotografías antes de efectos externos", () => {
     expect(await response.json()).toEqual({ id: "product-created" });
     expect(mocks.storePhoto).toHaveBeenCalledWith("business-owned", new Uint8Array(bytes), extension);
     expect(mocks.createProduct).toHaveBeenCalledWith({ data: expect.objectContaining({
-      businessId: "business-owned", photoPath: "/photo.png", costCents: 10_000, priceCents: 18_000,
+      businessId: "business-owned", photoPath: "/photo.png", costCents: 10_000, costPending: false, priceCents: 18_000,
     }) });
+  });
+
+  it("registra una pieza con costo pendiente y rechaza el costo ausente sin la casilla", async () => {
+    const ok = await POST(productRequest("image/jpeg", jpeg, { cost: "", costPending: "on" }));
+    expect(ok.status).toBe(201);
+    expect(mocks.createProduct).toHaveBeenLastCalledWith({ data: expect.objectContaining({ costCents: 0, costPending: true }) });
+    mocks.createProduct.mockClear(); mocks.storePhoto.mockClear();
+    for (const overrides of [{ cost: "" }, { cost: "100", costPending: "on" }] as Record<string, string>[]) {
+      const rejected = await POST(productRequest("image/jpeg", jpeg, overrides));
+      expect(rejected.status).toBe(422);
+    }
+    expect(mocks.createProduct).not.toHaveBeenCalled();
+    expect(mocks.storePhoto).not.toHaveBeenCalled();
   });
 
   it.each(["png", "jpeg", "webp"])("rechaza una imagen %s truncada aunque conserve cabecera y metadatos", async (format) => {

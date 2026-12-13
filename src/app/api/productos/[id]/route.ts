@@ -33,7 +33,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const version = productVersion.parse(form.get("version"));
     const input = productSchema.parse({
       name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects"),
-      description: form.get("description"), cost: form.get("cost"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
+      description: form.get("description"), cost: form.get("cost"), costPending: form.get("costPending"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
     });
     const photo = form.get("photo");
     // Un campo de archivo sin selección llega como File vacío y sin nombre: conserva la foto actual.
@@ -56,7 +56,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         description: input.description, priceCents: input.price,
         suggestedCents: typeof input.suggestedPrice === "number" ? input.suggestedPrice : null,
         // En piezas de paca el costo lo asigna la paca y no se edita aquí.
-        ...(current.baleItem ? {} : { costCents: input.cost }),
+        ...(current.baleItem ? {} : { costCents: input.cost, costPending: input.costPending }),
         ...(stored ? { photoPath: stored.url } : {}),
       },
     });

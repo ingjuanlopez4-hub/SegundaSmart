@@ -16,7 +16,7 @@
 | Cámara y galería | Parcial (completado después: ver README, «Cámara y galería») | components/ProductForm.tsx fuerza cámara trasera en algunos móviles |
 | IA editable y respaldo manual | Parcial | components/ProductForm.tsx y app/api/ai/sugerir requieren nombre previo, sugieren texto y precio |
 | Costo y precio | Existente | lib/validation.ts |
-| Costo pendiente y ganancia incompleta | Pendiente | lib/validation.ts exige costo |
+| Costo pendiente y ganancia incompleta | Pendiente (implementado después: ver README, «Costo pendiente») | lib/validation.ts exige costo |
 | Alta única y borrador ante error | Parcial | components/ProductForm.tsx bloquea doble envío y conserva campos, sin clave de reintento en API |
 | Guardar y agregar otra, conservar paca y limpiar campos | Pendiente | components/ProductForm.tsx |
 | Tienda vacía con acceso a captura | Parcial | app/app/page.tsx enlaza al formulario |

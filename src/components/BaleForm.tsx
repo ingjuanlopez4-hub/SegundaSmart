@@ -9,7 +9,7 @@ type Payment = { baleId?: string; productId: string; balance: number; total: num
 
 type Assignment = {
   baleId: string; cost: number;
-  options: { id: string; name: string; reference: string; costCents: number }[];
+  options: { id: string; name: string; reference: string; costCents: number; costPending: boolean }[];
 };
 
 export function BaleForm({ payment, assignment }: { payment?: Payment; assignment?: Assignment }) {
@@ -78,7 +78,7 @@ export function BaleForm({ payment, assignment }: { payment?: Payment; assignmen
       <select name="productId" required defaultValue="">
         <option value="" disabled>Elige una pieza</option>
         {assignment.options.map(option => <option value={option.id} key={option.id}>
-          {option.reference} · {option.name} · costo actual {formatMoney(option.costCents)}
+          {option.reference} · {option.name} · {option.costPending ? "costo pendiente" : `costo actual ${formatMoney(option.costCents)}`}
         </option>)}
       </select>
       <small>Nuevo costo por pieza · {formatMoney(assignment.cost)}</small>

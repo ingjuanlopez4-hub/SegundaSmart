@@ -26,7 +26,7 @@ export async function POST(request: Request) {
           return apiError("La paca cambió o ya está completa. Actualiza la página.", 409);
         const updated = await tx.product.updateMany({
           where: { id: productId, businessId, status: "AVAILABLE", reservation: null, baleItem: null },
-          data: { costCents: input.cost },
+          data: { costCents: input.cost, costPending: false },
         });
         if (!updated.count) return apiError("La pieza no está disponible para esta paca.", 409);
         await tx.baleItem.create({ data: { productId, baleId, position: lot._count.items } });

@@ -140,3 +140,12 @@ it("responde aunque falle el borrado de la foto anterior", async () => {
   expect((await db.product.findUniqueOrThrow({ where: { id: productId } })).photoPath).toBe("/uploads/nueva.jpg");
   error.mockRestore();
 });
+
+it("marca o completa el costo pendiente al editar una pieza disponible", async () => {
+  expect((await edit({ cost: "", costPending: "on" })).status).toBe(200);
+  expect(await db.product.findUniqueOrThrow({ where: { id: productId } })).toMatchObject({ costCents: 0, costPending: true });
+  version = (await db.product.findUniqueOrThrow({ where: { id: productId } })).updatedAt.toISOString();
+  expect((await edit({ cost: "" })).status).toBe(422);
+  expect((await edit({ cost: "95.50" })).status).toBe(200);
+  expect(await db.product.findUniqueOrThrow({ where: { id: productId } })).toMatchObject({ costCents: 9550, costPending: false });
+});

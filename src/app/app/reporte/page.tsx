@@ -40,7 +40,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       Sin ventas ni movimientos de dinero este mes. Los saldos anteriores se mantienen.
     </p>}
     <section className="report-highlights" aria-label="Resultados del mes">
-      <div><span>Ganancia bruta</span><strong>{formatMoney(data.gross)}</strong></div>
+      <div><span>Ganancia bruta{data.pendingCost.quantity > 0 && " · incompleta"}</span><strong>{formatMoney(data.gross)}</strong></div>
       <div><span>Cobros netos</span><strong>{formatMoney(data.net)}</strong></div>
     </section>
     <section className="panel">
@@ -50,6 +50,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         ["Costo de lo vendido", data.costs], ["Ganancia bruta", data.gross],
       ]} />
       <small>Precio final menos costo de las piezas vendidas. No incluye gastos del negocio.</small>
+      {data.pendingCost.quantity > 0 && <p className="alert" role="status">Ganancia incompleta: {data.pendingCost.quantity} {data.pendingCost.quantity === 1 ? "pieza vendida" : "piezas vendidas"} por {formatMoney(data.pendingCost.sales)} {data.pendingCost.quantity === 1 ? "no tiene" : "no tienen"} costo registrado y no se cuenta{data.pendingCost.quantity === 1 ? "" : "n"} en el costo ni en la ganancia. <Link href="/app/ventas#historial">Completa su costo en el historial</Link>.</p>}
     </section>
     {data.quantity > 0 && <section className="panel method-breakdown">
       <h2>Ventas por medio de pago</h2>
