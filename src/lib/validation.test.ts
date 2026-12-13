@@ -3,12 +3,12 @@ import { productSchema, registerSchema, saleSchema } from "./validation";
 
 describe("validaciones de dominio", () => {
   it("convierte importes decimales a centavos sin errores de punto flotante", () => {
-    const result = saleSchema.parse({ productId: "cm12345678901234567890123", amount: "199.99" });
+    const result = saleSchema.parse({ productId: "cm12345678901234567890123", amount: "199.99", method: "Efectivo" });
     expect(result.amount).toBe(19_999);
   });
 
   it("rechaza importes con más de dos decimales", () => {
-    expect(() => saleSchema.parse({ productId: "cm12345678901234567890123", amount: "10.999" })).toThrow();
+    expect(() => saleSchema.parse({ productId: "cm12345678901234567890123", amount: "10.999", method: "Efectivo" })).toThrow();
   });
 
   it("exige contraseña segura y correo válido", () => {

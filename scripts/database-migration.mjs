@@ -27,6 +27,12 @@ function additiveProduct(initialProduct) {
     `${referenceColumn}, ${defectsColumn}, CONSTRAINT "Product_businessId_fkey"`);
 }
 
+// Medio de pago declarado en cada venta (20261214000000_sale_method).
+const methodColumn = '"method" TEXT';
+const saleMethodChange = `ALTER TABLE "Sale" ADD COLUMN ${methodColumn}`;
+function additiveSale(initialSale) {
+  return initialSale.replace('CONSTRAINT "Sale_businessId_fkey"', `${methodColumn}, CONSTRAINT "Sale_businessId_fkey"`);
+}
 function checkBales(schema) {
   const count = ["Bale", "BaleItem", "BaleMovement"].filter(name => schema.has(name)).length;
   if (count && count !== 3) throw new Error("Esquema parcial de pacas. Revisa el respaldo antes de continuar.");
@@ -59,6 +65,9 @@ export async function migrateWithClient(client) {
   const legacy = !empty && canonical(actualTables.get("Product") ?? "") === canonical(oldTables.get("Product"));
   const additive = additiveProduct(oldTables.get("Product"));
   if (canonical(actualTables.get("Product") ?? "") === canonical(additive)) tables.set("Product", additive);
+  const saleWithMethod = additiveSale(oldTables.get("Sale"));
+  const saleHasMethod = canonical(actualTables.get("Sale") ?? "") === canonical(saleWithMethod);
+  if (saleHasMethod) tables.set("Sale", saleWithMethod);
   if (actualTables.has("BusinessOwnership")) {
     const definition = definitions(ownership, "table").get("BusinessOwnership");
     if (canonical(actualTables.get("BusinessOwnership")) !== canonical(definition)) throw new Error("Esquema incompatible en BusinessOwnership; requiere revisión.");
@@ -77,6 +86,7 @@ export async function migrateWithClient(client) {
   if (empty) changes.push(...statements(initial));
   if (empty || legacy) changes.push(...statements(upgrade).filter((s) => !/^PRAGMA /i.test(s)));
   if (!actualTables.has("BusinessOwnership")) changes.push(...statements(ownership));
+  if (!saleHasMethod) changes.push(saleMethodChange);
   if (actualTables.has("Reservation") !== actualTables.has("ReservationEntry")) {
     throw new Error("Esquema parcial de apartados. Revisa el respaldo antes de continuar.");
   }
@@ -131,6 +141,8 @@ export async function ensureReservations(client) {
   const original = definitions(initial, "table").get("Product");
   const upgraded = definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"');
   const additive = additiveProduct(original);
+  const originalSale = definitions(initial, "table").get("Sale");
+  const saleWithMethod = additiveSale(originalSale);
   const expected = new Map([
     ...definitions(ownership, "table"), ...definitions(ownership, "index"),
     ...definitions(bales, "table"), ...definitions(bales, "index"),
@@ -151,7 +163,12 @@ export async function ensureReservations(client) {
     if (before.has("new_Product") || before.has("Reservation") !== before.has("ReservationEntry")) {
       throw new Error("Esquema parcial. Despliegue detenido.");
     }
+    const sale = canonical(before.get("Sale") ?? "");
+    if (sale !== canonical(originalSale) && sale !== canonical(saleWithMethod)) {
+      throw new Error("Versión de Sale desconocida. Despliegue detenido.");
+    }
     const changes = [];
+    if (sale === canonical(originalSale)) changes.push(saleMethodChange);
     if (legacy) {
       const triggers = await tx.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' AND tbl_name='Product' LIMIT 1");
       if (triggers.rows.length) throw new Error("Revisar los triggers de Product antes de migrar.");
@@ -171,10 +188,11 @@ export async function ensureReservations(client) {
     await tx.batch([
       ...changes,
       'SELECT id, businessId, priceCents, reference, defects, status FROM Product LIMIT 0',
-      'SELECT productId, businessId, amountCents FROM Sale LIMIT 0',
+      'SELECT productId, businessId, amountCents, method FROM Sale LIMIT 0',
     ]);
     const after = await readSchema();
     expected.set("Product", legacy ? additive : before.get("Product"));
+    expected.set("Sale", saleWithMethod);
     for (const [name, statement] of expected) {
       if (canonical(after.get(name) ?? "") !== canonical(statement)) throw new Error(`Esquema incompatible en ${name}.`);
     }

@@ -7,7 +7,7 @@ export class ProductAlreadySoldError extends Error {}
 
 export async function registerSale(
   prisma: PrismaClient,
-  input: { businessId: string; productId: string; amountCents: number; operationId?: string },
+  input: { businessId: string; productId: string; amountCents: number; method?: string | null; operationId?: string },
 ) {
   // La clave primaria conserva el comprobante aunque se pierda la respuesta HTTP.
   const id = input.operationId
@@ -17,7 +17,8 @@ export async function registerSale(
     if (id) {
       const prior = await tx.sale.findUnique({ where: { id } });
       if (prior) {
-        if (prior.businessId !== input.businessId || prior.productId !== input.productId || prior.amountCents !== input.amountCents)
+        if (prior.businessId !== input.businessId || prior.productId !== input.productId || prior.amountCents !== input.amountCents
+          || prior.method !== (input.method ?? null))
           throw new ProductAlreadySoldError("La operación ya se registró con otros datos");
         return prior;
       }
@@ -28,7 +29,7 @@ export async function registerSale(
 
 export async function sellAvailable(
   tx: TransactionClient,
-  input: { businessId: string; productId: string; amountCents: number },
+  input: { businessId: string; productId: string; amountCents: number; method?: string | null },
   id?: string,
 ) {
   const claimed = await tx.product.updateMany({
@@ -48,6 +49,7 @@ export async function sellAvailable(
       businessId: input.businessId,
       productId: input.productId,
       amountCents: input.amountCents,
+      method: input.method ?? null,
     },
   });
 }

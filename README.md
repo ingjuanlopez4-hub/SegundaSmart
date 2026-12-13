@@ -277,3 +277,24 @@ En **Inventario**, cada pieza disponible y sin apartar tiene el botón **Editar*
 - **No verificado:** Blob y Turso remotos, ni cámara física.
 
 No requiere migraciones ni variables de entorno.
+
+### Medio de pago en ventas
+
+Al registrar una venta en **Ventas** se elige **Efectivo** o **Transferencia**. No hay valor por defecto, para no registrar un medio supuesto. La confirmación muestra el medio elegido, y el historial lo indica en cada venta. Las ventas anteriores a este dato figuran como «Medio sin registrar» y los apartados liquidados como «Liquidada por apartado»; sus abonos ya guardaban su propio medio.
+
+- **Es un dato declarado, no un cobro.** Elegir el medio no confirma que el dinero se recibió. El saldo pendiente y los cobros netos siguen dependiendo de los movimientos confirmados en el historial, igual que antes.
+- **Reporte mensual:** el panel **Ventas por medio de pago** separa las ventas del mes en efectivo, transferencia y, si las hay, sin medio registrado. No sustituye a «Dinero del mes».
+- **Validación:** en el navegador y en `POST /api/ventas` solo se aceptan esos dos valores exactos.
+- **Ventas sin conexión:** la venta guardada en el dispositivo conserva su medio y lo envía al sincronizar. Un reintento de la misma operación con otro medio se rechaza (409). Una venta guardada antes de este cambio llega sin medio: se acepta solo en sincronización y queda sin medio registrado, para no perderla ni inventar un valor.
+- **Migración aditiva** `20261214000000_sale_method`: agrega la columna nula `Sale.method` sin reescribir ventas ni inferir valores.
+  - En local, `npm run db:push` la aplica y es idempotente.
+  - En producción, la compilación de Vercel la instala sobre Turso dentro de una transacción (`ensureReservations`) antes de publicar.
+  - Si la tabla `Sale` tiene una forma desconocida, el despliegue se detiene sin cambios.
+  - Conserva un respaldo de la base antes de desplegar, como en las migraciones anteriores.
+- **Pruebas:** contrato HTTP, validación, idempotencia de sincronización, desglose del reporte, y migración sobre la base publicada con conservación de ventas y rechazo de variantes desconocidas.
+- **Verificado en Chromium móvil** (Pixel 5 y 360 px, claro y oscuro) contra la compilación de producción con SQLite local:
+  - el envío sin medio se bloquea y una venta nueva sin medio vía API se rechaza;
+  - ventas en efectivo y transferencia con historial y reporte correctos;
+  - una venta pendiente sin conexión con su medio, y otra en el formato anterior sin medio, se sincronizan sin perderse;
+  - sin desbordamiento y sin errores de JavaScript.
+- **No verificado:** la migración contra Turso remoto.

@@ -50,6 +50,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             <div><strong>{product.name}</strong><div className="muted">{product.reference}
               <time dateTime={sale.soldAt.toISOString()}>{sale.soldAt.toLocaleDateString("es-MX", { timeZone: reportZone })}</time>
               <span>Ganancia {formatMoney(sale.amountCents - product.costCents)}</span>
+              <span className="sale-method">{sale.method ?? (product.entries.length ? "Liquidada por apartado" : "Medio sin registrar")}</span>
             </div></div>
             <span className="price">{formatMoney(sale.amountCents)}</span>
             <details className="sale-receipts" open={params.cobro === productId}>

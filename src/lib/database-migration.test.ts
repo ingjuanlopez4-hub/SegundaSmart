@@ -30,6 +30,8 @@ async function legacyFixture() {
 const schema = async () => (await client.execute("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name")).rows;
 const products = async () => (await client.execute("SELECT * FROM Product ORDER BY id")).rows;
 const sales = async () => (await client.execute("SELECT * FROM Sale ORDER BY id")).rows;
+// Tras migrar, cada venta previa conserva sus campos y su medio de pago queda nulo: no se infiere.
+const withoutMethod = (rows: Awaited<ReturnType<typeof sales>>) => rows.map(row => ({ ...row, method: null }));
 
 describe("migraciones atómicas en SQLite temporal", () => {
   it.each([false, true])("añade propiedad conservando los datos existentes (referencias migradas=%s)", async (upgraded) => {
@@ -111,7 +113,7 @@ describe("migraciones atómicas en SQLite temporal", () => {
     const beforeSales = await sales();
     await migrateWithClient(client);
     expect((await products())[0]).toEqual({ ...beforeProduct, reference: "PZ-PIEZA", defects: null });
-    expect(await sales()).toEqual(beforeSales);
+    expect(await sales()).toEqual(withoutMethod(beforeSales));
     await client.execute("UPDATE Product SET defects='Rayón', reference='MESA-01' WHERE id='pieza'");
     const updated = await products();
     expect(await migrateWithClient(client)).toEqual({ changed: false });
@@ -138,7 +140,7 @@ describe("migraciones atómicas en SQLite temporal", () => {
       expect(await sales()).toEqual(beforeSales);
       expect((await client.execute("PRAGMA foreign_keys")).rows[0].foreign_keys).toBe(1);
       await migrateWithClient(client);
-      expect(await sales()).toEqual(beforeSales);
+      expect(await sales()).toEqual(withoutMethod(beforeSales));
       expect((await products())[0].reference).toBe("PZ-PIEZA");
     });
 
@@ -249,7 +251,7 @@ it("actualiza la versión original en sitio y conserva ventas, usuarios, product
   const previousSales = await sales();
   expect(await ensureReservations(client)).toEqual({changed:true});
   expect(await products()).toEqual([{...previous,reference:"PZ-PIEZA",defects:null}]);
-  expect(await sales()).toEqual(previousSales);
+  expect(await sales()).toEqual(withoutMethod(previousSales));
   expect((await client.execute("SELECT * FROM BusinessOwnership")).rows).toEqual([{userId:"u",businessId:"b",requestKey:null}]);
   expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
   await expect(client.execute("UPDATE Product SET status='INVALID'")).rejects.toThrow();
@@ -297,4 +299,39 @@ it("instala cobros directos sobre ventas existentes sin inferir pagos", async ()
   expect(await ensureReservations(client)).toEqual({ changed: false });
   expect(await sales()).toEqual(before);
   expect((await client.execute("SELECT * FROM SaleMovement")).rows).toHaveLength(0);
+});
+
+describe("medio de pago en ventas", () => {
+  it("lo agrega sin inferir valores en la base publicada y es idempotente", async () => {
+    await legacyFixture();
+    await migrateWithClient(client);
+    await client.execute("UPDATE Sale SET method = NULL");
+    // Simula la base publicada antes de este módulo: Sale sin la columna method.
+    await client.executeMultiple(`PRAGMA foreign_keys=OFF;
+      CREATE TABLE "Sale_old" AS SELECT id, businessId, productId, amountCents, soldAt FROM Sale;
+      DROP TABLE Sale;
+      ${(await readFile(initialUrl, "utf8")).match(/CREATE TABLE "Sale"[^;]+;/)![0]}
+      INSERT INTO Sale SELECT * FROM Sale_old; DROP TABLE Sale_old;
+      CREATE UNIQUE INDEX "Sale_productId_key" ON "Sale"("productId");
+      CREATE INDEX "Sale_businessId_soldAt_idx" ON "Sale"("businessId", "soldAt");
+      PRAGMA foreign_keys=ON;`);
+    const before = await sales();
+    expect(before[0]).not.toHaveProperty("method");
+    expect(await ensureReservations(client)).toEqual({ changed: true });
+    expect(await sales()).toEqual(withoutMethod(before));
+    expect(await ensureReservations(client)).toEqual({ changed: false });
+    expect(await migrateWithClient(client)).toEqual({ changed: false });
+    await client.execute("UPDATE Sale SET method = 'Efectivo'");
+    expect((await sales())[0].method).toBe("Efectivo");
+  });
+
+  it("detiene el despliegue ante una variante desconocida de Sale", async () => {
+    await legacyFixture();
+    await migrateWithClient(client);
+    await client.executeMultiple(`PRAGMA foreign_keys=OFF; ALTER TABLE Sale ADD COLUMN "extra" TEXT; PRAGMA foreign_keys=ON;`);
+    const before = await schema();
+    await expect(ensureReservations(client)).rejects.toThrow(/Versión de Sale desconocida/);
+    await expect(migrateWithClient(client)).rejects.toThrow(/incompatibles en Sale/);
+    expect(await schema()).toEqual(before);
+  });
 });

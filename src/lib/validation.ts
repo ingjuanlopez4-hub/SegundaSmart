@@ -53,6 +53,10 @@ export const aiSchema = z.object({
   cost: money,
 });
 
+export const PAYMENT_METHODS = ["Efectivo", "Transferencia"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const paymentMethod = z.enum(PAYMENT_METHODS, { errorMap: () => ({ message: "Elige el medio de pago: efectivo o transferencia" }) });
+
 export const saleSchema = z.object({
   sync: z.object({
     operationId: z.string().uuid(),
@@ -61,6 +65,10 @@ export const saleSchema = z.object({
   }).optional(),
   productId: z.string().cuid("Producto inválido"),
   amount: money.pipe(z.number().positive("El importe debe ser mayor a cero")),
+  method: paymentMethod.optional(),
+}).superRefine((sale, context) => {
+  // Solo las ventas sin conexión guardadas antes de existir este dato pueden llegar sin medio.
+  if (!sale.method && !sale.sync) context.addIssue({ code: z.ZodIssueCode.custom, path: ["method"], message: "Elige el medio de pago: efectivo o transferencia" });
 });
 
 export function firstZodError(error: z.ZodError): string {
