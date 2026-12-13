@@ -129,6 +129,9 @@ La paleta combina un acento vegetal sobrio con fondos claros y estados escritos.
 - **Ink / Muted:** Texto principal y contexto secundario.
 - **Line / Field Border:** Separadores suaves y contorno más definido de campos.
 
+### Modo oscuro
+Cada token tiene su equivalente oscuro (ver `src/app/globals.css`). El fondo pasa a verde casi negro (#111a16) y las superficies a #18241f; el bosque se aclara a #6cc39d para enlaces y botones, con texto #0b1a13 sobre él. Los fondos tenues (menta, vendido, apartado, alertas) se oscurecen y su texto se aclara. Agregar un color nuevo exige definirlo en el tema claro y en los dos bloques oscuros; las pruebas fallan si falta.
+
 **The Written State Rule.** Disponible, vendida, error y éxito siempre se expresan con texto; el color acompaña el estado.
 
 ## Typography
@@ -217,6 +220,7 @@ La venta mantiene validación, confirmación previa, bloqueo de duplicados, trat
 - **Do** mantener `Agregar pieza` accesible y legible en blanco sobre verde, incluso activo.
 - **Do** documentar cifras del negocio como acumuladas y piezas recientes como disponibles.
 - **Do** mantener encabezados numerados horizontales en el alta y sugerencias editables.
+- **Do** usar tokens (`var(--sheet)`, `var(--on-accent)`…) en lugar de `white` o hexadecimales para que el modo oscuro funcione.
 
 ### Don't:
 - **Don't** recuperar la identidad azul/coral, las bandas verticales, la tipografía de archivo ni las iniciales recortadas.

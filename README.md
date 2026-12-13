@@ -245,3 +245,15 @@ En **Resumen** o **Ventas**, abre **Reporte mensual** (`/app/reporte?mes=2026-12
 - **Ventas → Historial → Ver movimientos** permite confirmar cobros parciales o totales y registrar devoluciones. En las piezas de paca se abre la ficha correspondiente. En otras ventas se usa `POST /api/ventas/cobros`, con verificación del negocio, saldo, importe y clave única. Requiere conexión. Los pagos se contabilizan cuando se registran, sin cambio retroactivo de fecha.
 
 La migración aditiva `20261213020000_sale_movements` agrega SaleMovement y su índice. Se incluye en la migración local y en la verificación de producción para Turso. No crea cobros ficticios para ventas históricas. Una venta antigua sin comprobante registrado figurará pendiente de confirmación. Verifica los registros del negocio antes de reclamar cualquier saldo.
+
+### Modo oscuro
+
+Cada pantalla (app, acceso, catálogo público y demo) tiene un botón de tema que alterna **Automático → Claro → Oscuro**. En móvil aparece como icono junto a **Catálogo** y **Salir**; en escritorio, con texto en el pie del rail. Automático sigue la preferencia del dispositivo (`prefers-color-scheme`) y reacciona si esta cambia con la página abierta.
+
+- La preferencia se guarda solo en el dispositivo (`localStorage`, clave `segundasmart:tema`); no se envía al servidor ni depende del negocio. Si el navegador bloquea el almacenamiento, el cambio dura mientras la página siga abierta.
+- Un script en línea en `<head>` aplica la preferencia antes del primer pintado, sin destello claro. `color-scheme` y `theme-color` adaptan controles nativos y la barra del navegador.
+- Todos los colores salen de tokens en `src/app/globals.css`; el tema oscuro los redefine en `:root[data-theme="oscuro"]` y en la consulta de sistema. `src/lib/theme.test.ts` verifica que ambos bloques coincidan, que el oscuro cubra cada token, que no queden colores fijos fuera de ellos y el comportamiento del script inicial.
+- Pares de contraste calculados en oscuro: texto sobre fondo 14.71:1, secundario 7.31:1, verde de enlace 7.57:1, texto sobre botón 8.48:1, error 7.11:1, contorno de campo 3.14:1. No constituye una auditoría WCAG completa.
+- Verificado en Chromium (Pixel 5 y 360 px, y escritorio 1280 px): ciclo de los tres estados, persistencia al navegar, retorno a automático, sin desbordamiento horizontal y sin errores de hidratación en consola.
+
+No requiere migraciones ni variables de entorno.

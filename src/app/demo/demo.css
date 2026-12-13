@@ -56,8 +56,8 @@
   padding-inline: 0.5rem;
 }
 .daily {
-  background: var(--archive-dark);
-  color: white;
+  background: var(--highlight-bg);
+  color: var(--highlight-ink);
   padding: 1.2rem 1rem;
   border-radius: 1rem;
   font-size: 0.9rem;
@@ -70,7 +70,7 @@
 }
 .demo-list,
 .showcase article {
-  background: white;
+  background: var(--sheet);
   border-radius: 1rem;
   border: 1px solid var(--line);
   overflow: hidden;
@@ -111,8 +111,8 @@
   max-width: 35%;
 }
 .demo .held {
-  background: #fff0cd;
-  color: #684305;
+  background: var(--held-bg);
+  color: var(--held-ink);
 }
 .demo fieldset {
   padding: 0;
@@ -186,15 +186,15 @@
   width: min(100%, var(--width));
   display: grid;
   grid-template-columns: 0.8fr 1.3fr 0.9fr 1fr;
-  background: white;
+  background: var(--sheet);
   border-top: 1px solid var(--line);
   padding: 0.45rem 0.3rem calc(0.45rem + env(safe-area-inset-bottom));
-  box-shadow: 0 -4px 24px #203b300a;
+  box-shadow: 0 -4px 24px var(--nav-shadow-color);
   z-index: 4;
 }
 .demo nav button {
   border: 0;
-  background: white;
+  background: var(--sheet);
   color: var(--muted);
   font-weight: 600;
   font-size: 0.85rem;
@@ -230,4 +230,10 @@
 .demo .field input,
 .demo .field textarea {
   scroll-margin-bottom: 7rem;
+}
+.demo-bar .theme-toggle {
+  flex: none;
+}
+.demo-bar .theme-toggle .theme-toggle-text {
+  display: none;
 }
