@@ -1,3 +1,4 @@
+import { agedInventory } from "./aged-inventory";
 import type { PrismaClient } from "@prisma/client";
 import type { InventoryStatus } from "./inventory-filters";
 import { productSearchWhere } from "./product-search";
@@ -20,6 +21,8 @@ export async function getInventoryPage(
     query: string;
     status: InventoryStatus;
     page: number;
+    days?: number;
+    now?: number;
   },
 ) {
   const where = productSearchWhere({
@@ -27,7 +30,10 @@ export async function getInventoryPage(
     businessSlug: input.businessSlug,
     query: input.query,
   });
-  const [groups, reserved, registered] = await Promise.all([
+  const aged = input.days && input.status === "disponibles"
+    ? agedInventory(prisma, input, input.days, input.now ?? Date.now()) : null;
+  const [agedCount, groups, reserved, registered] = await Promise.all([
+    aged?.count(),
     prisma.product.groupBy({ by: ["status"], where, _count: { _all: true } }),
     prisma.product.count({ where: { ...where, reservation: { isNot: null } } }),
     input.query
@@ -40,22 +46,25 @@ export async function getInventoryPage(
   const sold =
     groups.find((group) => group.status === "SOLD")?._count._all ?? 0;
   const total = available + sold + reserved;
-  const matching =
+  const matching = agedCount ?? (
     input.status === "apartadas"
       ? reserved
       : input.status === "disponibles"
         ? available
         : input.status === "vendidas"
           ? sold
-          : total;
+          : total);
   const totalPages = Math.max(1, Math.ceil(matching / INVENTORY_PAGE_SIZE));
   const page = Math.min(parseInventoryPage(String(input.page)), totalPages);
+  const offset = (page - 1) * INVENTORY_PAGE_SIZE;
+  const ids = aged && matching ? await aged.ids(INVENTORY_PAGE_SIZE, offset) : null;
   const products =
     matching === 0
       ? []
       : await prisma.product.findMany({
           where: {
             ...where,
+            ...(ids ? { id: { in: ids } } : {}),
             ...(
               {
                 todas: {},
@@ -71,8 +80,9 @@ export async function getInventoryPage(
           },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: INVENTORY_PAGE_SIZE,
-          skip: (page - 1) * INVENTORY_PAGE_SIZE,
+          skip: ids ? 0 : offset,
         });
+  if (ids) products.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   return {
     products,
     available,

@@ -65,3 +65,25 @@ describe("inventario paginado", () => {
     expect(after.products.some((p) => p.id === before.products[0].id)).toBe(false);
   });
 });
+
+it("filtra antes de paginar y ordena por alta mezclando fechas de SQLite y Turso", async () => {
+  const input = await fixture();
+  const now = Date.parse("2026-01-31T00:00:00Z");
+  const base = { ...input, now, days: 30, status: "disponibles" as const };
+  const product = await prisma.product.findFirstOrThrow({ where: { reference: "PZ-31" } });
+  await prisma.reservation.create({ data: { productId: product.id, holder: "QA", paidCents: 0, version: "1" } });
+  await prisma.product.updateMany({ where: { reference: "PZ-32" }, data: { createdAt: new Date("2026-01-01T00:00:00.001Z") } });
+  await prisma.$executeRaw`UPDATE Product SET createdAt = '2025-12-31 00:00:00' WHERE reference = 'PZ-64'`;
+  const first = await getInventoryPage(prisma, base);
+  const second = await getInventoryPage(prisma, { ...base, page: 2 });
+  expect(first).toMatchObject({ available: 34, matching: 33, totalPages: 2 });
+  expect(first.products[0].reference).toBe("PZ-64");
+  const all = [...first.products, ...second.products];
+  expect(new Set(all.map(p => p.id)).size).toBe(33);
+  expect(all.every(p => p.businessId === input.businessId && p.status === "AVAILABLE" && !p.reservation)).toBe(true);
+  expect((await getInventoryPage(prisma, { ...base, days: 31 })).matching).toBe(1);
+  expect((await getInventoryPage(prisma, { ...base, days: 32 })).matching).toBe(0);
+  expect((await getInventoryPage(prisma, { ...base, query: "PZ-64" })).matching).toBe(1);
+  expect((await getInventoryPage(prisma, { ...base, query: "Mesa" })).matching).toBe(16);
+  expect((await getInventoryPage(prisma, { ...base, query: "https://example.org/catalogo/propio/productos/" + first.products[0].id })).matching).toBe(1);
+});

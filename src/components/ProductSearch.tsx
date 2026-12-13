@@ -8,7 +8,7 @@ import { type InventoryStatus, inventoryHref } from "@/lib/inventory-filters";
 type Detector = { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> };
 type DetectorConstructor = new (options: { formats: string[] }) => Detector;
 
-export function ProductSearch({ initialQuery = "", inventoryStatus, onSearch }: { initialQuery?: string; inventoryStatus?: InventoryStatus; onSearch?: (value:string)=>void }) {
+export function ProductSearch({ initialQuery = "", inventoryStatus, days = 0, onSearch }: { initialQuery?: string; inventoryStatus?: InventoryStatus; days?: number; onSearch?: (value:string)=>void }) {
   const pathname = usePathname();
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -50,7 +50,7 @@ export function ProductSearch({ initialQuery = "", inventoryStatus, onSearch }: 
           setQuery(value);
           stopScanner();
           if (onSearch) onSearch(value);
-          else router.push(inventoryStatus ? inventoryHref(value, inventoryStatus) : `${pathname}?q=${encodeURIComponent(value)}`);
+          else router.push(inventoryStatus ? inventoryHref(value, inventoryStatus, 1, days) : `${pathname}?q=${encodeURIComponent(value)}`);
         },
         onError: () => {
           stopScanner();
@@ -65,10 +65,11 @@ export function ProductSearch({ initialQuery = "", inventoryStatus, onSearch }: 
 
   return <section className="product-search" aria-label="Buscar piezas">
     <form role="search" onSubmit={onSearch ? e=>{e.preventDefault();onSearch(query)} : undefined} method="get" action={pathname} className="search-row">
+      {days > 0 && <input type="hidden" name="dias" value={days} />}
       {inventoryStatus && inventoryStatus !== "todas" && <input type="hidden" name="estado" value={inventoryStatus} />}
       <div className="field"><label htmlFor="product-search">{onSearch?"Nombre o código":"Nombre, referencia o URL del QR"}</label><input id="product-search" name="q" type="search" value={query} onChange={(event) => {setQuery(event.target.value);onSearch?.(event.target.value)}} maxLength={240} placeholder={onSearch?"Ej. Chamarra o #024":"Ej. Cámara, PZ-… o pega la URL"} /></div>
       {!onSearch && <button className="button" type="submit">Buscar</button>}
-      {initialQuery && <a className="button secondary" href={inventoryStatus ? inventoryHref("", inventoryStatus) : pathname}>Limpiar</a>}
+      {initialQuery && <a className="button secondary" href={inventoryStatus ? inventoryHref("", inventoryStatus, 1, days) : pathname}>Limpiar</a>}
     </form>
     {canScan && <button className="button secondary scan-button" type="button" onClick={scanning ? stopScanner : startScanner}>{scanning ? "Cerrar cámara" : "Escanear QR"}</button>}
     <div className="scanner-panel" hidden={!scanning}><video ref={videoRef} muted playsInline aria-label="Vista de cámara para escanear el código QR" /><p>Apunta la cámara al QR de la pieza.</p></div>

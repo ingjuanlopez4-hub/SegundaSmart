@@ -226,3 +226,11 @@ En Inventario, abre **Crear publicación** sobre una pieza disponible. Elige Wha
 WhatsApp abre el mensaje para que el vendedor elija el chat. Para Facebook e Instagram puedes copiar el texto, descargar la foto y terminar la publicación en esa aplicación. Compartir con foto depende del soporte del dispositivo. No hay envíos automáticos ni conexión con cuentas de redes sociales.
 
 La ruta autenticada POST /api/ai/publicacion recibe solo el identificador de producto y el canal. Consulta la disponibilidad en el negocio activo y utiliza las variables existentes OPENAI_API_KEY y OPENAI_MODEL. Al solicitar una sugerencia se envían al proveedor nombre, categoría, estado, descripción y detalles visibles. Evita datos privados en esos campos. La app añade por separado precio, referencia y enlace. Comprueba las afirmaciones de la IA antes de compartir. Si la clave falta, hay un error o el resultado no supera la validación, se ofrece una plantilla local. No hay cambios de base de datos.
+
+### Antigüedad y revisión de precios
+
+En **Resumen** aparece un acceso a las piezas disponibles con 30 días o más desde el alta. En **Inventario** puedes cambiar el mínimo entre 1 y 9,999 días completos de 24 horas. El filtro excluye apartadas y vendidas, muestra primero las más antiguas y se conserva al buscar, escanear un QR o cambiar de página. Los contadores por estado muestran el total de la búsqueda sin aplicar días. Pulsa un estado o **Quitar filtro** para salir de la revisión.
+
+En una pieza disponible, **Revisar precio** muestra el costo y el precio publicado. Al escribir un nuevo importe en MXN se calcula la diferencia y la ganancia bruta estimada. La app advierte si el precio queda por debajo del costo. Solo se guarda tras confirmar. No hay rebajas automáticas.
+
+La operación PATCH /api/productos/precio requiere conexión y una sesión del negocio. Comprueba disponibilidad, precio y costo previos en la misma escritura. Ante un conflicto, actualiza el inventario antes de reintentar. El cambio mantiene la fecha de alta y el costo, incluida la asignación por paca. No genera una venta. La negociación en Ventas sigue aplicándose solo a esa operación. Una vista previa de publicación con precio anterior pide recargar antes de compartir. No se pueden actualizar mensajes ya enviados. El módulo no requiere migraciones.

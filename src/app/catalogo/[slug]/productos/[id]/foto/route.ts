@@ -18,9 +18,10 @@ async function lookup({ params }: Context) {
   return getPublicProduct(db, slug, id);
 }
 export async function HEAD(_request: Request, context: Context) {
+  const product = await lookup(context);
   return new Response(null, {
-    status: (await lookup(context)) ? 200 : 410,
-    headers,
+    status: product ? 200 : 410,
+    headers: product ? { ...headers, "X-Price-Cents": String(product.priceCents) } : headers,
   });
 }
 
