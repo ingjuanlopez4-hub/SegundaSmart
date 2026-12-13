@@ -97,3 +97,13 @@ it("conserva el saldo en la demo y registra solo la liquidación", () => {
   expect(status(piece)).toBe("Vendida");
   expect(totals(shop.pieces).profit - before.profit).toBe(20000);
 });
+
+it("la demo exige el costo o la casilla «Aún no sé el costo», como la app", async () => {
+  const { demoCostProblem } = await import("./demo");
+  const { COST_CONFLICT, COST_REQUIRED } = await import("./validation");
+  expect(demoCostProblem("120", false)).toBeNull();
+  expect(demoCostProblem("", true)).toBeNull();
+  expect(demoCostProblem("", false)).toBe(COST_REQUIRED);
+  expect(demoCostProblem("  ", false)).toBe(COST_REQUIRED);
+  expect(demoCostProblem("120", true)).toBe(COST_CONFLICT);
+});

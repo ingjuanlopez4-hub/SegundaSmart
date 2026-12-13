@@ -291,6 +291,7 @@ Una pieza se puede registrar sin saber cuánto costó, por ejemplo si se recibi�
   - `PATCH /api/productos/[id]/costo` solo actúa si el costo sigue pendiente y la pieza es del negocio. No sobrescribe un costo ya registrado (responde 409).
 - **Pacas:** al vincular una pieza a una paca, toma el costo de la paca y deja de estar pendiente. Las piezas de paca no se pueden marcar como pendientes.
 - **Validación:** en el navegador y en las API se exige el costo o la casilla, no ambos. El costo completado acepta de 0 a 1,000,000 MXN con hasta dos decimales.
+- **Demo («Probar sin registro»):** su formulario tiene la misma casilla y la misma regla: costo escrito o casilla, no ambos. Una pieza de la demo sin costo vuelve a abrirse con la casilla marcada y se completa al editarla. Los datos de la demo siguen solo en el navegador.
 - **Sugerencia con IA:** se calcula desde el costo. Con el costo pendiente no se pide; el formulario indica escribir el costo o definir el precio a mano. La pieza se guarda igual.
 - **Migración aditiva** `20261215000000_product_cost_pending`: agrega `Product.costPending` (`BOOLEAN NOT NULL DEFAULT false`). Las piezas existentes quedan con costo conocido y no cambia ningún importe. No se reconstruye la tabla.
   - Se aplica sobre las dos versiones conocidas de `Product` en producción.
