@@ -58,3 +58,9 @@ migraciones, debe ampliarse el ejecutor y sus pruebas.
 Integración incorporó este contrato a la sección Operación de README. Linter,
 tipos, las 137 pruebas globales (incluidas 15 de migraciones) y compilación
 aprobaron. Esta evidencia local no sustituye la comprobación remota en Turso.
+
+## Versión 20261213000000_reservations
+
+Antes de ejecutar esta versión de la aplicación, crea un respaldo y aplica la migración en una ventana sin escrituras con el ejecutor habitual del proyecto. Usa `npm run db:push` para SQLite local o `npm run db:init:turso` para el entorno Turso elegido. Verifica la base de destino antes de ejecutar el comando. El script añade Reservation y ReservationEntry y un índice por pieza y fecha. No reconstruye Product al actualizar desde la versión con referencias y propiedad de negocios.
+
+El estado disponible para venta requiere Product.status AVAILABLE y ausencia de Reservation. Una tabla de apartados sin la otra detiene la migración. Una versión anterior de la aplicación ignoraría las reservas activas. Evita publicar una versión antigua mientras haya apartados pendientes.

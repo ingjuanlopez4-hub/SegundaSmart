@@ -12,18 +12,26 @@ import { normalizeProductQuery } from "@/lib/product-search";
 export const metadata = { title: "Inventario" };
 
 export default async function InventoryPage({ searchParams }: {
-  searchParams: Promise<{ creado?: string; q?: string | string[]; estado?: string | string[]; pagina?: string | string[] }>;
+  searchParams: Promise<{ movimiento?: string; creado?: string; q?: string | string[]; estado?: string | string[]; pagina?: string | string[] }>;
 }) {
   const user = await requireUser();
   const params = await searchParams;
+  const message = new Map([
+    ["open","Pieza apartada. Ya no está disponible para venta directa."],
+    ["pay","Abono registrado. El saldo se actualizó."],
+    ["cancel","Apartado cancelado. La pieza volvió al catálogo."],
+    ["sale","Apartado liquidado. Se registró una sola venta por el precio total."],
+    ["conflict","El movimiento no se aplicó. Revisa el estado actualizado de la pieza."],
+  ]).get(params.movimiento ?? "");
   const query = normalizeProductQuery(params.q);
   const status = normalizeInventoryStatus(params.estado);
-  const { products: visible, totalProducts, total, available, sold, matching, page, totalPages } = await getInventoryPage(db, {
+  const { products: visible, totalProducts, total, available, reserved, sold, matching, page, totalPages } = await getInventoryPage(db, {
     businessId: user.businessId, businessSlug: user.business.slug, query, status, page: parseInventoryPage(params.pagina),
   });
   const filters = [
     { value: "todas", label: "Todas", count: total },
     { value: "disponibles", label: "Disponibles", count: available },
+    { value: "apartadas", label: "Apartadas", count: reserved },
     { value: "vendidas", label: "Vendidas", count: sold },
   ] as const;
 
@@ -33,6 +41,7 @@ export default async function InventoryPage({ searchParams }: {
       <Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>
     </header>
     {params.creado === "1" && <FlashNotice param="creado"><strong>Pieza registrada.</strong> Ya está disponible en tu inventario y catálogo público.</FlashNotice>}
+    {message && <FlashNotice param="movimiento" error={params.movimiento==="conflict"}>{message}</FlashNotice>}
     <ProductSearch initialQuery={query} inventoryStatus={status} />
     <section className="inventory-results" aria-labelledby="inventory-results-title">
       <h2 id="inventory-results-title" className="sr-only">Piezas del inventario</h2>
@@ -41,10 +50,10 @@ export default async function InventoryPage({ searchParams }: {
       </nav>
       <p className="inventory-result-count" role="status">{matching} {matching === 1 ? "pieza" : "piezas"}{query && <> para «{query}»</>}{status !== "todas" && ` · ${status}`}. Más recientes primero.{totalPages > 1 && ` Mostrando ${visible.length} · página ${page} de ${totalPages}.`}</p>
       {visible.length === 0 ? <section className="empty-state">
-        <div><h2>{totalProducts === 0 ? "La primera ficha empieza aquí" : query ? "Sin coincidencias" : status === "vendidas" ? "Aún no hay piezas vendidas" : "No hay piezas disponibles"}</h2>
-          <p className="muted">{totalProducts === 0 ? "Agrega una pieza con fotografía y precio para iniciar tu inventario y catálogo." : query ? "Prueba otro nombre, la referencia completa o la URL del QR de este negocio." : status === "vendidas" ? "Cuando registres una venta, la pieza aparecerá aquí y saldrá del catálogo público." : "Agrega una nueva pieza para publicarla en tu catálogo."}</p></div>
+        <div><h2>{totalProducts === 0 ? "La primera ficha empieza aquí" : query ? "Sin coincidencias" : status === "apartadas" ? "No hay apartados pendientes" : status === "vendidas" ? "Aún no hay piezas vendidas" : "No hay piezas disponibles"}</h2>
+          <p className="muted">{totalProducts === 0 ? "Agrega una pieza con fotografía y precio para iniciar tu inventario y catálogo." : query ? "Prueba otro nombre, la referencia completa o la URL del QR de este negocio." : status === "apartadas" ? "Elige Apartar en una pieza disponible para comenzar." : status === "vendidas" ? "Cuando registres una venta, la pieza aparecerá aquí y saldrá del catálogo público." : "Agrega una nueva pieza para publicarla en tu catálogo."}</p></div>
         {totalProducts === 0 || (!query && status === "disponibles") ? <Link className="button intake-button" href="/app/productos/nuevo">Agregar pieza</Link> : <a className="button secondary" href={inventoryHref("", query ? status : "todas")}>{query ? "Limpiar búsqueda" : "Ver todas las piezas"}</a>}
-      </section> : <div className="product-grid inventory-grid">{visible.map((product) => <ProductCard key={product.id} product={product} privateView publicHref={product.status === "AVAILABLE" ? publicProductPath(user.business.slug, product.id) : undefined} />)}</div>}
+      </section> : <div className="product-grid inventory-grid">{visible.map((product) => <ProductCard key={product.id} product={product} privateView publicHref={product.status === "AVAILABLE" && !product.reservation ? publicProductPath(user.business.slug, product.id) : undefined} />)}</div>}
       {totalPages > 1 && <nav className="pagination" aria-label="Páginas del inventario">
         {page > 1 ? <a className="button secondary" href={inventoryHref(query, status, page - 1)}>Anterior</a> : <span />}
         <span className="muted">Página {page} de {totalPages}</span>

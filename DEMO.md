@@ -38,7 +38,7 @@ Desde /login, «Probar sin registro» abre /demo. En Otra Vuelta, elige Vender j
 - src/lib/demo.ts valida importes en centavos y contratos de captura y venta. src/app/demo/store.ts usa una transacción de lectura y escritura en IndexedDB por operación. La revisión de cada pieza y el identificador de sesión rechazan cambios obsoletos. El resumen sigue el día local del dispositivo. Las pestañas del mismo origen y perfil comparten la prueba.
 - Salir vuelve a la entrada. Reiniciar borra las piezas, fotos y ventas de prueba y restaura el ejemplo. Para empezar de cero, selecciona Inventario y Probar con tienda vacía. Usa solo datos ficticios. La operación local no sincroniza con las tiendas reales. No se llama a sus API.
 - La sugerencia de nombre y descripción usa la Prompt API del navegador únicamente si ya existe un modelo local multimodal compatible con español. La foto se reduce en el dispositivo. Tras ocho segundos se cancela la sugerencia. La captura manual está disponible desde el inicio. Los precios se introducen manualmente.
-- Los apartados de prueba bloquean ventas hasta liberarlos. Los abonos y el control financiero de pacas quedan para otra fase. El campo Paca solo agrupa por nombre. La selección de pago no acredita fondos.
+- Los apartados de prueba admiten anticipo y abonos. El control financiero de pacas queda para otra fase. El campo Paca solo agrupa por nombre. La selección de pago no acredita fondos.
 
 ## Recuperación
 
@@ -56,3 +56,11 @@ Versiones WebP de imágenes de Unsplash. Los identificadores originales en image
 - Una falla de almacenamiento simulada conservó el borrador. Se comprobó la paca en la siguiente captura, la limpieza de campos y el costo pendiente. Con un modelo simulado se verificó la edición, el doble envío del alta y la venta en efectivo.
 - Con SQLite temporal se verificaron registro, inicio privado y apertura de inventario, alta y ventas. La API real local devolvió 201 y después 409 para la misma pieza. Se revisaron catálogo público y detalle antes y después. No se usaron cuentas de producción.
 - Sin comprobar en dispositivo físico quedan teclado, cámara, lectura óptica, lector de pantalla y calidad del modelo local. El correo se probó con proveedor simulado y con servicio sin configurar. Las metas de tiempo necesitan pruebas con personas.
+
+## Apartados y abonos en la demo
+
+En Inventario elige Apartar en la chamarra #024. Introduce un alias ficticio y $100 de anticipo. La vista previa muestra $250 pendientes. Al confirmar, la chamarra sale del catálogo y deja de poder venderse directamente. Filtra por Apartada para volver a encontrarla.
+
+Registra $50 por transferencia. Quedan $200. En Registrar abono pulsa Usar saldo completo y confirma la liquidación. En Ventas aparecerá una operación de $350 con ganancia bruta de $200. En la ficha de inventario puedes revisar cada movimiento. Reiniciar restaura el ejemplo.
+
+La demo mantiene sus movimientos en IndexedDB. Los apartados anteriores a esta actualización se conservan con saldo completo y un alias de ejemplo. Ocultar importes oculta también los datos y controles del apartado. Pulsa Ver importes para volver a administrarlo.

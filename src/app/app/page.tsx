@@ -11,10 +11,10 @@ export const metadata = { title: "Resumen" };
 export default async function DashboardPage() {
   const user = await requireUser();
   const [available, sold, metrics, recent] = await Promise.all([
-    db.product.count({ where: { businessId: user.businessId, status: "AVAILABLE" } }),
+    db.product.count({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null } }),
     db.product.count({ where: { businessId: user.businessId, status: "SOLD" } }),
     getSalesMetrics(db, user.businessId),
-    db.product.findMany({ where: { businessId: user.businessId, status: "AVAILABLE" }, orderBy: { createdAt: "desc" }, take: 4 }),
+    db.product.findMany({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null }, orderBy: { createdAt: "desc" }, take: 4 }),
   ]);
   return <main id="contenido" className="page dashboard-page">
     <header className="page-heading dashboard-heading">

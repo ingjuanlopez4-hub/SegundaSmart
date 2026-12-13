@@ -206,3 +206,11 @@ describe("migraciones atómicas en SQLite temporal", () => {
     await migrateWithClient(client);
   });
 });
+
+it("rechaza un esquema de apartados incompleto sin ocultar la pérdida de movimientos", async () => {
+  await migrateWithClient(client);
+  await client.execute("DROP TABLE ReservationEntry");
+  const before = await schema();
+  await expect(migrateWithClient(client)).rejects.toThrow(/parcial de apartados/);
+  expect(await schema()).toEqual(before);
+});

@@ -78,6 +78,8 @@ model Product {
   suggestedCents Int?
   status         ProductStatus @default(AVAILABLE)
   sale           Sale?
+  reservation    Reservation?
+  entries        ReservationEntry[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -96,4 +98,24 @@ model Sale {
   soldAt     DateTime @default(now())
 
   @@index([businessId, soldAt])
+}
+
+model Reservation {
+  productId String @id
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  holder    String
+  paidCents Int
+  version   String
+}
+
+model ReservationEntry {
+  id          String @id
+  productId   String
+  product     Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  action      String
+  amountCents Int
+  method      String?
+  createdAt   DateTime @default(now())
+
+  @@index([productId, createdAt])
 }

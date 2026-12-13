@@ -5,6 +5,6 @@ export const publicFields = { id:true, name:true, reference:true, photoPath:true
 export function getPublicProduct(client: PrismaClient, businessSlug: string, productId: string) {
   return client.product.findFirst({
     select: publicFields,
-    where: { id: productId, business: { slug: businessSlug }, status: "AVAILABLE" },
+    where: { id: productId, business: { slug: businessSlug }, status: "AVAILABLE", reservation: null },
   });
 }

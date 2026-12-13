@@ -33,10 +33,11 @@ export async function migrateWithClient(client) {
   const initial = await readFile(new URL("../prisma/migrations/20260730000000_init/migration.sql", import.meta.url), "utf8");
   const upgrade = await readFile(new URL("../prisma/migrations/20260730010000_product_reference_defects/migration.sql", import.meta.url), "utf8");
   const ownership = await readFile(new URL("../prisma/migrations/20261022000000_business_ownership/migration.sql", import.meta.url), "utf8");
+  const reservations = await readFile(new URL("../prisma/migrations/20261213000000_reservations/migration.sql", import.meta.url), "utf8");
   const oldTables = definitions(initial, "table");
   const tables = new Map(oldTables);
   tables.set("Product", definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"'));
-  const indexes = new Map([...definitions(initial, "index"), ...definitions(upgrade, "index"), ...definitions(ownership, "index")]);
+  const indexes = new Map([...definitions(initial, "index"), ...definitions(upgrade, "index"), ...definitions(ownership, "index"), ...definitions(reservations, "index")]);
   const snapshot = (await client.execute(schemaQuery)).rows;
   const actualTables = new Map(snapshot.filter((r) => r.type === "table").map((r) => [r.name, r.sql]));
   const empty = snapshot.length === 0;
@@ -59,6 +60,13 @@ export async function migrateWithClient(client) {
   if (empty) changes.push(...statements(initial));
   if (empty || legacy) changes.push(...statements(upgrade).filter((s) => !/^PRAGMA /i.test(s)));
   if (!actualTables.has("BusinessOwnership")) changes.push(...statements(ownership));
+  if (actualTables.has("Reservation") !== actualTables.has("ReservationEntry")) {
+    throw new Error("Esquema parcial de apartados. Revisa el respaldo antes de continuar.");
+  }
+  for (const [name, sql] of definitions(reservations, "table")) {
+    if (!actualTables.has(name)) changes.push(sql);
+    else if (canonical(actualTables.get(name)) !== canonical(sql)) throw new Error(`Esquema incompatible en ${name}; requiere revisión.`);
+  }
   // Missing indexes are recoverable. Existing names with different constraints
   // must not be silently accepted (nor dropped automatically).
   for (const [name, sql] of indexes) {

@@ -1,8 +1,8 @@
-export type InventoryStatus = "todas" | "disponibles" | "vendidas";
+export type InventoryStatus = "todas" | "disponibles" | "vendidas" | "apartadas";
 
 export function normalizeInventoryStatus(value: string | string[] | undefined): InventoryStatus {
   const status = Array.isArray(value) ? value[0] : value;
-  return status === "disponibles" || status === "vendidas" ? status : "todas";
+  return status === "apartadas" || status === "disponibles" || status === "vendidas" ? status : "todas";
 }
 
 export function inventoryHref(query: string, status: InventoryStatus, page = 1): string {

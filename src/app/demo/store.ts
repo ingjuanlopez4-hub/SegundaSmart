@@ -21,13 +21,25 @@ export function transact(
         try {
           const previous = read.result as Shop | undefined;
           next = previous ?? example();
+          // Convertir apartados de la primera versión sin perder capturas locales.
+          let upgraded = false;
+          for (const piece of next.pieces) {
+            if (piece.held && !piece.reservation) {
+              piece.reservation = {
+                holder: "Cliente de ejemplo",
+                version: crypto.randomUUID(),
+                paidCents: 0,
+              };
+              upgraded = true;
+            }
+          }
           if (action && "reset" in action) next = example(action.reset);
           else if (action) {
             if (action.session !== next.session)
               throw new Error("La prueba se reinició. Vuelve al inicio.");
             next = changeShop(next, action.change);
           }
-          if (action || !previous) store.put(next, "actual");
+          if (upgraded || action || !previous) store.put(next, "actual");
         } catch (error) {
           reject(error);
           tx.abort();

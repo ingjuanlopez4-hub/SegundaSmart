@@ -1,4 +1,5 @@
 "use client";
+import { ReservationPanel } from "@/components/ReservationPanel";
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { Brand } from "@/components/Brand";
@@ -76,7 +77,7 @@ export default function Demo() {
     };
   }, []);
   async function commit(change: Change | "reset" | "empty", again = false) {
-    if (!shop || lock.current) return;
+    if (!shop || lock.current) return false;
     lock.current = true;
     setBusy(true);
     setError("");
@@ -94,7 +95,7 @@ export default function Demo() {
         go("Inicio");
         setBatch("Paca 1");
         setHidden(false);
-        return;
+        return true;
       }
       if (change.type === "sell") {
         go("Ventas");
@@ -104,8 +105,18 @@ export default function Demo() {
         setCapture((n) => n + 1);
         go(again ? "Agregar pieza" : "Inventario");
         setNotice("Pieza guardada.");
+      } else if (data.pieces.find((p) => p.code === change.piece.code)?.sale) {
+        go("Ventas");
+        setNotice("Apartado liquidado. Venta registrada.");
       } else
-        setNotice(change.piece.held ? "Pieza liberada." : "Pieza apartada.");
+        setNotice(
+          change.operation.action === "open"
+            ? "Pieza apartada."
+            : change.operation.action === "cancel"
+              ? "Apartado cancelado."
+              : "Abono registrado.",
+        );
+      return true;
     } catch (cause) {
       setError(
         cause instanceof Error && !(cause instanceof DOMException)
@@ -119,6 +130,7 @@ export default function Demo() {
         session.current = latest.session;
         if (latest.session !== shop.session) setView("Inicio");
       }
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -299,7 +311,7 @@ export default function Demo() {
                         )}
                       </div>
                     </div>
-                    {inventory && !p.sale && (
+                    {inventory && !p.sale && !p.held && (
                       <div className="choices">
                         <button
                           type="button"
@@ -331,16 +343,19 @@ export default function Demo() {
                         </button>
                       </div>
                     )}
-                    {inventory && !p.sale && (
-                      <div className="choices">
-                        <button
-                          className="link-button"
-                          disabled={busy}
-                          onClick={() => commit({ type: "hold", piece: p })}
-                        >
-                          {p.held ? "Liberar" : "Apartar"}
-                        </button>
-                      </div>
+                    {inventory && (
+                      <ReservationPanel
+                        key={p.revision}
+                        price={p.price}
+                        reservation={p.reservation}
+                        entries={p.entries}
+                        sold={!!p.sale}
+                        hidden={hidden}
+                        busy={busy}
+                        onOperation={(operation) =>
+                          commit({ type: "reserve", piece: p, operation })
+                        }
+                      />
                     )}
                   </article>
                 ))}
@@ -386,6 +401,9 @@ export default function Demo() {
                   </div>
                   <small>
                     {new Date(p.sale!.date).toLocaleDateString("es-MX")} ·{" "}
+                    {p.entries?.[0]?.action === "pay"
+                      ? "Apartado · Último abono en "
+                      : ""}
                     {p.sale!.method}
                   </small>
                   {!hidden && (
