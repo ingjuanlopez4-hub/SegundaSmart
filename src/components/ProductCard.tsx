@@ -114,6 +114,11 @@ export function ProductCard({
           >
             Descargar QR <span className="sr-only">de {product.name}</span>
           </a>
+          {!held && product.status === "AVAILABLE" && (
+            <Link className="button secondary edit-trigger" href={`/app/productos/${product.id}/editar`}>
+              Editar <span className="sr-only">{product.name}</span>
+            </Link>
+          )}
           {!held && product.status === "AVAILABLE" && product.costCents !== undefined &&
             <PriceReview productId={product.id} name={product.name} previous={product.priceCents} cost={product.costCents} />}
           <ReservationPanel

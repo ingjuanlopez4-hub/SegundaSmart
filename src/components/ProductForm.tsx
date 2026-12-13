@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +10,14 @@ import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type 
 
 type Option = { id: string; name: string; cost: string; left: number };
 
-export function ProductForm({ lots, initial }: { lots: Option[]; initial?: Option }) {
+/** Pieza existente que se edita; importes en pesos como texto para los campos. */
+export type EditableProduct = {
+  id: string; version: string; name: string; category: string; condition: string; defects: string;
+  description: string; cost: string; price: string; suggestedPrice: string; photoPath: string; baleName: string | null;
+};
+
+export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; initial?: Option; product?: EditableProduct }) {
+  const editing = Boolean(product);
   const [lot, setLot] = useState(initial);
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -21,10 +29,10 @@ export function ProductForm({ lots, initial }: { lots: Option[]; initial?: Optio
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const suggestionRequest = useRef<AbortController | null>(null);
   const saving = useRef(false);
-  const [condition, setCondition] = useState("Buen estado");
-  const [cost, setCost] = useState(initial?.cost ?? "");
-  const [price, setPrice] = useState("");
-  const [suggestedPrice, setSuggestedPrice] = useState("");
+  const [condition, setCondition] = useState(product?.condition ?? "Buen estado");
+  const [cost, setCost] = useState(product?.cost ?? initial?.cost ?? "");
+  const [price, setPrice] = useState(product?.price ?? "");
+  const [suggestedPrice, setSuggestedPrice] = useState(product?.suggestedPrice ?? "");
   const [suggestedRange, setSuggestedRange] = useState<{ min: string; max: string; explanation: string } | null>(null);
 
   const costCents = toCents(cost);
@@ -120,12 +128,14 @@ export function ProductForm({ lots, initial }: { lots: Option[]; initial?: Optio
     const input = productSchema.safeParse(Object.fromEntries(body));
     const errors = input.success ? {} : collectFieldErrors(input.error.issues);
     const photo = body.get("photo");
-    const invalidPhoto = !(photo instanceof File) || !["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size === 0 || photo.size > 5 * 1024 * 1024;
+    // Al editar, la foto es opcional: sin archivo nuevo se conserva la actual.
+    const keepPhoto = editing && photo instanceof File && photo.size === 0 && photo.name === "";
+    const invalidPhoto = !keepPhoto && (!(photo instanceof File) || !["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size === 0 || photo.size > 5 * 1024 * 1024);
     const nextPhotoError = invalidPhoto ? photoError || "Agrega una fotografía JPG, PNG o WebP de hasta 5 MB, que no esté vacía." : "";
     setFieldErrors(errors);
     setPhotoError(nextPhotoError);
     if (!input.success || invalidPhoto) {
-      setError("Revisa los campos indicados antes de guardar la pieza.");
+      setError(`Revisa los campos indicados antes de guardar ${editing ? "los cambios" : "la pieza"}.`);
       focusFirstError(form, { ...errors, ...(nextPhotoError ? { photo: nextPhotoError } : {}) });
       return;
     }
@@ -136,27 +146,33 @@ export function ProductForm({ lots, initial }: { lots: Option[]; initial?: Optio
     setAiPending(false);
     setPending(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/productos", { method: "POST", body });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "No se pudo guardar el producto");
+      if (product) body.set("version", product.version);
+      const response = await fetch(product ? `/api/productos/${product.id}` : "/api/productos", { method: product ? "PATCH" : "POST", body });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? (product ? "No se pudieron guardar los cambios" : "No se pudo guardar el producto"));
+      if (product) {
+        router.push(`/app/inventario?editado=1#producto-${product.id}`); router.refresh();
+        return;
+      }
       if (another) {
         window.location.replace("/app/productos/nuevo?otra=1" + (lot ? "&paca=" + lot.id : ""));
         return;
       }
       router.push("/app/inventario?creado=1"); router.refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo guardar el producto"); saving.current = false; setPending(false); }
+    } catch (cause) { setError(cause instanceof Error && cause.message !== "Failed to fetch" ? cause.message : "No se pudo conectar. Tus datos siguen aquí: revisa la conexión y reintenta."); saving.current = false; setPending(false); }
   }
 
   return <form className="intake-form stack" onSubmit={submit} noValidate aria-busy={pending}>
     <fieldset className="form-section" disabled={pending}><legend><span>1</span><strong>Conoce la pieza</strong><small>Fotografía y detalles que la hacen única</small></legend><div className="form-section-body form-grid">
-      <div className="field photo-field full"><label htmlFor="photo">Fotografía principal</label><div className={`photo-input ${preview ? "has-preview" : ""}`}>{preview ? <Image src={preview} alt="Vista previa de la pieza" fill sizes="(max-width: 760px) 100vw, 45vw" unoptimized /> : <div><span aria-hidden="true">+</span><strong>Toma o elige una foto</strong><small>La imagen será la portada del catálogo</small></div>}<input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required aria-invalid={Boolean(photoError)} aria-describedby={`photo-hint${photoError ? " photo-error" : ""}`} onChange={selectPhoto} /></div><span className="hint" id="photo-hint">JPG, PNG o WebP; máximo 5 MB.{preview && " Toca la foto para cambiarla."}</span>{photoError && <span className="field-error" id="photo-error" role="alert">{photoError}</span>}</div>
-      <div className="field"><label htmlFor="name">Nombre de la pieza</label><input id="name" name="name" required minLength={2} maxLength={120} placeholder="Ej. Cámara instantánea" {...fieldErrorProps(fieldErrors, "name")} /><FieldError errors={fieldErrors} name="name" /></div>
-      <div className="field"><label htmlFor="category">Categoría</label><input id="category" name="category" required minLength={2} maxLength={60} placeholder="Ej. Fotografía" {...fieldErrorProps(fieldErrors, "category")} /><FieldError errors={fieldErrors} name="category" /></div>
+      <div className="field photo-field full"><label htmlFor="photo">Fotografía principal</label><div className={`photo-input ${preview || product ? "has-preview" : ""}`}>{preview || product ? <Image src={preview || product!.photoPath} alt={preview ? "Vista previa de la pieza" : "Fotografía actual de la pieza"} fill sizes="(max-width: 760px) 100vw, 45vw" unoptimized /> : <div><span aria-hidden="true">+</span><strong>Toma o elige una foto</strong><small>La imagen será la portada del catálogo</small></div>}<input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required={!editing} aria-invalid={Boolean(photoError)} aria-describedby={`photo-hint${photoError ? " photo-error" : ""}`} onChange={selectPhoto} /></div><span className="hint" id="photo-hint">JPG, PNG o WebP; máximo 5 MB.{preview ? " Toca la foto para cambiarla." : product && " Toca la foto para reemplazarla; si no eliges otra, se conserva la actual."}</span>{photoError && <span className="field-error" id="photo-error" role="alert">{photoError}</span>}</div>
+      <div className="field"><label htmlFor="name">Nombre de la pieza</label><input id="name" name="name" defaultValue={product?.name} required minLength={2} maxLength={120} placeholder="Ej. Cámara instantánea" {...fieldErrorProps(fieldErrors, "name")} /><FieldError errors={fieldErrors} name="name" /></div>
+      <div className="field"><label htmlFor="category">Categoría</label><input id="category" name="category" defaultValue={product?.category} required minLength={2} maxLength={60} placeholder="Ej. Fotografía" {...fieldErrorProps(fieldErrors, "category")} /><FieldError errors={fieldErrors} name="category" /></div>
       <div className="field full"><label htmlFor="condition">Estado físico</label><select id="condition" name="condition" required value={condition} onChange={(event) => setCondition(event.target.value)} {...fieldErrorProps(fieldErrors, "condition")}><option>Como nuevo</option><option>Buen estado</option><option>Con detalles</option></select><FieldError errors={fieldErrors} name="condition" /></div>
-      <div className="field full"><label htmlFor="defects">Defectos o detalles visibles {condition !== "Con detalles" && <span className="muted">(opcional)</span>}</label><textarea id="defects" name="defects" required={condition === "Con detalles"} maxLength={600} {...fieldErrorProps(fieldErrors, "defects", "defects-hint")} placeholder="Ej. Rasguño de 2 cm en el costado; funciona correctamente." /><span className="hint" id="defects-hint">Si eliges “Con detalles”, describe aquí lo que la persona compradora debe saber.</span><FieldError errors={fieldErrors} name="defects" /></div>
+      <div className="field full"><label htmlFor="defects">Defectos o detalles visibles {condition !== "Con detalles" && <span className="muted">(opcional)</span>}</label><textarea id="defects" name="defects" defaultValue={product?.defects} required={condition === "Con detalles"} maxLength={600} {...fieldErrorProps(fieldErrors, "defects", "defects-hint")} placeholder="Ej. Rasguño de 2 cm en el costado; funciona correctamente." /><span className="hint" id="defects-hint">Si eliges “Con detalles”, describe aquí lo que la persona compradora debe saber.</span><FieldError errors={fieldErrors} name="defects" /></div>
     </div></fieldset>
     <fieldset className="form-section" disabled={pending}><legend><span>2</span><strong>Valor</strong><small>Lo que pagaste y lo que quieres recibir</small></legend><div className="form-section-body form-grid">
-      {lots.length > 0 && <div className="field full">
+      {product?.baleName && <p className="hint full">Pieza de la paca <strong>{product.baleName}</strong>: el costo lo asigna la paca y no se edita aquí.</p>}
+      {!product && lots.length > 0 && <div className="field full">
         <label htmlFor="baleId">Paca (opcional)</label>
         <select id="baleId" name="baleId" value={lot?.id ?? ""} onChange={event => {
           const selected = lots.find(option => option.id === event.target.value);
@@ -169,16 +185,16 @@ export function ProductForm({ lots, initial }: { lots: Option[]; initial?: Optio
         </select>
         {lot && <small>El costo se distribuye entre todas las prendas de la paca.</small>}
       </div>}
-      <div className="field"><label htmlFor="cost">Costo (MXN)</label><input id="cost" name="cost" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required placeholder="0.00" readOnly={!!lot} value={cost} onChange={(event) => setCost(event.target.value)} {...fieldErrorProps(fieldErrors, "cost")} /><FieldError errors={fieldErrors} name="cost" /></div>
+      <div className="field"><label htmlFor="cost">Costo (MXN)</label><input id="cost" name="cost" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required placeholder="0.00" readOnly={!!lot || !!product?.baleName} value={cost} onChange={(event) => setCost(event.target.value)} {...fieldErrorProps(fieldErrors, "cost")} /><FieldError errors={fieldErrors} name="cost" /></div>
       <div className="field"><label htmlFor="price">Precio de venta (MXN)</label><input id="price" name="price" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required placeholder="0.00" value={price} onChange={(event) => setPrice(event.target.value)} {...fieldErrorProps(fieldErrors, "price")} /><FieldError errors={fieldErrors} name="price" /></div>
       <div className="field full"><label htmlFor="suggestedPrice">Precio orientativo (MXN)</label><input id="suggestedPrice" name="suggestedPrice" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" placeholder="Se completa al pedir una sugerencia" value={suggestedPrice} onChange={(event) => setSuggestedPrice(event.target.value)} {...fieldErrorProps(fieldErrors, "suggestedPrice", "suggestedPrice-hint")} /><span className="hint" id="suggestedPrice-hint">Es una referencia editable, no una tasación, y no cambia tu precio final.</span><FieldError errors={fieldErrors} name="suggestedPrice" />{suggestedRange && <div className="estimate-note" role="status"><strong>Rango orientativo: ${suggestedRange.min}–${suggestedRange.max} MXN</strong><span>{suggestedRange.explanation}</span></div>}</div>
       <div className="field full"><div className="estimate-note" aria-live="polite"><span>Ganancia estimada al precio de venta</span><strong>{estimatedProfit === null ? "Completa costo y precio" : formatMoney(estimatedProfit)}</strong><small>Precio de venta menos costo; no incluye otros gastos.</small></div></div>
     </div></fieldset>
     <fieldset className="form-section" disabled={pending}><legend><span>3</span><strong>Ficha publicable</strong><small>El texto que verá quien abra tu catálogo</small></legend><div className="form-section-body">
-      <div className="field"><label htmlFor="description">Descripción</label><textarea id="description" name="description" required minLength={10} maxLength={1200} placeholder="Describe materiales, medidas y detalles visibles." {...fieldErrorProps(fieldErrors, "description")} /><FieldError errors={fieldErrors} name="description" /></div>
+      <div className="field"><label htmlFor="description">Descripción</label><textarea id="description" name="description" defaultValue={product?.description} required minLength={10} maxLength={1200} placeholder="Describe materiales, medidas y detalles visibles." {...fieldErrorProps(fieldErrors, "description")} /><FieldError errors={fieldErrors} name="description" /></div>
     </div></fieldset>
     {error && <div className="alert" role="alert">{error}</div>}{notice && <div className="alert success" role="status">{notice}</div>}
-    <div className="form-actions">{aiPending ? <button type="button" className="button secondary" onClick={cancelSuggestion}>Cancelar sugerencia</button> : <button type="button" className="button secondary" disabled={pending} onClick={(event) => generate(event.currentTarget.form!)}>Sugerir texto y precio</button>}<button className="button" disabled={pending}>{pending ? "Guardando pieza…" : "Guardar pieza"}</button><button className="button secondary full" value="another" disabled={pending}>Guardar y agregar otra</button><span className="hint full" role="status">{aiPending ? "Creando sugerencia… Puedes seguir editando o guardar sin esperar." : "La sugerencia es opcional. Tú decides el texto y el precio final."}</span></div>
+    <div className="form-actions">{aiPending ? <button type="button" className="button secondary" onClick={cancelSuggestion}>Cancelar sugerencia</button> : <button type="button" className="button secondary" disabled={pending} onClick={(event) => generate(event.currentTarget.form!)}>Sugerir texto y precio</button>}<button className="button" disabled={pending}>{editing ? (pending ? "Guardando cambios…" : "Guardar cambios") : (pending ? "Guardando pieza…" : "Guardar pieza")}</button>{product ? <Link className="button secondary full" href={`/app/inventario#producto-${product.id}`} aria-disabled={pending} onClick={(event) => { if (pending) event.preventDefault(); }}>Cancelar y volver</Link> : <button className="button secondary full" value="another" disabled={pending}>Guardar y agregar otra</button>}<span className="hint full" role="status">{aiPending ? "Creando sugerencia… Puedes seguir editando o guardar sin esperar." : "La sugerencia es opcional. Tú decides el texto y el precio final."}</span></div>
   </form>;
 }
 

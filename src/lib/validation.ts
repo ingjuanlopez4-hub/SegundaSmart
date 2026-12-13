@@ -73,3 +73,6 @@ export const priceChange = z.object({
   cost: z.number().int().nonnegative(),
   price: money.pipe(z.number().positive("Escribe un precio mayor que cero")),
 }).strict().refine(input => input.previous !== input.price, "Escribe un precio diferente");
+
+/** Versión de la pieza vista al abrir la edición (su updatedAt en ISO). */
+export const productVersion = z.string().datetime({ message: "Recarga la pieza antes de guardar" });
