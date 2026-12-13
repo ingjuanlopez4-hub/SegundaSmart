@@ -187,7 +187,7 @@ La ruta autenticada `POST /api/apartados` obtiene el negocio de la sesión. La c
 
 ## Preparar una pieza para WhatsApp
 
-En Inventario o en la ficha pública, selecciona **Compartir por WhatsApp**. Revisa la foto, la descripción, el estado, los defectos visibles, la referencia y el precio en MXN. Puedes editar la descripción para ese mensaje. Cerrar la vista previa descarta la edición y conserva la ficha original.
+En Inventario, selecciona **Crear publicación** y elige WhatsApp. En la ficha pública, selecciona **Compartir por WhatsApp**. Revisa la foto, la descripción, el estado, los defectos visibles, la referencia y el precio en MXN. Puedes editar la descripción para ese mensaje. Cerrar la vista previa descarta la edición y conserva la ficha original.
 
 - **Abrir WhatsApp** prepara el texto y la dirección completa de la ficha. El usuario elige el chat y decide cuándo enviar. WhatsApp controla la generación y la caché de miniaturas a partir de los metadatos Open Graph.
 - **Compartir con foto desde el celular** usa Web Share en navegadores compatibles con archivos. El sistema abre su selector de aplicaciones. Cada destino decide si admite imagen y texto juntos. También se puede usar **Copiar mensaje** y **Descargar foto**.
@@ -218,3 +218,11 @@ En **Resumen → Control de pacas** o **Ventas → Pacas y cobros**, crea una pa
 Ejemplo de comprobación con 100 prendas por $4,000 y 35 vendidas y cobradas por $4,550 en total. El promedio es $40, el costo vendido $1,400 y la ganancia bruta $3,150. Se recuperó la inversión más $550 y quedan 65 prendas con costo de $2,600.
 
 La migración aditiva `20261213010000_bales` crea Bale, BaleItem y BaleMovement. En local usa el flujo de migración del proyecto antes de abrir el módulo. El despliegue de producción aplica y verifica las tablas en una transacción de Turso. Si el esquema está incompleto, detiene el proceso para revisar el respaldo.
+
+### Publicaciones asistidas
+
+En Inventario, abre **Crear publicación** sobre una pieza disponible. Elige WhatsApp, Facebook o Instagram y pulsa **Sugerir con IA**. Compara el borrador con la ficha, descártalo o pulsa **Usar texto**. Edita el resultado y confirma que coincide con la pieza. Cualquier nueva edición de la sugerencia requiere otra revisión. Cada canal mantiene su propio texto hasta cerrar el cuadro. **Restaurar descripción original** vuelve a la ficha sin cambiar los datos del inventario.
+
+WhatsApp abre el mensaje para que el vendedor elija el chat. Para Facebook e Instagram puedes copiar el texto, descargar la foto y terminar la publicación en esa aplicación. Compartir con foto depende del soporte del dispositivo. No hay envíos automáticos ni conexión con cuentas de redes sociales.
+
+La ruta autenticada POST /api/ai/publicacion recibe solo el identificador de producto y el canal. Consulta la disponibilidad en el negocio activo y utiliza las variables existentes OPENAI_API_KEY y OPENAI_MODEL. Al solicitar una sugerencia se envían al proveedor nombre, categoría, estado, descripción y detalles visibles. Evita datos privados en esos campos. La app añade por separado precio, referencia y enlace. Comprueba las afirmaciones de la IA antes de compartir. Si la clave falta, hay un error o el resultado no supera la validación, se ofrece una plantilla local. No hay cambios de base de datos.

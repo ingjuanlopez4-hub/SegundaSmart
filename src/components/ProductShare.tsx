@@ -3,11 +3,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { type Listing, shareMessage, whatsappUrl } from "@/lib/product-share";
 
-type Props = { listing: Listing } & (
+import { PublicationAssistant } from "./PublicationAssistant";
+import type { Channel } from "@/lib/publication";
+
+type Props = { listing: Listing; productId?: string } & (
   { url: string; demoPhoto?: never } | { url?: never; demoPhoto: string }
 );
 type State = "loading" | "ready" | "unavailable" | "failed";
-export function ProductShare({ listing, url, demoPhoto }: Props) {
+export function ProductShare({ listing, url, demoPhoto, productId }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -16,11 +19,12 @@ export function ProductShare({ listing, url, demoPhoto }: Props) {
         className="button share-trigger"
         onClick={() => setOpen(true)}
       >
-        {url ? "Compartir por WhatsApp" : "Vista previa"}
+        {productId ? "Crear publicación" : url ? "Compartir por WhatsApp" : "Vista previa"}
       </button>
       {open && (
         <Composer
           listing={listing}
+          productId={productId}
           url={url}
           demoPhoto={demoPhoto}
           close={() => setOpen(false)}
@@ -31,11 +35,13 @@ export function ProductShare({ listing, url, demoPhoto }: Props) {
 }
 
 function Composer({
+  productId,
   listing,
   url,
   demoPhoto,
   close,
 }: {
+  productId?: string;
   listing: Listing;
   url?: string;
   demoPhoto?: string;
@@ -43,7 +49,20 @@ function Composer({
 }) {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [description, setDescription] = useState(listing.description);
+  const assisted = !!productId || !!demoPhoto;
+  const [channel, setChannel] = useState<Channel>("WhatsApp");
+  const [edits, setEdits] = useState<Partial<Record<Channel, string>>>({});
+  const [review, setReview] = useState<Partial<Record<Channel, boolean>>>({});
+  const description = edits[channel] ?? listing.description;
+  const needsReview = review[channel] === true;
+  const whatsapp = channel === "WhatsApp";
+  function update(text: string, generated = false) {
+    setEdits(previous => ({ ...previous, [channel]: text }));
+    if (generated || review[channel] !== undefined)
+      setReview(previous => ({ ...previous, [channel]: true }));
+    setNotice("");
+    setManual(false);
+  }
   const [state, setState] = useState<State>(url ? "loading" : "ready");
   const [file, setFile] = useState<File>();
   const [photo, setPhoto] = useState(demoPhoto);
@@ -100,7 +119,7 @@ function Composer({
   }, [endpoint, attempt]);
 
   async function act(action: "copy" | "whatsapp" | "native") {
-    if (!url || busy || !description.trim()) return;
+    if (!url || busy || needsReview || !description.trim()) return;
     setBusy(true);
     setNotice("");
     setManual(false);
@@ -143,16 +162,16 @@ function Composer({
       setBusy(false);
     }
   }
-  const disabled = busy || !description.trim() || state === "loading";
+  const disabled = busy || needsReview || !description.trim() || state === "loading";
   return (
     <dialog
-      className="share-dialog"
+      className={assisted ? "share-dialog assisted" : "share-dialog"}
       aria-labelledby={title}
       ref={dialog}
       onCancel={close}
     >
       <div className="share-top">
-        <h2 id={title}>Vista previa de WhatsApp</h2>
+        <h2 id={title}>{assisted ? "Preparar publicación" : "Vista previa de WhatsApp"}</h2>
         <button
           className="link-button"
           type="button"
@@ -203,16 +222,23 @@ function Composer({
                 </div>
               )}
               <h3>{listing.title}</h3>
+              {assisted && <fieldset className="publication-panel" disabled={busy}>
+                <legend>Canal de publicación</legend>
+                <PublicationAssistant
+                  original={listing.description}
+                  productId={productId}
+                  channel={channel}
+                  changeChannel={next => { setChannel(next); setNotice(""); setManual(false); }}
+                  apply={text => update(text, true)}
+                  unavailable={() => setState("unavailable")}
+                />
+              </fieldset>}
               <label className="field">
                 Descripción para compartir
                 <textarea
                   readOnly={busy}
                   value={description}
-                  onChange={(e) => {
-                    setDescription(e.target.value);
-                    setNotice("");
-                    setManual(false);
-                  }}
+                  onChange={(e) => update(e.target.value)}
                   maxLength={1200}
                   required
                   rows={3}
@@ -223,6 +249,15 @@ function Composer({
                   Escribe una descripción antes de compartir.
                 </small>
               )}
+              {assisted && edits[channel] !== undefined && <button
+                type="button" className="link-button" disabled={busy}
+                onClick={() => {
+                  setEdits(prev => ({ ...prev, [channel]: undefined }));
+                  setReview(prev => ({ ...prev, [channel]: undefined }));
+                  setManual(false);
+                  setNotice("");
+                }}
+              >Restaurar descripción original</button>}
               <span>{listing.details}</span>
               {listing.defects && <span>{listing.defects}</span>}
               {url ? (
@@ -233,11 +268,16 @@ function Composer({
                 <small>En la tienda, aquí aparecerá el enlace público.</small>
               )}
             </div>
+            {review[channel] !== undefined && <label className="publication-check">
+              <input type="checkbox" checked={!needsReview} disabled={busy}
+                onChange={() => { setReview(prev => ({ ...prev, [channel]: !needsReview })); setManual(false); setNotice(""); }} />
+              Revisé el texto y coincide con la pieza.
+            </label>}
             {url ? (
               <>
                 <small className="muted">
-                  Revisa el texto y elige el chat en WhatsApp. La miniatura
-                  depende de WhatsApp.
+                  {whatsapp ? "Revisa el texto y elige el chat en WhatsApp. La miniatura depende de WhatsApp."
+                    : `Copia el texto y descarga la foto. Revisa la publicación en ${channel} antes de publicarla.`}
                 </small>
                 <span role="status">
                   {busy ? "Verificando disponibilidad…" : notice}
@@ -246,9 +286,9 @@ function Composer({
                   className="button"
                   type="button"
                   disabled={disabled}
-                  onClick={() => act("whatsapp")}
+                  onClick={() => act(whatsapp ? "whatsapp" : "copy")}
                 >
-                  Abrir WhatsApp
+                  {whatsapp ? "Abrir WhatsApp" : "Copiar para " + channel}
                 </button>
                 {file && (
                   <button
@@ -261,14 +301,14 @@ function Composer({
                   </button>
                 )}
                 <div className="cluster">
-                  <button
+                  {whatsapp && <button
                     type="button"
                     className="link-button"
                     disabled={disabled}
                     onClick={() => act("copy")}
                   >
                     Copiar mensaje
-                  </button>
+                  </button>}
                   {photo && (
                     <a className="text-link" href={photo} download="pieza.jpg">
                       Descargar foto

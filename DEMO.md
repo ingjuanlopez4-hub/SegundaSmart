@@ -68,3 +68,5 @@ La demo mantiene sus movimientos en IndexedDB. Los apartados anteriores a esta a
 ## Vista previa de WhatsApp
 
 En la demo abre Catálogo y pulsa Vista previa en una pieza disponible. Prueba una descripción diferente y cierra el cuadro. La edición es temporal. La demostración no genera un enlace de producto real ni permite enviar mensajes. Las opciones de compartir están disponibles en las fichas públicas y en el inventario de tiendas registradas.
+
+En **Vista previa**, cambia entre WhatsApp, Facebook e Instagram y pulsa **Sugerir texto**. La demo usa plantillas locales, sin consultar al proveedor de IA. Prueba **Usar texto**, edita una frase y marca la revisión. Al cambiar de canal y volver se conserva la edición hasta cerrar el cuadro. No hay opciones para enviar o publicar en la demo.
