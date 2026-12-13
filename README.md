@@ -278,6 +278,26 @@ En **Inventario**, cada pieza disponible y sin apartar tiene el botón **Editar*
 
 No requiere migraciones ni variables de entorno.
 
+### Foto de la pieza al vender
+
+En **Ventas**, al elegir la pieza aparece una ficha con su foto, nombre, referencia, categoría, estado, defectos registrados y precio publicado. Sirve para comprobar que es la pieza correcta antes de confirmar. La confirmación también incluye la referencia, por ejemplo «“Silla” (PZ-…)». Las fichas se arman con `src/lib/sale-piece.ts`.
+
+- **Estados:**
+  - Sin pieza elegida, por ejemplo tras una venta, aparece una indicación para elegir una.
+  - Si la foto no carga, se muestra «Foto no disponible» con **Reintentar foto**.
+  - Al cambiar de pieza, la ficha y el importe se actualizan.
+- **Sin migraciones ni cambios en la API.** La consulta de Ventas ahora también trae estado, defectos y foto de las piezas disponibles del negocio, con el mismo filtro de negocio de antes.
+- **Pruebas:** contenido de la ficha y manejo de defectos vacíos.
+- **Verificado en Chromium móvil** (Pixel 5, y 360 px en oscuro) contra la compilación de producción:
+  - la ficha muestra la foto cargada y se actualiza al cambiar de pieza;
+  - la confirmación incluye la referencia;
+  - tras vender aparece la indicación;
+  - una foto bloqueada muestra el estado de error y el reintento la carga;
+  - un nombre largo se ajusta sin desbordar;
+  - las pruebas previas de medio de pago y ventas sin conexión siguen pasando;
+  - sin errores de JavaScript.
+- **Sin conexión:** las piezas siguen en la lista, pero su foto puede no cargar y se muestra el estado de error.
+
 ### Cámara y galería
 
 Al agregar o editar una pieza, la foto se puede tomar o elegir de tres formas:

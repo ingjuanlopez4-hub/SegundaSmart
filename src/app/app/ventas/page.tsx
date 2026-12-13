@@ -17,7 +17,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const query = normalizeProductQuery(params.q);
   const [products, metrics] = await Promise.all([
-    db.product.findMany({ where: productSearchWhere({ businessId: user.businessId, businessSlug: user.business.slug, query, status: "AVAILABLE" }), select: { id: true, reference: true, name: true, category: true, priceCents: true, costCents: true }, orderBy: { createdAt: "desc" } }),
+    db.product.findMany({ where: productSearchWhere({ businessId: user.businessId, businessSlug: user.business.slug, query, status: "AVAILABLE" }), select: { id: true, reference: true, name: true, category: true, condition: true, defects: true, photoPath: true, priceCents: true, costCents: true }, orderBy: { createdAt: "desc" } }),
     getSalesMetrics(db, user.businessId),
   ]);
   const { sales, page, totalPages } = await getSalesPage(db, user.businessId, parseSalesPage(params.pagina), metrics.count);
