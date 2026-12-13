@@ -24,7 +24,7 @@
 | Foto, talla y código en confirmación | Parcial | components/SaleForm.tsx solo referencia, nombre y categoría |
 | Precio negociado conserva publicado y calcula ganancia | Existente | components/SaleForm.tsx, lib/sales.ts |
 | Descuento, total en botón, cancelar explícitamente | Parcial | components/SaleForm.tsx usa confirmación nativa |
-| Medio de pago sin acreditar fondos | Pendiente | prisma/schema.prisma, lib/sales.ts |
+| Medio de pago sin acreditar fondos | Pendiente (implementado después: ver README, «Medio de pago en ventas») | prisma/schema.prisma, lib/sales.ts |
 | Venta única y retirada del catálogo | Existente | lib/sales.ts, lib/public-products.ts y sus pruebas, app/catalogo/[slug]/page.tsx |
 | Catálogo sin importes privados | Parcial | ProductCard omite costo, las consultas recuperan todos los campos |
 

@@ -66,7 +66,7 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
     expect((await read(request({}), context(id))).status).toBe(404);
     expect((await select(request({ userId: ownerId }), context(id))).status).toBe(404);
     expect((await qr(request({}), context(piece.id))).status).toBe(404);
-    expect((await sell(request({ productId: piece.id, amount: "2", businessId: id, userId: ownerId }))).status).toBe(409);
+    expect((await sell(request({ productId: piece.id, amount: "2", method: "Efectivo", businessId: id, userId: ownerId }))).status).toBe(409);
     expect(await db.sale.count()).toBe(0);
     expect((await db.product.findUniqueOrThrow({ where: { id: piece.id } })).status).toBe("AVAILABLE");
     expect((await getCurrentUser())?.businessId).toBe(other.businessId);

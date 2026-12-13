@@ -1,4 +1,7 @@
-export type SaleDraft = { productId: string; reference: string; amount: string };
+import type { PaymentMethod } from "./validation";
+
+// method es opcional solo para ventas guardadas en el dispositivo antes de existir el dato.
+export type SaleDraft = { productId: string; reference: string; amount: string; method?: PaymentMethod };
 export type QueuedSale = SaleDraft & {
   sync: { operationId: string; userId: string; businessId: string };
   issue?: string;
@@ -31,10 +34,10 @@ export const enqueue = (sale: QueuedSale) => store(table => table.add(sale));
 export const removeSale = (sale: QueuedSale) => store(table => table.delete(sale.sync.operationId));
 
 export async function deliverSale(sale: QueuedSale) {
-  const { productId, amount, sync } = sale;
+  const { productId, amount, method, sync } = sale;
   const response = await fetch("/api/ventas", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ productId, amount, sync }), signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ productId, amount, method, sync }), signal: AbortSignal.timeout(15000),
   });
   if (response.status === 401 || response.status === 403) return "session";
   if (response.status === 409 || response.status === 422) {

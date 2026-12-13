@@ -41,10 +41,10 @@ export async function getSalesPage(
   const sales = await client.sale.findMany({
     where: { businessId },
     include: {
-      movements: { select: { amountCents: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+      movements: { select: { amountCents: true, createdAt: true, method: true }, orderBy: { createdAt: "desc" } },
       product: { select: {
         name: true, reference: true, costCents: true,
-        entries: { select: { amountCents: true, createdAt: true } },
+        entries: { select: { amountCents: true, createdAt: true, method: true } },
         baleItem: { select: { baleId: true, movements: { select: { amountCents: true } } } },
       } },
     },

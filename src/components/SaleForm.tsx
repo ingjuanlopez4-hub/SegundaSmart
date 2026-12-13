@@ -3,7 +3,7 @@
 import { useSales } from "./SaleSync";
 import { useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
-import { saleSchema } from "@/lib/validation";
+import { PAYMENT_METHODS, saleSchema, type PaymentMethod } from "@/lib/validation";
 
 type SaleProduct = { id: string; reference: string; name: string; category: string; priceCents: number; costCents: number };
 type SaleFormProps = { products: SaleProduct[]; initialId?: string };
@@ -19,6 +19,8 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
   const initial = initialId ? products.find((item) => item.id === initialId) : products[0];
   const [amount, setAmount] = useState(initial ? (initial.priceCents / 100).toFixed(2) : "");
   const [selectedId, setSelectedId] = useState(initial?.id ?? "");
+  // Sin valor por defecto: el medio se elige en cada venta para no registrar uno supuesto.
+  const [method, setMethod] = useState<PaymentMethod | "">("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const saving = useRef(false);
@@ -35,18 +37,20 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
       const issue = input.error.issues[0];
       setError(issue?.message ?? "Revisa los datos de la venta");
       const field = event.currentTarget.elements.namedItem(String(issue?.path[0]));
-      if (field instanceof HTMLElement) field.focus();
+      const target = typeof RadioNodeList !== "undefined" && field instanceof RadioNodeList ? field[0] : field;
+      if (target instanceof HTMLElement) target.focus();
       return;
     }
     const selected = products.find((item) => item.id === selectedId);
-    if (!selected || !window.confirm(`Registrar la venta de “${selected.name}” por $${amount} MXN? Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}. La pieza saldrá del catálogo al sincronizarse.`)) return;
+    if (!selected || !window.confirm(`Registrar la venta de “${selected.name}” por $${amount} MXN en ${method.toLowerCase()}? Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}. La pieza saldrá del catálogo al sincronizarse.`)) return;
     saving.current = true;
     setPending(true); setError("");
     try {
-      await save({ productId: selected.id, amount, reference: selected.reference });
+      await save({ productId: selected.id, amount, method: input.data.method, reference: selected.reference });
       window.scrollTo(0, 0);
       setSelectedId("");
       setAmount("");
+      setMethod("");
     } catch {
       setError("No se pudo guardar. Comprueba si la pieza ya está pendiente y si hay espacio en este dispositivo.");
     } finally {
@@ -60,6 +64,10 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
     {initialId && !initial && <div className="alert" role="status">La pieza del enlace ya no está disponible. Elige otra pieza para continuar.</div>}
     <div className="field"><label htmlFor="productId">Pieza disponible ({products.length})</label><select id="productId" name="productId" required disabled={pending} value={selected ? selectedId : ""} onChange={(event) => { setSelectedId(event.target.value); setError(""); const product = products.find((item) => item.id === event.target.value); if (product) setAmount((product.priceCents / 100).toFixed(2)); }}><option value="" disabled>Elige una pieza disponible</option>{products.map((product) => <option key={product.id} value={product.id}>{product.reference} · {product.name} · {product.category} · ${(product.priceCents / 100).toFixed(2)}</option>)}</select></div>
     <div className="field"><label htmlFor="amount">Importe final (MXN)</label><input id="amount" name="amount" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required disabled={pending} value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
+    <fieldset className="payment-method" disabled={pending} aria-describedby="method-hint"><legend>Medio de pago</legend>
+      <div className="choices">{PAYMENT_METHODS.map(option => <label key={option}><input type="radio" name="method" value={option} required checked={method === option} onChange={() => { setMethod(option); setError(""); }} />{option}</label>)}</div>
+      <small className="hint" id="method-hint">Elegir el medio no confirma que recibiste el dinero. Confirma el cobro en el historial.</small>
+    </fieldset>
     <div className="estimate-note" aria-live="polite"><span>Ganancia estimada</span><strong>{estimatedProfit === null ? "Completa el importe" : formatMoney(estimatedProfit)}</strong><small>Importe final menos costo; no incluye otros gastos.</small></div>
     {error && <div className="alert" role="alert">{error}</div>}
     <button className="button" disabled={pending || !selected}>{pending ? "Registrando venta…" : "Registrar venta"}</button>

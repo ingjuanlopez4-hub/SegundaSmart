@@ -6,6 +6,8 @@ import { firstMonth, monthlyReport, reportPeriod } from "@/lib/monthly-report";
 
 export const metadata = { title: "Reporte mensual" };
 
+const pieces = (n: number) => `${n} ${n === 1 ? "pieza" : "piezas"}`;
+
 function Figures({ rows }: { rows: [string, number][] }) {
   return <dl>{rows.map(([label, cents]) =>
     <div key={label}><dt>{label}</dt><dd>{formatMoney(cents)}</dd></div>
@@ -49,6 +51,15 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       ]} />
       <small>Precio final menos costo de las piezas vendidas. No incluye gastos del negocio.</small>
     </section>
+    {data.quantity > 0 && <section className="panel method-breakdown">
+      <h2>Ventas por medio de pago</h2>
+      <Figures rows={[
+        [`Efectivo · ${pieces(data.byMethod.cash.quantity)}`, data.byMethod.cash.sales],
+        [`Transferencia · ${pieces(data.byMethod.transfer.quantity)}`, data.byMethod.transfer.sales],
+        ...(data.byMethod.unrecorded.quantity ? [[`Sin medio registrado · ${pieces(data.byMethod.unrecorded.quantity)}`, data.byMethod.unrecorded.sales] as [string, number]] : []),
+      ]} />
+      <small>Es el medio declarado al vender, no el dinero recibido: los cobros confirmados están en «Dinero del mes». Las ventas anteriores a este dato y los apartados liquidados figuran sin medio.</small>
+    </section>}
     <section className="panel">
       <h2>Dinero del mes</h2>
       <Figures rows={[

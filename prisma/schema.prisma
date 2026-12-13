@@ -98,6 +98,8 @@ model Sale {
   productId  String   @unique
   product    Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
   amountCents Int
+  /// Medio declarado al vender ("Efectivo" o "Transferencia"). No confirma el cobro; nulo en ventas anteriores y en apartados liquidados.
+  method     String?
   soldAt     DateTime @default(now())
 
   @@index([businessId, soldAt])
@@ -159,6 +161,8 @@ model SaleMovement {
   saleId      String
   sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   amountCents Int
+  /// Medio del cobro o reembolso ("Efectivo" o "Transferencia"); nulo en movimientos anteriores.
+  method      String?
   createdAt   DateTime @default(now())
 
   @@index([saleId])

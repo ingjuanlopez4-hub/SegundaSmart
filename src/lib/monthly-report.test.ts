@@ -39,7 +39,9 @@ it("separa ventas, cobros posteriores y devoluciones sin reescribir meses previo
   expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ sales: 0, quantity: 0, due: 0, net: 32000, refunds: 0 });
   expect(await monthlyReport(db, shop.id, jan)).toMatchObject({ net: -5000, refunds: 5000, due: 0, reimbursed: 5000 });
   const empty = await business();
-  expect(Object.values(await monthlyReport(db, empty.id, dec)).every(n => n === 0)).toBe(true);
+  const { byMethod, ...totals } = await monthlyReport(db, empty.id, dec);
+  expect(Object.values(totals).every(n => n === 0)).toBe(true);
+  expect(byMethod).toEqual({ cash: { quantity: 0, sales: 0 }, transfer: { quantity: 0, sales: 0 }, unrecorded: { quantity: 0, sales: 0 } });
 });
 
 it("cuenta solo los movimientos del periodo al liquidar y cancelar apartados", async () => {
@@ -75,4 +77,22 @@ it("separa los saldos de apartados vigentes sin atribuirlos a meses previos", as
   expect(await monthlyReport(db, shop.id, jan)).toMatchObject({ sales: 0, due: 0, receipts: 10000, heldDue: 25000 });
   expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ heldDue: 0, receipts: 0 });
   expect((await monthlyReport(db, (await business()).id, jan)).heldDue).toBe(0);
+});
+
+it("separa las ventas del mes por medio declarado sin contarlo como cobro", async () => {
+  const shop = await business();
+  const sold = new Date(dec.start + 1000);
+  const methods = ["Efectivo", "Efectivo", "Transferencia", null, "Transferencia"] as const;
+  for (const [index, method] of methods.entries()) {
+    const item = await product(shop.id);
+    // La última venta cae en noviembre: no entra en diciembre.
+    await db.sale.create({ data: { productId: item.id, businessId: shop.id, method, amountCents: 10000 + index, soldAt: index === 4 ? new Date(dec.start - 1) : sold } });
+  }
+  const report = await monthlyReport(db, shop.id, dec);
+  expect(report).toMatchObject({ quantity: 4, sales: 40006, net: 0, receipts: 0 });
+  expect(report.byMethod).toEqual({
+    cash: { quantity: 2, sales: 20001 },
+    transfer: { quantity: 1, sales: 10002 },
+    unrecorded: { quantity: 1, sales: 10003 },
+  });
 });

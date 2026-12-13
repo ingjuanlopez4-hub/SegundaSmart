@@ -648,3 +648,15 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .rail-footer .theme-toggle:hover { color: var(--archive); }
 .auth-theme { display: flex; justify-content: flex-end; margin-bottom: .75rem; }
 .catalog-header .container { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+
+/* Medio de pago al registrar una venta. */
+.payment-method { min-width: 0; margin: 0; padding: 0; border: 0; }
+.payment-method legend { padding: 0; margin-bottom: .4rem; font-size: .88rem; font-weight: 700; }
+.payment-method .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.25rem, 100%), 1fr)); gap: .5rem; }
+.payment-method label { display: flex; align-items: center; gap: .55rem; min-height: 48px; padding: .6rem .8rem; border: 1px solid var(--field-line); border-radius: .6rem; background: var(--field-bg); font-weight: 600; cursor: pointer; }
+.payment-method label:has(input:checked) { border-color: var(--archive); background: var(--archive-soft); color: var(--archive-dark); }
+.payment-method input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--archive); }
+.payment-method .hint { display: block; margin-top: .4rem; }
+.sale-method { font-weight: 600; }
+/* El desglose por medio no tiene fila de total: ninguna fila se resalta. */
+.monthly-report .method-breakdown dl div:last-child { border-bottom: 0; color: inherit; background: none; padding-inline: 0; font-weight: inherit; }

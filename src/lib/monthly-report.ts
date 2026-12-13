@@ -66,7 +66,7 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
         SUM(CASE WHEN stamp >= ${start} AND source = 'hold' AND amount < 0 THEN -amount ELSE 0 END) AS cancelled
       FROM events WHERE stamp < ${end} GROUP BY pid
     ), deals AS (
-      SELECT s.amountCents AS price, p.costCents AS cost, ${timestamp(Prisma.sql`s.soldAt`)} AS sold,
+      SELECT s.amountCents AS price, p.costCents AS cost, s.method AS method, ${timestamp(Prisma.sql`s.soldAt`)} AS sold,
         s.amountCents - COALESCE(c.paid,0) AS difference, COALESCE(c.returned,0) AS refunded
       FROM Sale s JOIN Product p ON s.productId = p.id LEFT JOIN cash c ON c.pid = p.id
       WHERE s.businessId = ${businessId} AND p.businessId = ${businessId}
@@ -75,6 +75,10 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
       COUNT(CASE WHEN sold >= ${start} THEN 1 END) AS quantity,
       COALESCE(SUM(CASE WHEN sold >= ${start} THEN price END),0) AS sales,
       COALESCE(SUM(CASE WHEN sold >= ${start} THEN cost END),0) AS costs,
+      COUNT(CASE WHEN sold >= ${start} AND method = 'Efectivo' THEN 1 END) AS cashQuantity,
+      COALESCE(SUM(CASE WHEN sold >= ${start} AND method = 'Efectivo' THEN price END),0) AS cashSales,
+      COUNT(CASE WHEN sold >= ${start} AND method = 'Transferencia' THEN 1 END) AS transferQuantity,
+      COALESCE(SUM(CASE WHEN sold >= ${start} AND method = 'Transferencia' THEN price END),0) AS transferSales,
       COALESCE(SUM(MAX(0,difference - refunded)),0) AS due,
       COALESCE(SUM(MIN(difference,refunded)),0) AS reimbursed,
       COALESCE((SELECT SUM(receipts) FROM cash),0) AS receipts,
@@ -92,5 +96,14 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
     quantity: Number(row.quantity), sales, costs, gross: sales - costs,
     receipts, refunds, net: receipts - refunds, deposits: Number(row.deposits),
     heldDue: Number(row.heldDue), cancelled: Number(row.cancelled), due: Number(row.due), reimbursed: Number(row.reimbursed),
+    // Medio declarado al vender; no equivale a dinero recibido.
+    byMethod: {
+      cash: { quantity: Number(row.cashQuantity), sales: Number(row.cashSales) },
+      transfer: { quantity: Number(row.transferQuantity), sales: Number(row.transferSales) },
+      unrecorded: {
+        quantity: Number(row.quantity) - Number(row.cashQuantity) - Number(row.transferQuantity),
+        sales: sales - Number(row.cashSales) - Number(row.transferSales),
+      },
+    },
   };
 }

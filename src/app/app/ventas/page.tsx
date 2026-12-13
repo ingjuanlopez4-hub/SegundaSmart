@@ -50,6 +50,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             <div><strong>{product.name}</strong><div className="muted">{product.reference}
               <time dateTime={sale.soldAt.toISOString()}>{sale.soldAt.toLocaleDateString("es-MX", { timeZone: reportZone })}</time>
               <span>Ganancia {formatMoney(sale.amountCents - product.costCents)}</span>
+              <span className="sale-method">{sale.method ?? (product.entries.length ? "Liquidada por apartado" : "Medio sin registrar")}</span>
             </div></div>
             <span className="price">{formatMoney(sale.amountCents)}</span>
             <details className="sale-receipts" open={params.cobro === productId}>
@@ -59,7 +60,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 : <>
                   <BaleForm payment={{ productId, balance, total: sale.amountCents }} />
                   {[...movements, ...product.entries].filter(m => m.amountCents).sort((a,b) => +b.createdAt - +a.createdAt).map((m,i) =>
-                    <p key={i}>{m.createdAt.toLocaleDateString("es-MX", { timeZone: reportZone })} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {formatMoney(Math.abs(m.amountCents))}</p>)}
+                    <p key={i}>{m.createdAt.toLocaleDateString("es-MX", { timeZone: reportZone })} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {formatMoney(Math.abs(m.amountCents))}{m.method ? ` · ${m.method}` : ""}</p>)}
                 </>}
             </details>
           </article>;

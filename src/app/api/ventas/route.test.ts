@@ -15,7 +15,7 @@ let otherBusinessId: string;
 let productId: string;
 
 function request(overrides: Record<string, unknown> = {}) {
-  return new Request("http://localhost/api/ventas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId, amount: "175.50", ...overrides }) });
+  return new Request("http://localhost/api/ventas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId, amount: "175.50", method: "Efectivo", ...overrides }) });
 }
 
 beforeEach(async () => {
@@ -47,6 +47,7 @@ describe("contrato HTTP de ventas", () => {
   it.each<Record<string, unknown>>([
     { amount: "0" }, { amount: "-1" }, { amount: "1.001" },
     { amount: "1000000.01" }, { amount: " " }, { amount: 175 }, { productId: "not-an-id" },
+    { method: undefined }, { method: "" }, { method: "Tarjeta" }, { method: "efectivo" },
   ])("rechaza entradas inválidas sin crear ventas (%j)", async (overrides) => {
     expect((await POST(request(overrides))).status).toBe(422);
     expect(await db.sale.count()).toBe(0);
@@ -57,7 +58,7 @@ describe("contrato HTTP de ventas", () => {
     const response = await POST(request({ businessId: otherBusinessId }));
     expect(response.status).toBe(201);
     const { id } = await response.json();
-    expect(await db.sale.findUniqueOrThrow({ where: { id } })).toMatchObject({ businessId, productId, amountCents: 17550 });
+    expect(await db.sale.findUniqueOrThrow({ where: { id } })).toMatchObject({ businessId, productId, amountCents: 17550, method: "Efectivo" });
     expect((await db.product.findUniqueOrThrow({ where: { id: productId } })).status).toBe("SOLD");
   });
 
@@ -90,6 +91,7 @@ describe("sincronización de ventas", () => {
     expect(first.status).toBe(201);
     expect(await (await POST(request({ sync }))).json()).toEqual(await first.json());
     expect((await POST(request({ sync, amount: "1" }))).status).toBe(409);
+    expect((await POST(request({ sync, method: "Transferencia" }))).status).toBe(409);
     expect((await POST(request({ sync: session() }))).status).toBe(409);
     expect(await db.sale.count()).toBe(1);
   });
@@ -100,5 +102,26 @@ describe("sincronización de ventas", () => {
     expect((await POST(request({ sync: { ...sync, userId: otherBusinessId } }))).status).toBe(403);
     expect((await POST(request({ sync: { ...sync, operationId: "" } }))).status).toBe(422);
     expect(await db.sale.count()).toBe(0);
+  });
+});
+
+describe("medio de pago", () => {
+  it("guarda transferencia y lo exige con un mensaje claro", async () => {
+    const missing = await POST(request({ method: undefined }));
+    expect(await missing.json()).toEqual({ error: "Elige el medio de pago: efectivo o transferencia" });
+    const response = await POST(request({ method: "Transferencia" }));
+    expect(response.status).toBe(201);
+    expect((await db.sale.findUniqueOrThrow({ where: { id: (await response.json()).id } })).method).toBe("Transferencia");
+  });
+
+  it("acepta sin medio solo una venta sin conexión guardada antes de existir el dato", async () => {
+    mocks.requireApiUser.mockResolvedValue({ businessId, id: productId });
+    const sync = { userId: productId, businessId, operationId: crypto.randomUUID() };
+    const response = await POST(request({ sync, method: undefined }));
+    expect(response.status).toBe(201);
+    expect((await db.sale.findUniqueOrThrow({ where: { id: (await response.json()).id } })).method).toBeNull();
+    // El reintento de esa misma operación recupera el comprobante sin inventar un medio.
+    expect((await POST(request({ sync, method: undefined }))).status).toBe(201);
+    expect(await db.sale.count()).toBe(1);
   });
 });

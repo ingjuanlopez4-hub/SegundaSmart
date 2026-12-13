@@ -10,7 +10,8 @@ export async function POST(request: Request) {
   try {
     const input = baleAction.parse(await request.json());
     if (input.action !== "movement") return apiError("Movimiento inválido.", 422);
-    const { id, productId, amount, balance, kind } = input;
+    const { id, productId, amount, balance, kind, method } = input;
+    if (!method) return apiError("Elige el medio de pago: efectivo o transferencia", 422);
     const { businessId } = user;
     return await db.$transaction(async tx => {
       const sale = await tx.sale.findFirst({
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
       const amountCents = kind === "refund" ? -amount : amount;
       if (current + amountCents < 0 || current + amountCents > sale.amountCents)
         return apiError("Revisa el importe y el saldo disponible.", 422);
-      await tx.saleMovement.create({ data: { id, saleId: sale.id, amountCents } });
+      await tx.saleMovement.create({ data: { id, saleId: sale.id, amountCents, method } });
       return Response.json({ id }, { status: 201 });
     });
   } catch (error) {
