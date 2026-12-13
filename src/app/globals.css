@@ -418,3 +418,27 @@ p { margin-top: 0; }
 .badge.held {background:#fff0cd;color:#684305}
 .private-product-card .card-actions > a:only-of-type { grid-column:1/-1 }
 .reservation button, .reservation summary { scroll-margin-block: 8rem }
+
+.card-actions .share-trigger { grid-column:1/-1; background:var(--archive-soft); color:var(--archive-dark); border-color:var(--line) }
+.card-actions .share-trigger:hover { background:var(--archive); color:white }
+.showcase .share-trigger { margin-top:.75rem; width:100%; font-size:.9rem }
+body:has(.share-dialog[open]) { overflow:hidden }
+.share-dialog { width:min(32rem,calc(100% - 1.25rem)); max-width:none; max-height:92dvh; border:0; padding:0; border-radius:1rem; background:var(--paper); color:var(--ink); box-shadow:var(--shadow); overflow-wrap:anywhere; overscroll-behavior:contain; text-align:left }
+.share-dialog::backdrop { background:rgb(10 37 26 / 60%) }
+.share-top { position:sticky; top:0; z-index:1; display:flex; gap:.8rem; align-items:center; justify-content:space-between; background:white; padding:.55rem 1rem; border-bottom:1px solid var(--line) }
+.share-top h2 { font-size:1.18rem }
+.share-top button { flex:none }
+.share-body,.share-preview { display:grid; grid-template-columns:minmax(0,1fr); padding:1rem; gap:.75rem }
+.share-body .cluster { justify-content:space-between }
+.share-preview { background:white; border:1px solid var(--line); border-radius:.8rem; gap:.5rem; font-size:.92rem }
+.share-preview img { width:100%; height:clamp(130px,20dvh,230px); object-fit:contain; background:var(--paper); border-radius:.55rem }
+.share-dialog .field textarea { font-size:1rem; min-height:5rem; padding:.6rem; line-height:1.4 }
+.share-dialog a { display:flex; align-items:center; min-height:44px; font-size:.9rem; color:var(--archive); word-break:break-word }
+.share-dialog .button { font-size:1rem; min-height:46px; padding:.75rem }
+.share-dialog [role=status]:empty { display:none }
+.public-product-layout > *, .public-product-layout .stack > * { min-width:0; overflow-wrap:anywhere }
+.share-preview h3 { text-wrap:balance }
+.share-preview a { font-weight:600; text-underline-offset:.2em }
+.share-dialog [role=status]:not(:empty) { font-size:.9rem; color:var(--archive-dark); font-weight:600 }
+.share-dialog .share-preview { padding:.8rem; gap:.4rem }
+.share-dialog .share-body { gap:.55rem }

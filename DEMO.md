@@ -64,3 +64,7 @@ En Inventario elige Apartar en la chamarra #024. Introduce un alias ficticio y $
 Registra $50 por transferencia. Quedan $200. En Registrar abono pulsa Usar saldo completo y confirma la liquidación. En Ventas aparecerá una operación de $350 con ganancia bruta de $200. En la ficha de inventario puedes revisar cada movimiento. Reiniciar restaura el ejemplo.
 
 La demo mantiene sus movimientos en IndexedDB. Los apartados anteriores a esta actualización se conservan con saldo completo y un alias de ejemplo. Ocultar importes oculta también los datos y controles del apartado. Pulsa Ver importes para volver a administrarlo.
+
+## Vista previa de WhatsApp
+
+En la demo abre Catálogo y pulsa Vista previa en una pieza disponible. Prueba una descripción diferente y cierra el cuadro. La edición es temporal. La demostración no genera un enlace de producto real ni permite enviar mensajes. Las opciones de compartir están disponibles en las fichas públicas y en el inventario de tiendas registradas.
