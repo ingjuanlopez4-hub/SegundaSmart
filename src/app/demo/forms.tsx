@@ -1,6 +1,6 @@
 import { Suggestion } from "./Suggestion";
 import { useState } from "react";
-import { type Piece, type Change, dealSchema, draftSchema } from "@/lib/demo";
+import { type Piece, type Change, dealSchema, demoCostProblem, draftSchema } from "@/lib/demo";
 import { formatMoney, pesosToCents } from "@/lib/money";
 import { ProductPhoto } from "@/components/ProductPhoto";
 
@@ -130,6 +130,8 @@ export function Intake({
   const [photo, setPhoto] = useState(piece?.photo ?? "");
   const [name, setName] = useState(piece?.name ?? "");
   const [description, setDescription] = useState(piece?.description ?? "");
+  // Una pieza guardada sin costo vuelve a abrirse con la casilla marcada.
+  const [costPending, setCostPending] = useState(piece ? piece.cost === null : false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   function choose(file?: File) {
@@ -181,9 +183,15 @@ export function Intake({
           batch: String(fields.get("batch")),
           description: String(fields.get("description")),
           price: String(fields.get("price")),
-          cost: String(fields.get("cost")),
+          cost: costPending ? "" : String(fields.get("cost") ?? ""),
           photo,
         };
+        const costProblem = demoCostProblem(draft.cost, costPending);
+        if (costProblem) {
+          setError(costProblem);
+          e.currentTarget.querySelector<HTMLInputElement>('input[name="cost"]')?.focus();
+          return;
+        }
         if (!draftSchema.safeParse(draft).success) {
           setError(
             "Comprueba la foto, el nombre (mínimo dos caracteres) y los importes.",
@@ -272,13 +280,16 @@ export function Intake({
         <label className="field">
           Costo (MXN)
           <input
+            key={String(costPending)}
             name="cost"
             type="number"
             inputMode="decimal"
             step=".01"
             min="0"
             max="1000000"
-            defaultValue={piece?.cost != null ? piece.cost / 100 : ""}
+            disabled={costPending}
+            placeholder={costPending ? "Pendiente" : undefined}
+            defaultValue={!costPending && piece?.cost != null ? piece.cost / 100 : ""}
           />
         </label>
         <label className="field">
@@ -295,7 +306,23 @@ export function Intake({
           />
         </label>
       </div>
-      <small>Sin costo, la ganancia quedará incompleta.</small>
+      <label className="check-field">
+        <input
+          type="checkbox"
+          name="costPending"
+          checked={costPending}
+          onChange={(e) => {
+            setCostPending(e.target.checked);
+            setError("");
+          }}
+        />
+        Aún no sé el costo
+      </label>
+      <small>
+        {costPending
+          ? "Podrás registrarlo después al editar la pieza. Mientras tanto, su ganancia quedará incompleta."
+          : "Márcalo si recibiste la pieza sin precio de compra."}
+      </small>
       {error && (
         <div role="alert" className="alert">
           {error}

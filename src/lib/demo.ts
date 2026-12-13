@@ -7,6 +7,7 @@ import {
 } from "./reservation";
 import { z } from "zod";
 import { pesosToCents } from "./money";
+import { COST_CONFLICT, COST_REQUIRED } from "./validation";
 
 const money = z
   .string()
@@ -24,6 +25,12 @@ export const draftSchema = z.object({
     .string()
     .regex(/^(data:image\/(png|jpeg|webp);base64,|\/demo\/\w+\.webp$)/),
 });
+/** Misma regla que la app real: costo escrito o casilla «Aún no sé el costo», no ambos. */
+export function demoCostProblem(cost: string, pending: boolean): string | null {
+  if (pending && cost.trim() !== "") return COST_CONFLICT;
+  if (!pending && cost.trim() === "") return COST_REQUIRED;
+  return null;
+}
 export const dealSchema = z.object({
   amount: price,
   method: z.enum(["Efectivo", "Transferencia"]),
