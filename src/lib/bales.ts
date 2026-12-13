@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { money } from "./validation";
+import { money, paymentMethod } from "./validation";
 
 const positive = money.refine(value => value > 0, "El importe debe ser positivo");
 export const baleAction = z.discriminatedUnion("action", [
@@ -22,6 +22,8 @@ export const baleAction = z.discriminatedUnion("action", [
     kind: z.enum(["payment", "refund"]),
     amount: positive,
     balance: z.number().int().nonnegative(),
+    // Obligatorio en cobros de ventas directas; los movimientos de paca aún no lo guardan.
+    method: paymentMethod.optional(),
   }),
 ]);
 

@@ -11,7 +11,7 @@ import { POST } from "./route";
 let businessId: string, productId: string;
 function post(overrides: object = {}) {
   return POST(new Request("https://example.org/api/ventas/cobros", { method: "POST", body: JSON.stringify({
-    action: "movement", productId, kind: "payment", amount: "100", balance: 0, id: crypto.randomUUID(), ...overrides,
+    action: "movement", productId, kind: "payment", amount: "100", balance: 0, id: crypto.randomUUID(), method: "Efectivo", ...overrides,
   }) }));
 }
 beforeEach(async () => {
@@ -44,4 +44,15 @@ it("valida el saldo y evita duplicar un cobro tras un reembolso", async () => {
   expect((await post({ kind: "refund", balance: 10000 })).status).toBe(201);
   expect((await post({ id })).status).toBe(409);
   expect(await db.saleMovement.count({ where: { sale: { productId } } })).toBe(2);
+});
+
+it("exige y guarda el medio de cada cobro o reembolso sin registrar nada inválido", async () => {
+  expect((await post({ method: undefined })).status).toBe(422);
+  expect((await post({ method: "Tarjeta" })).status).toBe(422);
+  expect((await post({ method: "" })).status).toBe(422);
+  expect(await db.saleMovement.count({ where: { sale: { productId } } })).toBe(0);
+  expect((await post({ method: "Transferencia" })).status).toBe(201);
+  expect((await post({ kind: "refund", balance: 10000, amount: "40" })).status).toBe(201);
+  const rows = await db.saleMovement.findMany({ where: { sale: { productId } }, select: { amountCents: true, method: true }, orderBy: { amountCents: "desc" } });
+  expect(rows).toEqual([{ amountCents: 10000, method: "Transferencia" }, { amountCents: -4000, method: "Efectivo" }]);
 });

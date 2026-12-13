@@ -27,11 +27,20 @@ function additiveProduct(initialProduct) {
     `${referenceColumn}, ${defectsColumn}, CONSTRAINT "Product_businessId_fkey"`);
 }
 
-// Medio de pago declarado en cada venta (20261214000000_sale_method).
+// Medio de pago declarado en ventas y cobros (20261214000000_sale_method,
+// 20261214010000_sale_movement_method). SQLite inserta la columna antes de la
+// primera restricción de la tabla.
 const methodColumn = '"method" TEXT';
-const saleMethodChange = `ALTER TABLE "Sale" ADD COLUMN ${methodColumn}`;
-function additiveSale(initialSale) {
-  return initialSale.replace('CONSTRAINT "Sale_businessId_fkey"', `${methodColumn}, CONSTRAINT "Sale_businessId_fkey"`);
+const methodAnchor = { Sale: 'CONSTRAINT "Sale_businessId_fkey"', SaleMovement: 'CONSTRAINT "SaleMovement_saleId_fkey"' };
+const withMethod = (name, sql) => sql.replace(methodAnchor[name], `${methodColumn}, ${methodAnchor[name]}`);
+const addMethod = (name) => `ALTER TABLE "${name}" ADD COLUMN ${methodColumn}`;
+const additiveSale = (initialSale) => withMethod("Sale", initialSale);
+// Copia de seguridad en la misma base y transacción antes de alterar una tabla
+// con datos. Si ya existe una copia, algo quedó a medias: no se sobrescribe.
+export const backupTable = (name) => `Respaldo_${name}_20261214`;
+function backupThenAddMethod(name, schema) {
+  if (schema.has(backupTable(name))) throw new Error(`Ya existe ${backupTable(name)}. Revisa el respaldo antes de continuar.`);
+  return [`CREATE TABLE "${backupTable(name)}" AS SELECT * FROM "${name}"`, addMethod(name)];
 }
 function checkBales(schema) {
   const count = ["Bale", "BaleItem", "BaleMovement"].filter(name => schema.has(name)).length;
@@ -86,13 +95,17 @@ export async function migrateWithClient(client) {
   if (empty) changes.push(...statements(initial));
   if (empty || legacy) changes.push(...statements(upgrade).filter((s) => !/^PRAGMA /i.test(s)));
   if (!actualTables.has("BusinessOwnership")) changes.push(...statements(ownership));
-  if (!saleHasMethod) changes.push(saleMethodChange);
+  if (!saleHasMethod) changes.push(...(actualTables.has("Sale") ? backupThenAddMethod("Sale", actualTables) : [addMethod("Sale")]));
   if (actualTables.has("Reservation") !== actualTables.has("ReservationEntry")) {
     throw new Error("Esquema parcial de apartados. Revisa el respaldo antes de continuar.");
   }
   for (const [name, sql] of definitions(additions, "table")) {
-    if (!actualTables.has(name)) changes.push(sql);
-    else if (canonical(actualTables.get(name)) !== canonical(sql)) throw new Error(`Esquema incompatible en ${name}; requiere revisión.`);
+    const current = actualTables.get(name);
+    const target = methodAnchor[name] ? withMethod(name, sql) : null;
+    if (!current) changes.push(sql, ...(target ? [addMethod(name)] : []));
+    else if (target && canonical(current) === canonical(target)) continue;
+    else if (canonical(current) !== canonical(sql)) throw new Error(`Esquema incompatible en ${name}; requiere revisión.`);
+    else if (target) changes.push(...backupThenAddMethod(name, actualTables));
   }
   // Missing indexes are recoverable. Existing names with different constraints
   // must not be silently accepted (nor dropped automatically).
@@ -167,8 +180,14 @@ export async function ensureReservations(client) {
     if (sale !== canonical(originalSale) && sale !== canonical(saleWithMethod)) {
       throw new Error("Versión de Sale desconocida. Despliegue detenido.");
     }
+    const originalMovement = definitions(payments, "table").get("SaleMovement");
+    const movementWithMethod = withMethod("SaleMovement", originalMovement);
+    const movement = before.has("SaleMovement") ? canonical(before.get("SaleMovement")) : null;
+    if (movement !== null && movement !== canonical(originalMovement) && movement !== canonical(movementWithMethod)) {
+      throw new Error("Versión de SaleMovement desconocida. Despliegue detenido.");
+    }
     const changes = [];
-    if (sale === canonical(originalSale)) changes.push(saleMethodChange);
+    if (sale === canonical(originalSale)) changes.push(...backupThenAddMethod("Sale", before));
     if (legacy) {
       const triggers = await tx.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' AND tbl_name='Product' LIMIT 1");
       if (triggers.rows.length) throw new Error("Revisar los triggers de Product antes de migrar.");
@@ -185,14 +204,18 @@ export async function ensureReservations(client) {
         changes.push('INSERT INTO "BusinessOwnership" ("userId", "businessId") SELECT "id", "businessId" FROM "User"');
       }
     }
+    if (movement === null) changes.push(addMethod("SaleMovement"));
+    else if (movement === canonical(originalMovement)) changes.push(...backupThenAddMethod("SaleMovement", before));
     await tx.batch([
       ...changes,
       'SELECT id, businessId, priceCents, reference, defects, status FROM Product LIMIT 0',
       'SELECT productId, businessId, amountCents, method FROM Sale LIMIT 0',
+      'SELECT id, saleId, amountCents, method FROM SaleMovement LIMIT 0',
     ]);
     const after = await readSchema();
     expected.set("Product", legacy ? additive : before.get("Product"));
     expected.set("Sale", saleWithMethod);
+    expected.set("SaleMovement", movementWithMethod);
     for (const [name, statement] of expected) {
       if (canonical(after.get(name) ?? "") !== canonical(statement)) throw new Error(`Esquema incompatible en ${name}.`);
     }

@@ -60,7 +60,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 : <>
                   <BaleForm payment={{ productId, balance, total: sale.amountCents }} />
                   {[...movements, ...product.entries].filter(m => m.amountCents).sort((a,b) => +b.createdAt - +a.createdAt).map((m,i) =>
-                    <p key={i}>{m.createdAt.toLocaleDateString("es-MX", { timeZone: reportZone })} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {formatMoney(Math.abs(m.amountCents))}</p>)}
+                    <p key={i}>{m.createdAt.toLocaleDateString("es-MX", { timeZone: reportZone })} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {formatMoney(Math.abs(m.amountCents))}{m.method ? ` · ${m.method}` : ""}</p>)}
                 </>}
             </details>
           </article>;

@@ -161,6 +161,8 @@ model SaleMovement {
   saleId      String
   sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   amountCents Int
+  /// Medio del cobro o reembolso ("Efectivo" o "Transferencia"); nulo en movimientos anteriores.
+  method      String?
   createdAt   DateTime @default(now())
 
   @@index([saleId])

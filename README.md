@@ -286,12 +286,16 @@ Al registrar una venta en **Ventas** se elige **Efectivo** o **Transferencia**. 
 - **Reporte mensual:** el panel **Ventas por medio de pago** separa las ventas del mes en efectivo, transferencia y, si las hay, sin medio registrado. No sustituye a «Dinero del mes».
 - **Validación:** en el navegador y en `POST /api/ventas` solo se aceptan esos dos valores exactos.
 - **Ventas sin conexión:** la venta guardada en el dispositivo conserva su medio y lo envía al sincronizar. Un reintento de la misma operación con otro medio se rechaza (409). Una venta guardada antes de este cambio llega sin medio: se acepta solo en sincronización y queda sin medio registrado, para no perderla ni inventar un valor.
-- **Migración aditiva** `20261214000000_sale_method`: agrega la columna nula `Sale.method` sin reescribir ventas ni inferir valores.
-  - En local, `npm run db:push` la aplica y es idempotente.
-  - En producción, la compilación de Vercel la instala sobre Turso dentro de una transacción (`ensureReservations`) antes de publicar.
-  - Si la tabla `Sale` tiene una forma desconocida, el despliegue se detiene sin cambios.
-  - Conserva un respaldo de la base antes de desplegar, como en las migraciones anteriores.
-- **Pruebas:** contrato HTTP, validación, idempotencia de sincronización, desglose del reporte, y migración sobre la base publicada con conservación de ventas y rechazo de variantes desconocidas.
+- **Cobros y reembolsos posteriores:** al confirmar un cobro o reembolso de una venta directa en el historial también se elige el medio (obligatorio en el formulario y en `POST /api/ventas/cobros`). El historial muestra «Cobro $X · Efectivo». Los movimientos anteriores quedan sin medio. **Limitación:** los cobros de piezas de paca (`/api/pacas`) aún no guardan el medio.
+- **Migraciones aditivas** `20261214000000_sale_method` y `20261214010000_sale_movement_method`: agregan las columnas nulas `Sale.method` y `SaleMovement.method` sin reescribir filas ni inferir valores.
+  - En local, `npm run db:push` las aplica y es idempotente.
+  - En producción, la compilación de Vercel las instala sobre Turso dentro de una transacción (`ensureReservations`) antes de publicar.
+  - Si `Sale` o `SaleMovement` tienen una forma desconocida, el despliegue se detiene sin cambios.
+- **Copia automática antes de migrar:** en la misma base y la misma transacción, justo antes de agregar cada columna, se copian las filas a `Respaldo_Sale_20261214` y `Respaldo_SaleMovement_20261214` (`CREATE TABLE … AS SELECT *`). Si algo falla, se revierten las copias y las columnas. Si ya existe una copia con ese nombre, el despliegue se detiene sin sobrescribirla.
+  - Para consultar: `SELECT * FROM "Respaldo_Sale_20261214";`.
+  - Para restaurar una venta, copia sus campos desde la copia con `UPDATE`/`INSERT` manual; la copia no tiene índices ni llaves foráneas.
+  - Cuando verifiques el despliegue, puedes eliminarlas con `DROP TABLE "Respaldo_Sale_20261214"; DROP TABLE "Respaldo_SaleMovement_20261214";`. Son copias dentro de la misma base: no sustituyen un respaldo externo de Turso.
+- **Pruebas:** contrato HTTP de ventas y cobros, validación, idempotencia de sincronización, desglose del reporte, y migración sobre la base publicada con copias idénticas, reversión completa ante fallo, negativa a sobrescribir una copia existente y rechazo de variantes desconocidas.
 - **Verificado en Chromium móvil** (Pixel 5 y 360 px, claro y oscuro) contra la compilación de producción con SQLite local:
   - el envío sin medio se bloquea y una venta nueva sin medio vía API se rechaza;
   - ventas en efectivo y transferencia con historial y reporte correctos;
