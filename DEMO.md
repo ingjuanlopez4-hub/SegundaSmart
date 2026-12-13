@@ -13,7 +13,7 @@
 | Agregar y vender, cuatro destinos | Parcial | components/AppNavigation.tsx incluye alta y deja catálogo fuera de la barra |
 | Foto, nombre, precio, estado y búsqueda con filtros | Existente | components/ProductCard.tsx y ProductSearch.tsx, lib/inventory-filters.ts |
 | Editar y apartar | Pendiente (ambos implementados después: ver README, «Apartados y abonos» y «Editar una pieza») | app/api/productos/route.ts, prisma/schema.prisma solo disponible y vendida |
-| Cámara y galería | Parcial | components/ProductForm.tsx fuerza cámara trasera en algunos móviles |
+| Cámara y galería | Parcial (completado después: ver README, «Cámara y galería») | components/ProductForm.tsx fuerza cámara trasera en algunos móviles |
 | IA editable y respaldo manual | Parcial | components/ProductForm.tsx y app/api/ai/sugerir requieren nombre previo, sugieren texto y precio |
 | Costo y precio | Existente | lib/validation.ts |
 | Costo pendiente y ganancia incompleta | Pendiente | lib/validation.ts exige costo |

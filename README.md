@@ -278,6 +278,31 @@ En **Inventario**, cada pieza disponible y sin apartar tiene el botón **Editar*
 
 No requiere migraciones ni variables de entorno.
 
+### Cámara y galería
+
+Al agregar o editar una pieza, la foto se puede tomar o elegir de tres formas:
+
+- **Tomar foto** abre directamente la cámara trasera.
+- **Elegir de galería** abre el selector normal del teléfono: galería, archivos y, según el sistema, también cámara.
+- **Tocar el recuadro de la foto** abre el mismo selector que «Elegir de galería».
+
+Antes, el único campo forzaba la cámara (`capture="environment"`), y en varios Android no dejaba elegir una foto ya tomada.
+
+- **Validación igual en ambos caminos:** JPG, PNG o WebP de hasta 5 MB y no vacía (`src/lib/photo-choice.ts`). El servidor vuelve a validar el contenido, como antes.
+- **Cancelar la cámara** conserva la foto que ya estaba elegida. Una foto inválida desde la cámara se rechaza con un mensaje y no se guarda.
+- **Cómo se envía la foto de la cámara:** pasa al mismo campo `photo` que envía el formulario. En navegadores que no permiten asignar archivos a un campo (sin `DataTransfer`), se agrega aparte al enviar, sin perderla.
+- **Sin migraciones ni cambios en la API.**
+- **Pruebas:** validación compartida y respaldo sin `DataTransfer`.
+- **Verificado en Chromium móvil** (Pixel 5, y 360 px en oscuro) contra la compilación de producción:
+  - cada botón abre su selector, con y sin `capture`;
+  - una pieza nueva con foto de cámara se guarda y la foto carga en inventario;
+  - también se guarda con `DataTransfer` desactivado;
+  - cancelar conserva la foto previa, y un archivo inválido muestra su error;
+  - al editar, la foto se reemplaza con la cámara;
+  - sin foto aparece el error y no se crea la pieza;
+  - foco visible con teclado, sin desbordamiento y sin errores de JavaScript.
+- **No verificado:** cámara física de un teléfono real; el emulador entrega el archivo directamente.
+
 ### Medio de pago en ventas
 
 Al registrar una venta en **Ventas** se elige **Efectivo** o **Transferencia**. No hay valor por defecto, para no registrar un medio supuesto. La confirmación muestra el medio elegido, y el historial lo indica en cada venta. Las ventas anteriores a este dato figuran como «Medio sin registrar» y los apartados liquidados como «Liquidada por apartado»; sus abonos ya guardaban su propio medio.
