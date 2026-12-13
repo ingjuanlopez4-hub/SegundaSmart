@@ -1,4 +1,6 @@
 "use client";
+import { ProductShare } from "@/components/ProductShare";
+import { listingText } from "@/lib/product-share";
 import { ReservationPanel } from "@/components/ReservationPanel";
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
@@ -433,6 +435,16 @@ export default function Demo() {
                   </small>
                   <p>{p.description}</p>
                   <strong>{mx(p.price)}</strong>
+                  <ProductShare
+                    demoPhoto={p.photo}
+                    listing={listingText({
+                      name: p.name,
+                      description: p.description,
+                      condition: p.size ? "Talla " + p.size : "",
+                      reference: p.code,
+                      priceCents: p.price,
+                    })}
+                  />
                 </article>
               ))}
             </section>

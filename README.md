@@ -184,3 +184,14 @@ Desde Inventario se puede apartar una pieza con el nombre o alias del cliente y 
 El apartado retira la pieza del catálogo, la búsqueda de ventas y las piezas disponibles del inicio. La liquidación registra una venta por el precio completo y contabiliza la ganancia en esa fecha. Los abonos previos no se suman por separado al importe de ventas. Cancelar exige confirmar la devolución completa si hubo anticipos y registra el movimiento negativo. La ficha privada muestra los últimos 20 movimientos. El alias se conserva únicamente mientras el apartado esté activo.
 
 La ruta autenticada `POST /api/apartados` obtiene el negocio de la sesión. La clave única del movimiento y la versión del apartado protegen frente a reintentos y cambios simultáneos. La venta directa y la liquidación comparten la misma operación transaccional. Ver [migración](scripts/database-migration.md) antes de desplegar y [recorrido de prueba](DEMO.md) para la demo aislada.
+
+## Preparar una pieza para WhatsApp
+
+En Inventario o en la ficha pública, selecciona **Compartir por WhatsApp**. Revisa la foto, la descripción, el estado, los defectos visibles, la referencia y el precio en MXN. Puedes editar la descripción para ese mensaje. Cerrar la vista previa descarta la edición y conserva la ficha original.
+
+- **Abrir WhatsApp** prepara el texto y la dirección completa de la ficha. El usuario elige el chat y decide cuándo enviar. WhatsApp controla la generación y la caché de miniaturas a partir de los metadatos Open Graph.
+- **Compartir con foto desde el celular** usa Web Share en navegadores compatibles con archivos. El sistema abre su selector de aplicaciones. Cada destino decide si admite imagen y texto juntos. También se puede usar **Copiar mensaje** y **Descargar foto**.
+- La ficha pública expone metadatos para compartir. Su ruta relativa `/foto` genera un JPEG cuadrado de 1080 px, sin EXIF, desde el almacenamiento local o Vercel Blob. Configura `APP_URL` con el origen público HTTPS. El precio publicado y los datos de la ficha se mantienen separados de los costos, ganancias, abonos y datos del comprador. Revisa siempre los textos libres y la imagen antes de compartir.
+- La vista previa vuelve a comprobar la disponibilidad antes de abrir WhatsApp, copiar o compartir un archivo. Apartar o vender inhabilita la ficha y la nueva consulta de la foto. No es posible retirar mensajes o copias que un tercero ya guardó.
+
+No se requieren migraciones ni credenciales de WhatsApp para esta función.
