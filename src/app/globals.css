@@ -350,6 +350,13 @@ fieldset:disabled .photo-source { cursor: not-allowed; opacity: .6; }
 .sales-layout .section-heading { flex-wrap: wrap; }
 .sales-layout .sale-row { flex-wrap: wrap; }
 .sale-form { padding: 1.25rem; background: var(--sheet); border: 1px solid var(--line); border-radius: .9rem; }
+.sale-preview { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .85rem; align-items: center; padding: .75rem; background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; }
+.sale-preview .product-image { min-height: 0; aspect-ratio: 1; border-radius: .55rem; overflow: hidden; background: var(--thumb-bg); }
+.sale-preview .photo-fallback { min-height: 0; padding: .35rem; font-size: .75rem; }
+.sale-preview > div { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
+.sale-preview > div span { color: var(--muted); font-size: .9rem; }
+.sale-preview .sale-preview-price { color: var(--ink); font-weight: 600; }
+.sale-preview.empty { display: block; color: var(--muted); }
 .empty-inline { padding: 1.2rem 0; border-bottom: 1px solid var(--line); }
 .empty-inline p { margin-bottom: .2rem; font-weight: 700; }
 .sale-list { border-top: 1px solid var(--line); }

@@ -21,7 +21,7 @@
 | Guardar y agregar otra, conservar paca y limpiar campos | Pendiente | components/ProductForm.tsx |
 | Tienda vacía con acceso a captura | Parcial | app/app/page.tsx enlaza al formulario |
 | Venta por QR o búsqueda manual | Existente | app/app/ventas/page.tsx, components/qr-scanner-session.ts |
-| Foto, talla y código en confirmación | Parcial | components/SaleForm.tsx solo referencia, nombre y categoría |
+| Foto, talla y código en confirmación | Parcial (foto, referencia, estado y precio agregados después: ver README, «Foto de la pieza al vender»; no hay campo de talla) | components/SaleForm.tsx solo referencia, nombre y categoría |
 | Precio negociado conserva publicado y calcula ganancia | Existente | components/SaleForm.tsx, lib/sales.ts |
 | Descuento, total en botón, cancelar explícitamente | Parcial | components/SaleForm.tsx usa confirmación nativa |
 | Medio de pago sin acreditar fondos | Pendiente (implementado después: ver README, «Medio de pago en ventas») | prisma/schema.prisma, lib/sales.ts |

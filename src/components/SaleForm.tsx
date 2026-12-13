@@ -3,10 +3,11 @@
 import { useSales } from "./SaleSync";
 import { useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
+import { pieceSummary, type SalePiece } from "@/lib/sale-piece";
+import { ProductPhoto } from "./ProductPhoto";
 import { PAYMENT_METHODS, saleSchema, type PaymentMethod } from "@/lib/validation";
 
-type SaleProduct = { id: string; reference: string; name: string; category: string; priceCents: number; costCents: number };
-type SaleFormProps = { products: SaleProduct[]; initialId?: string };
+type SaleFormProps = { products: SalePiece[]; initialId?: string };
 
 export function SaleForm(props: SaleFormProps) {
   const { rows } = useSales();
@@ -42,7 +43,7 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
       return;
     }
     const selected = products.find((item) => item.id === selectedId);
-    if (!selected || !window.confirm(`Registrar la venta de “${selected.name}” por $${amount} MXN en ${method.toLowerCase()}? Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}. La pieza saldrá del catálogo al sincronizarse.`)) return;
+    if (!selected || !window.confirm(`Registrar la venta de ${pieceSummary(selected).confirmLabel} por $${amount} MXN en ${method.toLowerCase()}? Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}. La pieza saldrá del catálogo al sincronizarse.`)) return;
     saving.current = true;
     setPending(true); setError("");
     try {
@@ -63,6 +64,7 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
   return <form className="sale-form stack" onSubmit={submit}>
     {initialId && !initial && <div className="alert" role="status">La pieza del enlace ya no está disponible. Elige otra pieza para continuar.</div>}
     <div className="field"><label htmlFor="productId">Pieza disponible ({products.length})</label><select id="productId" name="productId" required disabled={pending} value={selected ? selectedId : ""} onChange={(event) => { setSelectedId(event.target.value); setError(""); const product = products.find((item) => item.id === event.target.value); if (product) setAmount((product.priceCents / 100).toFixed(2)); }}><option value="" disabled>Elige una pieza disponible</option>{products.map((product) => <option key={product.id} value={product.id}>{product.reference} · {product.name} · {product.category} · ${(product.priceCents / 100).toFixed(2)}</option>)}</select></div>
+    {selected ? <SelectedPiece piece={selected} /> : <p className="sale-preview empty" role="status">Elige una pieza para ver su foto y confirmar que es la correcta.</p>}
     <div className="field"><label htmlFor="amount">Importe final (MXN)</label><input id="amount" name="amount" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required disabled={pending} value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
     <fieldset className="payment-method" disabled={pending} aria-describedby="method-hint"><legend>Medio de pago</legend>
       <div className="choices">{PAYMENT_METHODS.map(option => <label key={option}><input type="radio" name="method" value={option} required checked={method === option} onChange={() => { setMethod(option); setError(""); }} />{option}</label>)}</div>
@@ -72,6 +74,15 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
     {error && <div className="alert" role="alert">{error}</div>}
     <button className="button" disabled={pending || !selected}>{pending ? "Registrando venta…" : "Registrar venta"}</button>
   </form>;
+}
+
+function SelectedPiece({ piece }: { piece: SalePiece }) {
+  const summary = pieceSummary(piece);
+  // key reinicia el estado de error de la foto al cambiar de pieza.
+  return <section className="sale-preview" aria-label="Pieza que vas a vender" aria-live="polite">
+    <ProductPhoto key={piece.id} src={piece.photoPath} name={piece.name} />
+    <div><strong>{piece.name}</strong><span>{summary.identity}</span><span>{summary.condition}</span><span className="sale-preview-price">{summary.price}</span></div>
+  </section>;
 }
 
 function toCents(value: string): number | null {
