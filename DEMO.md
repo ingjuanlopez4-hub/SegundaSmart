@@ -9,7 +9,7 @@
 | Recuperación sin revelar cuenta | Pendiente | app/api/auth solo tiene login, logout y register |
 | Prueba sin registro, aviso, salida, reinicio y aislamiento | Pendiente | app/page.tsx, app/app/layout.tsx, lib/auth.ts exigen sesión en la tienda |
 | Negocio, ventas y ganancia del día | Parcial | app/app/page.tsx y lib/sale-history.ts usan acumulados |
-| Privacidad en resumen, historial y venta | Pendiente | app/app/page.tsx, app/app/ventas/page.tsx, components/SaleForm.tsx |
+| Privacidad en resumen, historial y venta | Pendiente (implementado después: ver README, «Ocultar importes») | app/app/page.tsx, app/app/ventas/page.tsx, components/SaleForm.tsx |
 | Agregar y vender, cuatro destinos | Parcial | components/AppNavigation.tsx incluye alta y deja catálogo fuera de la barra |
 | Foto, nombre, precio, estado y búsqueda con filtros | Existente | components/ProductCard.tsx y ProductSearch.tsx, lib/inventory-filters.ts |
 | Editar y apartar | Pendiente (ambos implementados después: ver README, «Apartados y abonos» y «Editar una pieza») | app/api/productos/route.ts, prisma/schema.prisma solo disponible y vendida |

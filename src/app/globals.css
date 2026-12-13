@@ -671,3 +671,10 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .sale-method { font-weight: 600; }
 /* El desglose por medio no tiene fila de total: ninguna fila se resalta. */
 .monthly-report .method-breakdown dl div:last-child { border-bottom: 0; color: inherit; background: none; padding-inline: 0; font-weight: inherit; }
+
+/* Ocultar importes: el atributo lo ponen el script inicial y AmountsToggle. */
+.amount-mask { display: none; letter-spacing: .08em; }
+:root[data-importes="ocultos"] .private-amount .amount-value { display: none; }
+:root[data-importes="ocultos"] .private-amount .amount-mask { display: inline; }
+.amounts-bar { display: flex; justify-content: flex-end; }
+.amounts-toggle { display: inline-flex; align-items: center; gap: .45rem; justify-self: start; }
