@@ -176,3 +176,11 @@ vercel --prod
 ## Demostración móvil
 
 Consulta [la revisión inicial, el recorrido de prueba y la configuración de recuperación](DEMO.md).
+
+## Apartados y abonos
+
+Desde Inventario se puede apartar una pieza con el nombre o alias del cliente y un anticipo opcional inferior al precio publicado. El filtro Apartadas permite encontrar los saldos pendientes y registrar abonos en efectivo o por transferencia. Cada importe representa dinero que el vendedor confirma haber recibido. La aplicación no mueve fondos.
+
+El apartado retira la pieza del catálogo, la búsqueda de ventas y las piezas disponibles del inicio. La liquidación registra una venta por el precio completo y contabiliza la ganancia en esa fecha. Los abonos previos no se suman por separado al importe de ventas. Cancelar exige confirmar la devolución completa si hubo anticipos y registra el movimiento negativo. La ficha privada muestra los últimos 20 movimientos. El alias se conserva únicamente mientras el apartado esté activo.
+
+La ruta autenticada `POST /api/apartados` obtiene el negocio de la sesión. La clave única del movimiento y la versión del apartado protegen frente a reintentos y cambios simultáneos. La venta directa y la liquidación comparten la misma operación transaccional. Ver [migración](scripts/database-migration.md) antes de desplegar y [recorrido de prueba](DEMO.md) para la demo aislada.

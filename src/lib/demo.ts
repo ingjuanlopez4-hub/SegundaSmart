@@ -1,3 +1,10 @@
+import {
+  calculateReservation,
+  operationSchema,
+  type Operation,
+  type Reservation,
+  type Entry,
+} from "./reservation";
 import { z } from "zod";
 import { pesosToCents } from "./money";
 
@@ -25,6 +32,8 @@ type Deal = z.output<typeof dealSchema> & { date: number };
 export type Piece = z.output<typeof draftSchema> & {
   code: string;
   held: boolean;
+  reservation?: Reservation;
+  entries?: Entry[];
   revision: number;
   sale?: Deal;
 };
@@ -85,6 +94,11 @@ export function example(empty = false): Shop {
               "Corte recto en mezclilla azul.",
             ),
             held: true,
+            reservation: {
+              holder: "Cliente de ejemplo",
+              version: crypto.randomUUID(),
+              paidCents: 0,
+            },
           },
           {
             ...item(
@@ -131,7 +145,7 @@ export function totals(pieces: Piece[], today = new Date()) {
 }
 export type Change =
   | { type: "sell"; piece: Piece; deal: z.input<typeof dealSchema> }
-  | { type: "hold"; piece: Piece }
+  | { type: "reserve"; piece: Piece; operation: Operation }
   | { type: "save"; piece?: Piece; draft: z.input<typeof draftSchema> };
 export function changeShop(shop: Shop, change: Change): Shop {
   const current = shop.pieces.find((p) => p.code === change.piece?.code);
@@ -154,10 +168,34 @@ export function changeShop(shop: Shop, change: Change): Shop {
         pieces: [{ ...data, code, held: false, revision: 0 }, ...shop.pieces],
       };
     }
+    if (current.held) throw new Error("No se puede editar una pieza apartada.");
     Object.assign(current, data);
   } else if (!current) throw new Error("Pieza no disponible.");
-  else if (change.type === "hold") current.held = !current.held;
-  else {
+  else if (change.type === "reserve") {
+    const op = operationSchema.parse(change.operation);
+    const result = calculateReservation(
+      current.price,
+      current.reservation ?? null,
+      op,
+    );
+    current.held = !!result.next;
+    current.reservation = result.next ?? undefined;
+    current.entries = [
+      {
+        action: op.action,
+        amountCents: result.amountCents,
+        method: result.method,
+        createdAt: Date.now(),
+      },
+      ...(current.entries ?? []),
+    ];
+    if (result.settled && op.action === "pay")
+      current.sale = {
+        amount: current.price,
+        method: op.method,
+        date: Date.now(),
+      };
+  } else {
     if (current.held) throw new Error("Libera el apartado antes de vender.");
     current.sale = { ...dealSchema.parse(change.deal), date: Date.now() };
   }

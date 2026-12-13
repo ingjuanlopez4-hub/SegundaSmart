@@ -14,6 +14,7 @@ export function productSearchWhere(input: {
 }): Prisma.ProductWhereInput {
   const base: Prisma.ProductWhereInput = {
     businessId: input.businessId,
+    ...(input.status === "AVAILABLE" ? { reservation: null } : {}),
     ...(input.status ? { status: input.status } : {}),
   };
   if (!input.query) return base;

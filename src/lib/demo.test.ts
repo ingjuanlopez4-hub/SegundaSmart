@@ -62,3 +62,38 @@ it("distingue el costo pendiente de cero y separa días", () => {
     incomplete: false,
   });
 });
+it("conserva el saldo en la demo y registra solo la liquidación", () => {
+  const shop = example();
+  const piece = shop.pieces[0];
+  const before = totals(shop.pieces);
+  const version = crypto.randomUUID();
+  changeShop(shop, {
+    type: "reserve",
+    piece,
+    operation: {
+      action: "open",
+      holder: "Ana",
+      amount: "100",
+      method: "Efectivo",
+      id: version,
+    },
+  });
+  expect(piece.reservation?.paidCents).toBe(10000);
+  expect(status(piece)).toBe("Apartada");
+  expect(catalog(shop).find((p) => p.code === piece.code)).toBeUndefined();
+  expect(totals(shop.pieces)).toEqual(before);
+  changeShop(shop, {
+    type: "reserve",
+    piece,
+    operation: {
+      action: "pay",
+      amount: "250",
+      method: "Transferencia",
+      version,
+      id: crypto.randomUUID(),
+    },
+  });
+  expect(piece.sale?.amount).toBe(35000);
+  expect(status(piece)).toBe("Vendida");
+  expect(totals(shop.pieces).profit - before.profit).toBe(20000);
+});

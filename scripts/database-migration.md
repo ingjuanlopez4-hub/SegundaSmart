@@ -58,3 +58,11 @@ migraciones, debe ampliarse el ejecutor y sus pruebas.
 Integración incorporó este contrato a la sección Operación de README. Linter,
 tipos, las 137 pruebas globales (incluidas 15 de migraciones) y compilación
 aprobaron. Esta evidencia local no sustituye la comprobación remota en Turso.
+
+## Versión 20261213000000_reservations
+
+En Vercel, al finalizar la compilación de producción, `scripts/deploy-reservations.mjs` usa la conexión de Turso configurada en ese entorno. Comprueba las columnas necesarias de Product y Sale, crea únicamente las tablas de apartados y su índice si faltan y verifica las definiciones dentro de una transacción de escritura. Un fallo impide activar la nueva versión. Se omite en despliegues de vista previa, CI y compilaciones locales. Las vistas previas requieren una base de pruebas con la migración aplicada para probar las tiendas.
+
+Para una migración manual con el ejecutor general, crea un respaldo y aplica la migración en una ventana sin escrituras. Usa `npm run db:push` para SQLite local o `npm run db:init:turso` para el entorno Turso elegido. Verifica la base de destino antes de ejecutar el comando. El script añade Reservation y ReservationEntry y un índice por pieza y fecha. No reconstruye Product al actualizar desde la versión con referencias y propiedad de negocios.
+
+El estado disponible para venta requiere Product.status AVAILABLE y ausencia de Reservation. Una tabla de apartados sin la otra detiene la migración. Una versión anterior de la aplicación ignoraría las reservas activas. Evita publicar una versión antigua mientras haya apartados pendientes.
