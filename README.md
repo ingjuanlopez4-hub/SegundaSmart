@@ -285,7 +285,8 @@ El **Resumen** muestra, además de los totales acumulados, un panel **Hoy** con 
 - **Qué cuenta como «hoy»:** el día en hora de Ciudad de México, con la fecha de confirmación del servidor. Una venta guardada sin conexión se suma al sincronizarse, igual que en el reporte mensual. Se aceptan fechas guardadas como número o como texto (libSQL).
 - **Ganancia incompleta:** las ventas sin costo suman al importe pero no a la ganancia. Se indica «Incompleta · N ventas sin costo».
 - **Estados:** sin ventas aparece «Aún no hay ventas hoy» con un enlace a Ventas. El botón **Ocultar importes** también oculta el importe y la ganancia del día.
-- **Sin migraciones ni cambios en la API.** Código en `todayRange` y `todaySales` de `src/lib/monthly-report.ts`.
+- **Sin migraciones ni cambios en la API.** Código en `todaySales` de `src/lib/monthly-report.ts` y en `todayRange` de `src/lib/report-day.ts`, que no depende del servidor.
+- **Modo demo:** el inicio de `/demo` muestra el mismo panel **Hoy**, con las mismas reglas: corte en hora de Ciudad de México, ganancia incompleta sin costo, estado vacío con «Registrar una venta» y ocultar importes. Lo calcula `totals` de `src/lib/demo.ts` con las ventas guardadas en el navegador.
 - **Pruebas:**
   - corte a la medianoche de Ciudad de México;
   - exclusión de ventas de otros días y de otros negocios;

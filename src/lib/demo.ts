@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { pesosToCents } from "./money";
 import { COST_CONFLICT, COST_REQUIRED } from "./validation";
+import { todayRange } from "./report-day";
 
 const money = z
   .string()
@@ -137,18 +138,21 @@ export function catalog(shop: Shop) {
       code,
     }));
 }
-export function totals(pieces: Piece[], today = new Date()) {
-  let revenue = 0,
+/** Ventas del día en Ciudad de México, igual que el panel «Hoy» de la app. */
+export function totals(pieces: Piece[], now = new Date()) {
+  const { start, end, label } = todayRange(now);
+  let count = 0,
+    revenue = 0,
     profit = 0,
-    incomplete = false;
+    pending = 0;
   for (const { sale, cost } of pieces) {
-    if (!sale || new Date(sale.date).toDateString() !== today.toDateString())
-      continue;
+    if (!sale || sale.date < start || sale.date >= end) continue;
+    count++;
     revenue += sale.amount;
-    if (cost === null) incomplete = true;
+    if (cost === null) pending++;
     else profit += sale.amount - cost;
   }
-  return { revenue, profit, incomplete };
+  return { label, count, revenue, profit, pending, incomplete: pending > 0 };
 }
 export type Change =
   | { type: "sell"; piece: Piece; deal: z.input<typeof dealSchema> }

@@ -221,21 +221,43 @@ export default function Demo() {
           </div>
         )}
         {home && (
-          <section className="daily">
-            <div>
-              Ventas de hoy
-              <strong>{hidden ? "••••" : mx(daily.revenue)}</strong>
+          <section className="today-summary" aria-labelledby="hoy">
+            <div className="today-heading">
+              <h2 id="hoy">Hoy</h2>
+              <span className="muted">{daily.label}</span>
             </div>
-            <div>
-              Ganancia bruta
-              <strong>
-                {hidden
-                  ? "••••"
-                  : daily.incomplete
-                    ? "Incompleta"
-                    : mx(daily.profit)}
-              </strong>
-            </div>
+            {daily.count ? (
+              <dl>
+                <div>
+                  <dt>Ventas</dt>
+                  <dd>{daily.count}</dd>
+                </div>
+                <div>
+                  <dt>Importe</dt>
+                  <dd>{hidden ? "••••" : mx(daily.revenue)}</dd>
+                </div>
+                <div>
+                  <dt>Ganancia</dt>
+                  <dd>{hidden ? "••••" : mx(daily.profit)}</dd>
+                  {daily.pending > 0 && (
+                    <small className="cost-pending">
+                      Incompleta · {daily.pending}{" "}
+                      {daily.pending === 1 ? "venta" : "ventas"} sin costo
+                    </small>
+                  )}
+                </div>
+              </dl>
+            ) : (
+              <p className="muted">
+                Aún no hay ventas hoy.{" "}
+                <button className="link-button" onClick={() => go("Vender")}>
+                  Registrar una venta
+                </button>
+              </p>
+            )}
+            <small className="muted">
+              Ventas confirmadas hoy, hora de Ciudad de México.
+            </small>
           </section>
         )}
         {(home || inventory) && (

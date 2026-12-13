@@ -46,7 +46,6 @@
   gap: 0.4rem;
 }
 .demo .choices,
-.daily,
 .showcase {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -54,19 +53,6 @@
 }
 .demo .button {
   padding-inline: 0.5rem;
-}
-.daily {
-  background: var(--highlight-bg);
-  color: var(--highlight-ink);
-  padding: 1.2rem 1rem;
-  border-radius: 1rem;
-  font-size: 0.9rem;
-}
-.daily strong {
-  display: block;
-  font-size: clamp(1.4rem, 6vw, 2rem);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.035em;
 }
 .demo-list,
 .showcase article {

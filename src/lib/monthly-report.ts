@@ -1,22 +1,8 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { midnight, parts, type todayRange } from "./report-day";
 
-export const reportZone = "America/Mexico_City";
+export { reportZone, todayRange } from "./report-day";
 export const firstMonth = "2020-01";
-const calendar = new Intl.DateTimeFormat("en-CA", {
-  timeZone: reportZone, year: "numeric", month: "2-digit", day: "2-digit",
-  hour: "2-digit", hourCycle: "h23",
-});
-
-function parts(date: Date) {
-  return Object.fromEntries(calendar.formatToParts(date).map(part => [part.type, part.value]));
-}
-
-// La hora de Ciudad de México cambió con el horario de verano en años anteriores.
-function midnight(utc: number) {
-  const local = parts(new Date(utc));
-  const represented = Date.UTC(+local.year, +local.month - 1, +local.day, +local.hour);
-  return utc + (utc - represented);
-}
 
 export function reportPeriod(value?: string | string[], today = new Date()) {
   const local = parts(today);
@@ -109,16 +95,6 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
         sales: sales - Number(row.cashSales) - Number(row.transferSales),
       },
     },
-  };
-}
-
-/** Día actual en Ciudad de México, como rango UTC [start, end). */
-export function todayRange(now = new Date()) {
-  const local = parts(now);
-  const day = Date.UTC(+local.year, +local.month - 1, +local.day);
-  return {
-    start: midnight(day), end: midnight(day + 86_400_000),
-    label: new Intl.DateTimeFormat("es-MX", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(day),
   };
 }
 
