@@ -290,6 +290,10 @@ p { margin-top: 0; }
 .photo-input img { object-fit: contain; }
 .photo-input input { position: absolute; inset: 0; z-index: 2; min-height: 100%; cursor: pointer; opacity: 0; }
 .photo-input:focus-within { outline: 3px solid var(--coral-dark); outline-offset: 3px; }
+.photo-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: .5rem; }
+.photo-source { position: relative; cursor: pointer; text-align: center; }
+.photo-source:focus-within { outline: 3px solid var(--coral-dark); outline-offset: 3px; }
+fieldset:disabled .photo-source { cursor: not-allowed; opacity: .6; }
 .form-actions { display: grid; gap: .6rem; padding: 1rem; background: var(--sheet); border: 1px solid var(--line); border-radius: .9rem; }
 
 .product-search { display: grid; gap: .75rem; padding: 1rem; background: var(--sheet); border: 1px solid var(--line); border-radius: .9rem; }

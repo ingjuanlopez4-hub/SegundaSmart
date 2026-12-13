@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { PHOTO_ACCEPT, moveIntoInput, photoProblem } from "@/lib/photo-choice";
 import { formatMoney } from "@/lib/money";
 import { aiSchema, productSchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
@@ -29,6 +30,8 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const suggestionRequest = useRef<AbortController | null>(null);
   const saving = useRef(false);
+  // Foto de la cámara que el navegador no permitió pasar al campo principal.
+  const cameraPhoto = useRef<File | null>(null);
   const [condition, setCondition] = useState(product?.condition ?? "Buen estado");
   const [cost, setCost] = useState(product?.cost ?? initial?.cost ?? "");
   const [price, setPrice] = useState(product?.price ?? "");
@@ -49,23 +52,40 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
     setNotice("Sugerencia cancelada. Puedes completar y guardar la pieza manualmente.");
   }
 
-  function selectPhoto(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) { setPreview(""); setPhotoError(""); return; }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setPhotoError("La fotografía debe ser JPG, PNG o WebP. Elige otro archivo.");
+  function showPhoto(file: File | undefined, input: HTMLInputElement): boolean {
+    if (!file) return false;
+    const problem = photoProblem(file);
+    if (problem) {
+      setPhotoError(problem);
       setPreview("");
-      event.target.value = "";
-      return;
-    }
-    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
-      setPhotoError(file.size === 0 ? "La fotografía está vacía. Elige otro archivo." : "La fotografía supera 5 MB. Elige una imagen más pequeña.");
-      setPreview("");
-      event.target.value = "";
-      return;
+      input.value = "";
+      return false;
     }
     setPhotoError("");
     setPreview(URL.createObjectURL(file));
+    return true;
+  }
+
+  function selectPhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    cameraPhoto.current = null;
+    if (!file) { setPreview(""); setPhotoError(""); return; }
+    showPhoto(file, event.target);
+  }
+
+  function takePhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const camera = event.target;
+    const file = camera.files?.[0];
+    // Cancelar la cámara conserva la foto que ya estaba elegida.
+    if (!file) return;
+    const main = camera.form?.elements.namedItem("photo") as HTMLInputElement | null;
+    if (showPhoto(file, camera) && main) {
+      if (moveIntoInput(file, main)) cameraPhoto.current = null;
+      else { main.value = ""; cameraPhoto.current = file; }
+    } else if (main) {
+      main.value = ""; cameraPhoto.current = null;
+    }
+    camera.value = "";
   }
 
   async function generate(form: HTMLFormElement) {
@@ -125,6 +145,7 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
     const form = event.currentTarget;
     const another = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another";
     const body = new FormData(form);
+    if (cameraPhoto.current) body.set("photo", cameraPhoto.current);
     const input = productSchema.safeParse(Object.fromEntries(body));
     const errors = input.success ? {} : collectFieldErrors(input.error.issues);
     const photo = body.get("photo");
@@ -164,7 +185,10 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
 
   return <form className="intake-form stack" onSubmit={submit} noValidate aria-busy={pending}>
     <fieldset className="form-section" disabled={pending}><legend><span>1</span><strong>Conoce la pieza</strong><small>Fotografía y detalles que la hacen única</small></legend><div className="form-section-body form-grid">
-      <div className="field photo-field full"><label htmlFor="photo">Fotografía principal</label><div className={`photo-input ${preview || product ? "has-preview" : ""}`}>{preview || product ? <Image src={preview || product!.photoPath} alt={preview ? "Vista previa de la pieza" : "Fotografía actual de la pieza"} fill sizes="(max-width: 760px) 100vw, 45vw" unoptimized /> : <div><span aria-hidden="true">+</span><strong>Toma o elige una foto</strong><small>La imagen será la portada del catálogo</small></div>}<input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required={!editing} aria-invalid={Boolean(photoError)} aria-describedby={`photo-hint${photoError ? " photo-error" : ""}`} onChange={selectPhoto} /></div><span className="hint" id="photo-hint">JPG, PNG o WebP; máximo 5 MB.{preview ? " Toca la foto para cambiarla." : product && " Toca la foto para reemplazarla; si no eliges otra, se conserva la actual."}</span>{photoError && <span className="field-error" id="photo-error" role="alert">{photoError}</span>}</div>
+      <div className="field photo-field full"><label htmlFor="photo">Fotografía principal</label><div className={`photo-input ${preview || product ? "has-preview" : ""}`}>{preview || product ? <Image src={preview || product!.photoPath} alt={preview ? "Vista previa de la pieza" : "Fotografía actual de la pieza"} fill sizes="(max-width: 760px) 100vw, 45vw" unoptimized /> : <div><span aria-hidden="true">+</span><strong>Toma o elige una foto</strong><small>La imagen será la portada del catálogo</small></div>}<input id="photo" name="photo" type="file" accept={PHOTO_ACCEPT} required={!editing} aria-invalid={Boolean(photoError)} aria-describedby={`photo-hint${photoError ? " photo-error" : ""}`} onChange={selectPhoto} /></div><div className="photo-sources">
+        <label className="button secondary photo-source"><input className="sr-only" type="file" accept={PHOTO_ACCEPT} capture="environment" disabled={pending} aria-describedby="photo-hint" onChange={takePhoto} />Tomar foto</label>
+        <label className="button secondary photo-source" htmlFor="photo">Elegir de galería</label>
+      </div><span className="hint" id="photo-hint">JPG, PNG o WebP; máximo 5 MB.{preview ? " Toca la foto o usa los botones para cambiarla." : product && " Toca la foto o usa los botones para reemplazarla; si no eliges otra, se conserva la actual."}</span>{photoError && <span className="field-error" id="photo-error" role="alert">{photoError}</span>}</div>
       <div className="field"><label htmlFor="name">Nombre de la pieza</label><input id="name" name="name" defaultValue={product?.name} required minLength={2} maxLength={120} placeholder="Ej. Cámara instantánea" {...fieldErrorProps(fieldErrors, "name")} /><FieldError errors={fieldErrors} name="name" /></div>
       <div className="field"><label htmlFor="category">Categoría</label><input id="category" name="category" defaultValue={product?.category} required minLength={2} maxLength={60} placeholder="Ej. Fotografía" {...fieldErrorProps(fieldErrors, "category")} /><FieldError errors={fieldErrors} name="category" /></div>
       <div className="field full"><label htmlFor="condition">Estado físico</label><select id="condition" name="condition" required value={condition} onChange={(event) => setCondition(event.target.value)} {...fieldErrorProps(fieldErrors, "condition")}><option>Como nuevo</option><option>Buen estado</option><option>Con detalles</option></select><FieldError errors={fieldErrors} name="condition" /></div>
