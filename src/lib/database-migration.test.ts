@@ -287,3 +287,14 @@ it("agrega pacas a la base publicada sin alterar ventas ni tolerar tablas perdid
   await expect(ensureReservations(client)).rejects.toThrow(/parcial de pacas/);
   await expect(migrateWithClient(client)).rejects.toThrow(/parcial de pacas/);
 });
+
+it("instala cobros directos sobre ventas existentes sin inferir pagos", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  await client.execute("DROP TABLE SaleMovement");
+  const before = await sales();
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  expect(await ensureReservations(client)).toEqual({ changed: false });
+  expect(await sales()).toEqual(before);
+  expect((await client.execute("SELECT * FROM SaleMovement")).rows).toHaveLength(0);
+});

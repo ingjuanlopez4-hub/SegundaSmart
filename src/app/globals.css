@@ -500,3 +500,28 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .price-review .review-values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
 .review-values strong { display: block; font-variant-numeric: tabular-nums; }
 .price-review small[role=alert] { color: var(--danger); font-weight: 700; }
+
+.sale-receipts { min-width: 0; width: 100%; }
+.sale-receipts summary { cursor: pointer; padding-block: .7rem; min-height: 46px; font-weight: 650; color: var(--archive); }
+.sale-receipts fieldset { border: 0; padding: .8rem; min-width: 0; margin: 0 0 .8rem; background: var(--archive-soft); border-radius: .8rem; }
+.sale-row, #historial { scroll-margin-top: 7rem; }
+.monthly-report { max-width: 46rem; overflow-wrap: anywhere; gap: .95rem; }
+.monthly-report header p { margin: 0 0 .3rem; }
+.monthly-report form { display: flex; align-items: end; flex-wrap: wrap; gap: .6rem; }
+.monthly-report label { flex: 1 1 10rem; min-width: 0; }
+.monthly-report input { min-width: 0; width: 100%; }
+.monthly-report nav { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .9rem; text-align: center; }
+.monthly-report nav a { min-height: 44px; display: inline-flex; align-items: center; color: var(--archive); }
+.report-highlights { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(8rem,100%),1fr)); gap: .9rem; background: var(--archive-dark); color: white; border-radius: 1rem; padding: 1rem; }
+.report-highlights span { font-size: .85rem; }
+.report-highlights strong { display: block; font-size: clamp(1.2rem,5vw,1.65rem); }
+.monthly-report .panel { padding: 1rem; min-width: 0; }
+.monthly-report dl { margin: .6rem 0; }
+.monthly-report dl div { display: flex; justify-content: space-between; gap: .6rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.monthly-report dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+.monthly-report dl div:last-child { border: 0; color: var(--archive-dark); background: var(--archive-soft); padding-inline: .45rem; font-weight: 650; }
+.monthly-report small { color: var(--muted); }
+.monthly-report .panel > a { display: flex; margin-top: 1rem; }
+.open-holds { display: grid; gap: .4rem; margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.monthly-report .open-holds a { display: flex; align-items: center; min-height: 44px; margin-top: 0; color: var(--archive); }
+.monthly-report .panel > p { margin-block: .75rem 0; }

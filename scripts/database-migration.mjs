@@ -46,7 +46,7 @@ export async function migrateWithClient(client) {
   const initial = await readFile(new URL("../prisma/migrations/20260730000000_init/migration.sql", import.meta.url), "utf8");
   const upgrade = await readFile(new URL("../prisma/migrations/20260730010000_product_reference_defects/migration.sql", import.meta.url), "utf8");
   const ownership = await readFile(new URL("../prisma/migrations/20261022000000_business_ownership/migration.sql", import.meta.url), "utf8");
-  const additions = (await Promise.all(["20261213000000_reservations", "20261213010000_bales"]
+  const additions = (await Promise.all(["20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements"]
     .map(name => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8")))).join("\n");
   const oldTables = definitions(initial, "table");
   const tables = new Map(oldTables);
@@ -124,9 +124,9 @@ export async function migrateWithClient(client) {
 // missing objects to known versions, using a single SQLite write transaction.
 export async function ensureReservations(client) {
   const migration = (name) => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8");
-  const [initial, upgrade, ownership, reservations, bales] = await Promise.all([
+  const [initial, upgrade, ownership, reservations, bales, payments] = await Promise.all([
     "20260730000000_init", "20260730010000_product_reference_defects",
-    "20261022000000_business_ownership", "20261213000000_reservations", "20261213010000_bales",
+    "20261022000000_business_ownership", "20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements",
   ].map(migration));
   const original = definitions(initial, "table").get("Product");
   const upgraded = definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"');
@@ -134,6 +134,7 @@ export async function ensureReservations(client) {
   const expected = new Map([
     ...definitions(ownership, "table"), ...definitions(ownership, "index"),
     ...definitions(bales, "table"), ...definitions(bales, "index"),
+    ...definitions(payments, "table"), ...definitions(payments, "index"),
     ...definitions(reservations, "table"), ...definitions(reservations, "index"),
     ...[...definitions(upgrade, "index")].filter(([name]) => name === "Product_businessId_reference_key"),
   ]);
