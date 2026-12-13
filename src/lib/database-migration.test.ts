@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { migrateWithClient } from "../../scripts/database-migration.mjs";
+import { ensureReservations, migrateWithClient } from "../../scripts/database-migration.mjs";
 
 let directory: string;
 let client: Client;
@@ -213,4 +213,31 @@ it("rechaza un esquema de apartados incompleto sin ocultar la pérdida de movimi
   const before = await schema();
   await expect(migrateWithClient(client)).rejects.toThrow(/parcial de apartados/);
   expect(await schema()).toEqual(before);
+});
+
+it("instala solo los apartados sobre la versión publicada y permite reintentos", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  await client.executeMultiple("DROP TABLE ReservationEntry; DROP TABLE Reservation;");
+  const existing = await schema();
+  const before = [await products(), await sales()];
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  expect(await ensureReservations(client)).toEqual({ changed: false });
+  const after = await schema();
+  expect(after).toHaveLength(existing.length + 3);
+  expect(after).toEqual(expect.arrayContaining(existing));
+  expect([await products(), await sales()]).toEqual(before);
+});
+
+it("revierte las tablas si el índice de apartados es incompatible", async () => {
+  await migrateWithClient(client);
+  await client.executeMultiple("DROP TABLE ReservationEntry; DROP TABLE Reservation; CREATE INDEX ReservationEntry_productId_createdAt_idx ON Product(name);");
+  const before = await schema();
+  await expect(ensureReservations(client)).rejects.toThrow(/incompatible/);
+  expect(await schema()).toEqual(before);
+});
+
+it("no inicializa una base de destino vacía en el despliegue", async () => {
+  await expect(ensureReservations(client)).rejects.toThrow();
+  expect(await schema()).toEqual([]);
 });

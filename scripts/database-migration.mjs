@@ -102,3 +102,33 @@ export async function migrateWithClient(client) {
   }
   return { changed: changes.length > 0 };
 }
+
+// Vercel production only. Never run the general schema rebuild from a build.
+export async function ensureReservations(client) {
+  const sql = await readFile(new URL("../prisma/migrations/20261213000000_reservations/migration.sql", import.meta.url), "utf8");
+  const expected = new Map([...definitions(sql, "table"), ...definitions(sql, "index")]);
+  if (expected.size !== 3 || statements(sql).length !== 3) throw new Error("Migración de apartados inesperada.");
+  const tx = await client.transaction("write");
+  try {
+    await tx.execute('SELECT id, businessId, priceCents, reference, status FROM Product LIMIT 0');
+    await tx.execute('SELECT productId, businessId, amountCents FROM Sale LIMIT 0');
+    const readSchema = async () => new Map((await tx.execute(schemaQuery)).rows.map(row => [row.name, row.sql]));
+    const before = await readSchema();
+    if (before.has("Reservation") !== before.has("ReservationEntry")) throw new Error("Esquema parcial de apartados.");
+    let changed = false;
+    for (const [name, statement] of expected) {
+      if (!before.has(name)) {
+        await tx.execute(statement);
+        changed = true;
+      }
+    }
+    const after = await readSchema();
+    for (const [name, statement] of expected) {
+      if (canonical(after.get(name) ?? "") !== canonical(statement)) throw new Error(`Esquema incompatible en ${name}.`);
+    }
+    await tx.commit();
+    return { changed };
+  } finally {
+    tx.close();
+  }
+}
