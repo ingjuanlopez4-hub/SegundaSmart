@@ -1,4 +1,6 @@
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { pieceCost } from "@/lib/bales";
 import sharp from "sharp";
 import { requireApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -6,6 +8,8 @@ import { apiError, handleApiError } from "@/lib/http";
 import { storeProductPhoto } from "@/lib/photo-storage";
 import { generateProductReference } from "@/lib/product-reference";
 import { productSchema } from "@/lib/validation";
+
+class BaleConflict extends Error {}
 
 export const runtime = "nodejs";
 const imageTypes = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
@@ -66,6 +70,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await photo.arrayBuffer());
     const mime = photo.type as keyof typeof imageTypes;
     if (!await isValidPhoto(bytes, mime)) return apiError("El archivo no contiene una imagen válida", 422);
+    const baleId = z.string().cuid("Paca inválida").optional().parse(form.get("baleId") || undefined);
     const input = productSchema.parse({
       name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects"),
       description: form.get("description"), cost: form.get("cost"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
@@ -75,13 +80,26 @@ export async function POST(request: Request) {
     let product: Awaited<ReturnType<typeof db.product.create>> | null = null;
     for (let attempt = 0; attempt < 5 && !product; attempt += 1) {
       try {
-        product = await db.product.create({ data: {
+        const data = {
           businessId: user.businessId, reference: generateProductReference(), name: input.name,
           category: input.category, condition: input.condition, defects: input.defects,
           description: input.description, costCents: input.cost, priceCents: input.price,
           suggestedCents: typeof input.suggestedPrice === "number" ? input.suggestedPrice : null,
           photoPath: photoStorage.url,
-        } });
+        };
+        product = baleId ? await db.$transaction(async tx => {
+          const lot = await tx.bale.findFirst({
+            where: { id: baleId, businessId: user.businessId },
+            include: { _count: { select: { items: true } } },
+          });
+          if (!lot || lot._count.items >= lot.quantity)
+            throw new BaleConflict("Paca completa o no disponible. Elige otra paca.");
+          const position = lot._count.items;
+          return tx.product.create({ data: {
+            ...data, costCents: pieceCost(lot, position),
+            baleItem: { create: { baleId, position } },
+          } });
+        }) : await db.product.create({ data });
       } catch (error) {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002" || attempt === 4) throw error;
       }
@@ -90,6 +108,7 @@ export async function POST(request: Request) {
     return Response.json({ id: product.id }, { status: 201 });
   } catch (error) {
     if (removeSavedPhoto) await removeSavedPhoto().catch(() => undefined);
+    if (error instanceof BaleConflict) return apiError(error.message, 409);
     return handleApiError(error);
   }
 }

@@ -7,7 +7,10 @@ import { formatMoney } from "@/lib/money";
 import { aiSchema, productSchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
-export function ProductForm() {
+type Option = { id: string; name: string; cost: string; left: number };
+
+export function ProductForm({ lots, initial }: { lots: Option[]; initial?: Option }) {
+  const [lot, setLot] = useState(initial);
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [aiPending, setAiPending] = useState(false);
@@ -19,7 +22,7 @@ export function ProductForm() {
   const suggestionRequest = useRef<AbortController | null>(null);
   const saving = useRef(false);
   const [condition, setCondition] = useState("Buen estado");
-  const [cost, setCost] = useState("");
+  const [cost, setCost] = useState(initial?.cost ?? "");
   const [price, setPrice] = useState("");
   const [suggestedPrice, setSuggestedPrice] = useState("");
   const [suggestedRange, setSuggestedRange] = useState<{ min: string; max: string; explanation: string } | null>(null);
@@ -112,6 +115,7 @@ export function ProductForm() {
     event.preventDefault();
     if (saving.current) return;
     const form = event.currentTarget;
+    const another = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another";
     const body = new FormData(form);
     const input = productSchema.safeParse(Object.fromEntries(body));
     const errors = input.success ? {} : collectFieldErrors(input.error.issues);
@@ -135,6 +139,10 @@ export function ProductForm() {
       const response = await fetch("/api/productos", { method: "POST", body });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No se pudo guardar el producto");
+      if (another) {
+        window.location.replace("/app/productos/nuevo?otra=1" + (lot ? "&paca=" + lot.id : ""));
+        return;
+      }
       router.push("/app/inventario?creado=1"); router.refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo guardar el producto"); saving.current = false; setPending(false); }
   }
@@ -148,7 +156,20 @@ export function ProductForm() {
       <div className="field full"><label htmlFor="defects">Defectos o detalles visibles {condition !== "Con detalles" && <span className="muted">(opcional)</span>}</label><textarea id="defects" name="defects" required={condition === "Con detalles"} maxLength={600} {...fieldErrorProps(fieldErrors, "defects", "defects-hint")} placeholder="Ej. Rasguño de 2 cm en el costado; funciona correctamente." /><span className="hint" id="defects-hint">Si eliges “Con detalles”, describe aquí lo que la persona compradora debe saber.</span><FieldError errors={fieldErrors} name="defects" /></div>
     </div></fieldset>
     <fieldset className="form-section" disabled={pending}><legend><span>2</span><strong>Valor</strong><small>Lo que pagaste y lo que quieres recibir</small></legend><div className="form-section-body form-grid">
-      <div className="field"><label htmlFor="cost">Costo (MXN)</label><input id="cost" name="cost" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required placeholder="0.00" value={cost} onChange={(event) => setCost(event.target.value)} {...fieldErrorProps(fieldErrors, "cost")} /><FieldError errors={fieldErrors} name="cost" /></div>
+      {lots.length > 0 && <div className="field full">
+        <label htmlFor="baleId">Paca (opcional)</label>
+        <select id="baleId" name="baleId" value={lot?.id ?? ""} onChange={event => {
+          const selected = lots.find(option => option.id === event.target.value);
+          setLot(selected);
+          setCost(selected?.cost ?? "");
+          if (aiPending) cancelSuggestion();
+        }}>
+          <option value="">Sin paca · costo individual</option>
+          {lots.map(option => <option key={option.id} value={option.id}>{option.name} · {option.left} por registrar</option>)}
+        </select>
+        {lot && <small>El costo se distribuye entre todas las prendas de la paca.</small>}
+      </div>}
+      <div className="field"><label htmlFor="cost">Costo (MXN)</label><input id="cost" name="cost" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" required placeholder="0.00" readOnly={!!lot} value={cost} onChange={(event) => setCost(event.target.value)} {...fieldErrorProps(fieldErrors, "cost")} /><FieldError errors={fieldErrors} name="cost" /></div>
       <div className="field"><label htmlFor="price">Precio de venta (MXN)</label><input id="price" name="price" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required placeholder="0.00" value={price} onChange={(event) => setPrice(event.target.value)} {...fieldErrorProps(fieldErrors, "price")} /><FieldError errors={fieldErrors} name="price" /></div>
       <div className="field full"><label htmlFor="suggestedPrice">Precio orientativo (MXN)</label><input id="suggestedPrice" name="suggestedPrice" type="number" inputMode="decimal" min="0" max="1000000" step="0.01" placeholder="Se completa al pedir una sugerencia" value={suggestedPrice} onChange={(event) => setSuggestedPrice(event.target.value)} {...fieldErrorProps(fieldErrors, "suggestedPrice", "suggestedPrice-hint")} /><span className="hint" id="suggestedPrice-hint">Es una referencia editable, no una tasación, y no cambia tu precio final.</span><FieldError errors={fieldErrors} name="suggestedPrice" />{suggestedRange && <div className="estimate-note" role="status"><strong>Rango orientativo: ${suggestedRange.min}–${suggestedRange.max} MXN</strong><span>{suggestedRange.explanation}</span></div>}</div>
       <div className="field full"><div className="estimate-note" aria-live="polite"><span>Ganancia estimada al precio de venta</span><strong>{estimatedProfit === null ? "Completa costo y precio" : formatMoney(estimatedProfit)}</strong><small>Precio de venta menos costo; no incluye otros gastos.</small></div></div>
@@ -157,7 +178,7 @@ export function ProductForm() {
       <div className="field"><label htmlFor="description">Descripción</label><textarea id="description" name="description" required minLength={10} maxLength={1200} placeholder="Describe materiales, medidas y detalles visibles." {...fieldErrorProps(fieldErrors, "description")} /><FieldError errors={fieldErrors} name="description" /></div>
     </div></fieldset>
     {error && <div className="alert" role="alert">{error}</div>}{notice && <div className="alert success" role="status">{notice}</div>}
-    <div className="form-actions">{aiPending ? <button type="button" className="button secondary" onClick={cancelSuggestion}>Cancelar sugerencia</button> : <button type="button" className="button secondary" disabled={pending} onClick={(event) => generate(event.currentTarget.form!)}>Sugerir texto y precio</button>}<button className="button" disabled={pending}>{pending ? "Guardando pieza…" : "Guardar pieza"}</button><span className="hint full" role="status">{aiPending ? "Creando sugerencia… Puedes seguir editando o guardar sin esperar." : "La sugerencia es opcional. Tú decides el texto y el precio final."}</span></div>
+    <div className="form-actions">{aiPending ? <button type="button" className="button secondary" onClick={cancelSuggestion}>Cancelar sugerencia</button> : <button type="button" className="button secondary" disabled={pending} onClick={(event) => generate(event.currentTarget.form!)}>Sugerir texto y precio</button>}<button className="button" disabled={pending}>{pending ? "Guardando pieza…" : "Guardar pieza"}</button><button className="button secondary full" value="another" disabled={pending}>Guardar y agregar otra</button><span className="hint full" role="status">{aiPending ? "Creando sugerencia… Puedes seguir editando o guardar sin esperar." : "La sugerencia es opcional. Tú decides el texto y el precio final."}</span></div>
   </form>;
 }
 

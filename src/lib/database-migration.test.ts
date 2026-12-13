@@ -274,3 +274,16 @@ it("no modifica variantes no reconocidas del inventario", async () => {
   await expect(ensureReservations(client)).rejects.toThrow(/desconocida/);
   expect(await schema()).toEqual(before);
 });
+
+it("agrega pacas a la base publicada sin alterar ventas ni tolerar tablas perdidas", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  await client.executeMultiple("DROP TABLE BaleMovement; DROP TABLE BaleItem; DROP TABLE Bale;");
+  const before = [await products(), await sales()];
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  expect(await ensureReservations(client)).toEqual({ changed: false });
+  expect([await products(), await sales()]).toEqual(before);
+  await client.execute("DROP TABLE BaleMovement");
+  await expect(ensureReservations(client)).rejects.toThrow(/parcial de pacas/);
+  await expect(migrateWithClient(client)).rejects.toThrow(/parcial de pacas/);
+});

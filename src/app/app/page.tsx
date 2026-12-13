@@ -27,6 +27,7 @@ export default async function DashboardPage() {
       <div><span>Ingresos acumulados</span><strong>{formatMoney(metrics.revenue)}</strong><small>MXN · ventas registradas</small></div>
       <div><span>Ganancia acumulada</span><strong>{formatMoney(metrics.profit)}</strong><small>MXN · ingresos menos costo</small></div>
     </section>
+    <Link className="button secondary" href="/app/pacas">Control de pacas</Link>
     <div className="dashboard-workspace">
       <section className="recent-pieces" aria-labelledby="recientes">
         <div className="section-heading"><div><h2 id="recientes">Listas para su próxima historia</h2><p className="muted">Tus piezas disponibles más recientes.</p></div><Link className="text-link" href="/app/inventario">Ver todas <span aria-hidden="true">→</span></Link></div>
