@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     const baleId = z.string().cuid("Paca inválida").optional().parse(form.get("baleId") || undefined);
     const input = productSchema.parse({
       name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects"),
-      description: form.get("description"), cost: form.get("cost"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
+      description: form.get("description"), cost: form.get("cost"), costPending: form.get("costPending"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
     });
     const photoStorage = await storeProductPhoto(user.businessId, upload.bytes, upload.extension);
     removeSavedPhoto = photoStorage.remove;
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         const data = {
           businessId: user.businessId, reference: generateProductReference(), name: input.name,
           category: input.category, condition: input.condition, defects: input.defects,
-          description: input.description, costCents: input.cost, priceCents: input.price,
+          description: input.description, costCents: input.cost, costPending: input.costPending, priceCents: input.price,
           suggestedCents: typeof input.suggestedPrice === "number" ? input.suggestedPrice : null,
           photoPath: photoStorage.url,
         };
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
             throw new BaleConflict("Paca completa o no disponible. Elige otra paca.");
           const position = lot._count.items;
           return tx.product.create({ data: {
-            ...data, costCents: pieceCost(lot, position),
+            ...data, costCents: pieceCost(lot, position), costPending: false,
             baleItem: { create: { baleId, position } },
           } });
         }) : await db.product.create({ data });

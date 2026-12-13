@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pieceSummary, type SalePiece } from "./sale-piece";
 
 const piece: SalePiece = { id: "p", reference: "PZ-024", name: "Chamarra", category: "Ropa", condition: "Buen estado",
-  defects: null, photoPath: "/uploads/a.jpg", priceCents: 35000, costCents: 15000 };
+  defects: null, photoPath: "/uploads/a.jpg", priceCents: 35000, costCents: 15000, costPending: false };
 
 describe("ficha de la pieza antes de vender", () => {
   it("identifica la pieza con referencia, categoría, estado y precio publicado", () => {

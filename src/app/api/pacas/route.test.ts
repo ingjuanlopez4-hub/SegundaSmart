@@ -46,6 +46,12 @@ it("protege el negocio, el costo asignado y la capacidad de la paca", async () =
   expect(await db.product.findUnique({ where: { id: productId } })).toMatchObject({ costCents: 4000, priceCents: 35000 });
 });
 
+it("una pieza con costo pendiente toma el costo de la paca y deja de estar pendiente", async () => {
+  await db.product.update({ where: { id: productId }, data: { costCents: 0, costPending: true } });
+  expect((await post(assign())).status).toBe(201);
+  expect(await db.product.findUnique({ where: { id: productId } })).toMatchObject({ costCents: 4000, costPending: false });
+});
+
 it("limita cobros y reembolsos al saldo, incluso en reintentos", async () => {
   await post(assign());
   const payment = { action: "movement", productId, id: crypto.randomUUID(), amount: "100", kind: "payment", balance: 0 };

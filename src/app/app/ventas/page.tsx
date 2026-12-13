@@ -4,6 +4,7 @@ import { reportZone } from "@/lib/monthly-report";
 import Link from "next/link";
 import { FlashNotice } from "@/components/FlashNotice";
 import { AmountsToggle } from "@/components/AmountsToggle";
+import { CostCompletion } from "@/components/CostCompletion";
 import { PrivateAmount } from "@/components/PrivateAmount";
 import { SaleForm } from "@/components/SaleForm";
 import { ProductSearch } from "@/components/ProductSearch";
@@ -19,14 +20,14 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const query = normalizeProductQuery(params.q);
   const [products, metrics] = await Promise.all([
-    db.product.findMany({ where: productSearchWhere({ businessId: user.businessId, businessSlug: user.business.slug, query, status: "AVAILABLE" }), select: { id: true, reference: true, name: true, category: true, condition: true, defects: true, photoPath: true, priceCents: true, costCents: true }, orderBy: { createdAt: "desc" } }),
+    db.product.findMany({ where: productSearchWhere({ businessId: user.businessId, businessSlug: user.business.slug, query, status: "AVAILABLE" }), select: { id: true, reference: true, name: true, category: true, condition: true, defects: true, photoPath: true, priceCents: true, costCents: true, costPending: true }, orderBy: { createdAt: "desc" } }),
     getSalesMetrics(db, user.businessId),
   ]);
   const { sales, page, totalPages } = await getSalesPage(db, user.businessId, parseSalesPage(params.pagina), metrics.count);
   const balance = <section className="ledger" aria-label="Resultados acumulados">
     <div><span>Ventas</span><strong>{metrics.count}</strong></div>
     <div><span>Importe vendido</span><strong><PrivateAmount>{formatMoney(metrics.revenue)}</PrivateAmount></strong></div>
-    <div><span>Ganancia</span><strong><PrivateAmount>{formatMoney(metrics.profit)}</PrivateAmount></strong></div>
+    <div><span>Ganancia</span><strong><PrivateAmount>{formatMoney(metrics.profit)}</PrivateAmount></strong>{metrics.pendingCost.count > 0 && <small>Incompleta · {metrics.pendingCost.count} {metrics.pendingCost.count === 1 ? "venta" : "ventas"} sin costo</small>}</div>
   </section>;
   const search = <ProductSearch initialQuery={query} />;
 
@@ -51,10 +52,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           return <article className="sale-row" id={"venta-" + productId} key={sale.id}>
             <div><strong>{product.name}</strong><div className="muted">{product.reference}
               <time dateTime={sale.soldAt.toISOString()}>{sale.soldAt.toLocaleDateString("es-MX", { timeZone: reportZone })}</time>
-              <span>Ganancia <PrivateAmount>{formatMoney(sale.amountCents - product.costCents)}</PrivateAmount></span>
+              {product.costPending ? <span className="cost-pending">Ganancia pendiente · falta el costo</span> : <span>Ganancia <PrivateAmount>{formatMoney(sale.amountCents - product.costCents)}</PrivateAmount></span>}
               <span className="sale-method">{sale.method ?? (product.entries.length ? "Liquidada por apartado" : "Medio sin registrar")}</span>
             </div></div>
             <span className="price"><PrivateAmount>{formatMoney(sale.amountCents)}</PrivateAmount></span>
+            {product.costPending && !lot && <CostCompletion productId={productId} name={product.name} />}
             <details className="sale-receipts" open={params.cobro === productId}>
               <summary>Cobrado neto · <PrivateAmount>{formatMoney(balance)}</PrivateAmount> · Ver movimientos</summary>
               {params.cobro === productId && <FlashNotice param="cobro">Movimiento registrado.</FlashNotice>}

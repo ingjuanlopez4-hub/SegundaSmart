@@ -32,7 +32,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   return <main id="contenido" className="page page-content intake-page">{heading}<ProductForm product={{
     id: product.id, version: product.updatedAt.toISOString(), name: product.name, category: product.category,
     condition: product.condition, defects: product.defects ?? "", description: product.description,
-    cost: pesos(product.costCents), price: pesos(product.priceCents),
+    cost: product.costPending ? "" : pesos(product.costCents), costPending: product.costPending, price: pesos(product.priceCents),
     suggestedPrice: product.suggestedCents === null ? "" : pesos(product.suggestedCents),
     photoPath: product.photoPath, baleName: product.baleItem?.bale.name ?? null,
   }} /></main>;

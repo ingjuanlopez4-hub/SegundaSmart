@@ -3,7 +3,7 @@ import { formatMoney } from "./money";
 export type SalePiece = {
   id: string; reference: string; name: string; category: string;
   condition: string; defects: string | null; photoPath: string;
-  priceCents: number; costCents: number;
+  priceCents: number; costCents: number; costPending: boolean;
 };
 
 // Datos que identifican la pieza antes de vender: se muestran en la ficha y en la confirmación.

@@ -278,6 +278,38 @@ En **Inventario**, cada pieza disponible y sin apartar tiene el botón **Editar*
 
 No requiere migraciones ni variables de entorno.
 
+### Costo pendiente
+
+Una pieza se puede registrar sin saber cuánto costó, por ejemplo si se recibió regalada o en consignación sin precio. En el alta o la edición se marca **Aún no sé el costo**: el campo de costo queda deshabilitado y la ganancia estimada aparece como «Pendiente · falta el costo».
+
+- **Ganancia incompleta, nunca inventada:** una venta sin costo no suma ganancia ni costo. Se cuenta aparte en:
+  - **Resumen:** «Incompleta · N ventas sin costo», con enlace al historial.
+  - **Ventas:** la misma leyenda en el balance, y en cada venta del historial «Ganancia pendiente · falta el costo».
+  - **Reporte mensual:** «Ganancia bruta · incompleta» y un aviso con las piezas y el importe vendido sin costo.
+  - **Formulario de venta, confirmación y revisión de precio:** muestran «Pendiente» en lugar de calcular con $0.
+- **Completar el costo después:** **Completa el costo** aparece en la tarjeta del inventario y en la venta del historial. Funciona también en piezas vendidas o apartadas, que no se pueden editar. En piezas disponibles también se puede hacer desde **Editar**. Al guardarlo, la ganancia se recalcula en todas las pantallas, incluidos los meses anteriores del reporte.
+  - `PATCH /api/productos/[id]/costo` solo actúa si el costo sigue pendiente y la pieza es del negocio. No sobrescribe un costo ya registrado (responde 409).
+- **Pacas:** al vincular una pieza a una paca, toma el costo de la paca y deja de estar pendiente. Las piezas de paca no se pueden marcar como pendientes.
+- **Validación:** en el navegador y en las API se exige el costo o la casilla, no ambos. El costo completado acepta de 0 a 1,000,000 MXN con hasta dos decimales.
+- **Sugerencia con IA:** se calcula desde el costo. Con el costo pendiente no se pide; el formulario indica escribir el costo o definir el precio a mano. La pieza se guarda igual.
+- **Migración aditiva** `20261215000000_product_cost_pending`: agrega `Product.costPending` (`BOOLEAN NOT NULL DEFAULT false`). Las piezas existentes quedan con costo conocido y no cambia ningún importe. No se reconstruye la tabla.
+  - Se aplica sobre las dos versiones conocidas de `Product` en producción.
+  - **Copia automática:** en la misma transacción, antes de agregar la columna, se copia `Product` a `Respaldo_Product_20261215`. Si algo falla, se revierte todo. Si ya existe esa copia, el despliegue se detiene sin cambios.
+  - Para eliminarla tras verificar: `DROP TABLE "Respaldo_Product_20261215";`. No sustituye un respaldo externo de Turso.
+- **Pruebas:**
+  - validación (casilla, ausencia y conflicto) y la ruta para completar el costo (negocio, 409 sin sobrescribir, piezas de paca);
+  - alta y edición, métricas y reporte con y sin costo pendiente;
+  - migración sobre ambas versiones publicadas: copia idéntica, reversión, no sobrescritura e idempotencia.
+- **Verificado en Chromium móvil** (Pixel 5, y 360 px en oscuro) contra la compilación de producción:
+  - alta con error y luego con la casilla; aviso en inventario y revisión de precio;
+  - venta con ganancia pendiente;
+  - Resumen, Ventas y reporte marcados como incompletos;
+  - costo inválido rechazado y costo válido completado: la ganancia pasa de $300 a $480 y desaparecen los avisos;
+  - edición que quita el pendiente, y opción de paca con «costo pendiente»;
+  - sin desbordamiento y sin errores de JavaScript;
+  - las pruebas previas de venta, cobros, sin conexión, fotos e importes ocultos siguen pasando.
+- **No verificado:** la migración contra Turso remoto.
+
 ### Ocultar importes
 
 En **Resumen** y **Ventas**, el botón **Ocultar importes** cambia por «••••» los montos privados del negocio. Sirve para mostrar la pantalla o vender frente a un cliente. El mismo botón, ahora **Mostrar importes**, los vuelve a mostrar.

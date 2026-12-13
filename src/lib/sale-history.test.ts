@@ -60,7 +60,7 @@ describe("historial y métricas de ventas", () => {
     await createSales(business.id, 51);
 
     const metrics = await getSalesMetrics(prisma, business.id);
-    expect(metrics).toEqual({ count: 51, revenue: 103_275, profit: 51_000 });
+    expect(metrics).toEqual({ count: 51, revenue: 103_275, profit: 51_000, pendingCost: { count: 0, revenue: 0 } });
 
     const pages = await Promise.all(
       [1, 2, 3].map((page) =>
@@ -86,9 +86,20 @@ describe("historial y métricas de ventas", () => {
       count: 0,
       revenue: 0,
       profit: 0,
+      pendingCost: { count: 0, revenue: 0 },
     });
     const page = await getSalesPage(prisma, business.id, 99, 0);
     expect(page).toMatchObject({ sales: [], page: 1, totalPages: 1 });
+  });
+
+  it("no cuenta como ganancia las ventas con costo pendiente y las informa aparte", async () => {
+    const business = await prisma.business.create({ data: { name: "Tienda", slug: `pend-${crypto.randomUUID()}` } });
+    await createSales(business.id, 3);
+    await prisma.product.update({ where: { id: `${business.id}-product-1` }, data: { costCents: 0, costPending: true } });
+    // Ventas 2000, 2001, 2002; costos 1000 y 1002 conocidos: ganancia 1000 + 1000.
+    expect(await getSalesMetrics(prisma, business.id)).toEqual({ count: 3, revenue: 6_003, profit: 2_000, pendingCost: { count: 1, revenue: 2_001 } });
+    const page = await getSalesPage(prisma, business.id, 1, 3);
+    expect(page.sales.find(sale => sale.productId === `${business.id}-product-1`)?.product).toMatchObject({ costPending: true });
   });
 
   it("aísla métricas e historial entre negocios", async () => {

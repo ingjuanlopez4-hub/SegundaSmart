@@ -7,6 +7,7 @@ import type { Entry, Reservation } from "@/lib/reservation";
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import { ProductPhoto } from "./ProductPhoto";
+import { CostCompletion } from "./CostCompletion";
 
 type ProductCardProps = {
   product: {
@@ -20,6 +21,7 @@ type ProductCardProps = {
     photoPath: string;
     priceCents: number;
     costCents?: number;
+    costPending?: boolean;
     reservation?: Reservation | null;
     entries?: Entry[];
     status: "AVAILABLE" | "SOLD";
@@ -70,6 +72,7 @@ export function ProductCard({
         <span className="price">
           {formatMoney(product.priceCents)} <small>MXN</small>
         </span>
+        {privateView && product.costPending && <span className="cost-pending">Costo pendiente · ganancia incompleta</span>}
         {privateView && age !== undefined && !held && product.status === "AVAILABLE" &&
           <small className="age-label">{age === 0 ? "Menos de un día" : age === 1 ? "1 día" : age + " días"} en inventario</small>}
         {publicHref && !privateView && (
@@ -120,7 +123,8 @@ export function ProductCard({
             </Link>
           )}
           {!held && product.status === "AVAILABLE" && product.costCents !== undefined &&
-            <PriceReview productId={product.id} name={product.name} previous={product.priceCents} cost={product.costCents} />}
+            <PriceReview productId={product.id} name={product.name} previous={product.priceCents} cost={product.costCents} costPending={Boolean(product.costPending)} />}
+          {product.costPending && <CostCompletion productId={product.id} name={product.name} />}
           <ReservationPanel
             key={product.reservation?.version ?? product.status}
             price={product.priceCents}

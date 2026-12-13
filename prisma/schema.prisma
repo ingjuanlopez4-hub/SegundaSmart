@@ -76,6 +76,8 @@ model Product {
   description    String
   photoPath      String
   costCents      Int
+  /// Sin costo conocido: costCents vale 0 y la ganancia se marca incompleta.
+  costPending    Boolean       @default(false)
   priceCents     Int
   suggestedCents Int?
   status         ProductStatus @default(AVAILABLE)

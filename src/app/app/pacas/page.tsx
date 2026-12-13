@@ -34,7 +34,7 @@ export default async function Bales({ searchParams }: { searchParams: Promise<{ 
   const totals = lot && report(lot);
   const options = totals?.unlisted ? await db.product.findMany({
     where: { businessId, status: "AVAILABLE", baleItem: null, reservation: null },
-    select: { id: true, name: true, reference: true, costCents: true }, orderBy: { name: "asc" },
+    select: { id: true, name: true, reference: true, costCents: true, costPending: true }, orderBy: { name: "asc" },
   }) : [];
   return <main className="page page-content stack bale-page" id="contenido">
     <header className="page-heading"><div><p className="kicker">Inventario · MXN</p><h1>Control de pacas</h1></div></header>

@@ -5,9 +5,9 @@ import { formatMoney } from "@/lib/money";
 import { priceChange } from "@/lib/validation";
 import { useSales } from "./SaleSync";
 
-type Props = { productId: string; name: string; previous: number; cost: number };
+type Props = { productId: string; name: string; previous: number; cost: number; costPending?: boolean };
 
-export function PriceReview({ productId, name, previous, cost }: Props) {
+export function PriceReview({ productId, name, previous, cost, costPending = false }: Props) {
   const { rows } = useSales();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -62,7 +62,7 @@ export function PriceReview({ productId, name, previous, cost }: Props) {
         <div><p className="kicker">Revisar precio · MXN</p><h2 id={id}>{name}</h2></div>
         <div className="review-values">
           <span>Publicado<strong>{formatMoney(previous)}</strong></span>
-          <span>Costo<strong>{formatMoney(cost)}</strong></span>
+          <span>Costo<strong>{costPending ? "Pendiente" : formatMoney(cost)}</strong></span>
         </div>
         <label className="field">Nuevo precio (MXN)
           <input type="number" inputMode="decimal" required min="0.01" max="1000000" step="0.01"
@@ -71,9 +71,9 @@ export function PriceReview({ productId, name, previous, cost }: Props) {
         </label>
         <div className="estimate-note" aria-live="polite">
           <span>Ganancia bruta estimada</span>
-          <strong>{next ? formatMoney(next - cost) : "Escribe un nuevo precio"}</strong>
+          <strong>{costPending ? "Pendiente · falta el costo" : next ? formatMoney(next - cost) : "Escribe un nuevo precio"}</strong>
           {next && <small>{next < previous ? "Rebaja" : "Aumento"} de {formatMoney(Math.abs(previous - next))} respecto al precio publicado.</small>}
-          {next && next < cost && <small role="alert">El precio está por debajo del costo.</small>}
+          {next && !costPending && next < cost && <small role="alert">El precio está por debajo del costo.</small>}
         </div>
         {price && !next && <span role="alert">Usa un precio diferente, entre $0.01 y $1,000,000, con hasta dos decimales.</span>}
         <small>Al guardar, el nuevo precio se verá en el catálogo público.</small>

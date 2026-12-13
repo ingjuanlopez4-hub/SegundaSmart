@@ -112,7 +112,7 @@ describe("migraciones atómicas en SQLite temporal", () => {
     const beforeProduct = (await products())[0];
     const beforeSales = await sales();
     await migrateWithClient(client);
-    expect((await products())[0]).toEqual({ ...beforeProduct, reference: "PZ-PIEZA", defects: null });
+    expect((await products())[0]).toEqual({ ...beforeProduct, reference: "PZ-PIEZA", defects: null, costPending: 0 });
     expect(await sales()).toEqual(withoutMethod(beforeSales));
     await client.execute("UPDATE Product SET defects='Rayón', reference='MESA-01' WHERE id='pieza'");
     const updated = await products();
@@ -250,7 +250,8 @@ it("actualiza la versión original en sitio y conserva ventas, usuarios, product
   const previous = (await products())[0];
   const previousSales = await sales();
   expect(await ensureReservations(client)).toEqual({changed:true});
-  expect(await products()).toEqual([{...previous,reference:"PZ-PIEZA",defects:null}]);
+  expect(await products()).toEqual([{...previous,reference:"PZ-PIEZA",defects:null,costPending:0}]);
+  expect((await client.execute(`SELECT * FROM "${backupTable("Product")}"`)).rows).toEqual([previous]);
   expect(await sales()).toEqual(withoutMethod(previousSales));
   expect((await client.execute("SELECT * FROM BusinessOwnership")).rows).toEqual([{userId:"u",businessId:"b",requestKey:null}]);
   expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
@@ -315,6 +316,7 @@ describe("medio de pago en ventas y cobros", () => {
     const movement = (await readFile(movementsUrl, "utf8")).match(/CREATE TABLE "SaleMovement"[^;]+;/)![0];
     await client.executeMultiple(`PRAGMA foreign_keys=OFF;
       DROP TABLE IF EXISTS "${backupTable("Sale")}"; DROP TABLE IF EXISTS "${backupTable("SaleMovement")}";
+      DROP TABLE IF EXISTS "${backupTable("Product")}"; ALTER TABLE Product DROP COLUMN costPending;
       CREATE TABLE s_old AS SELECT id, businessId, productId, amountCents, soldAt FROM Sale;
       CREATE TABLE m_old AS SELECT id, saleId, amountCents, createdAt FROM SaleMovement;
       DROP TABLE SaleMovement; DROP TABLE Sale;
@@ -384,5 +386,63 @@ describe("medio de pago en ventas y cobros", () => {
       await expect(migrateWithClient(client)).rejects.toThrow(new RegExp(`incompatible.* ${table}`));
       expect(await schema()).toEqual(before);
     }
+  });
+});
+
+describe("costo pendiente en piezas", () => {
+  // Base publicada antes de este módulo: Product sin costPending y sin copia.
+  async function publishedProduct(form: "rebuilt" | "inPlace") {
+    await legacyFixture();
+    if (form === "rebuilt") await migrateWithClient(client);
+    else await ensureReservations(client);
+    await client.executeMultiple(`DROP TABLE IF EXISTS "${backupTable("Product")}"; ALTER TABLE Product DROP COLUMN costPending;`);
+    expect((await products())[0]).not.toHaveProperty("costPending");
+  }
+
+  it.each(["rebuilt", "inPlace"] as const)("agrega la columna en la versión publicada (%s), copia antes y conserva las piezas", async (form) => {
+    await publishedProduct(form);
+    const before = await products();
+    expect(await ensureReservations(client)).toEqual({ changed: true });
+    expect(await products()).toEqual(before.map(row => ({ ...row, costPending: 0 })));
+    expect((await client.execute(`SELECT * FROM "${backupTable("Product")}"`)).rows).toEqual(before);
+    expect(await ensureReservations(client)).toEqual({ changed: false });
+    expect(await migrateWithClient(client)).toEqual({ changed: false });
+    await client.execute("UPDATE Product SET costPending = true, costCents = 0");
+    expect((await products())[0]).toMatchObject({ costPending: 1, costCents: 0 });
+    await expect(client.execute("UPDATE Product SET costPending = NULL")).rejects.toThrow();
+  });
+
+  it("la migración local también copia y agrega la columna sin tocar otros datos", async () => {
+    await publishedProduct("rebuilt");
+    const before = await products();
+    expect(await migrateWithClient(client)).toEqual({ changed: true });
+    expect(await products()).toEqual(before.map(row => ({ ...row, costPending: 0 })));
+    expect((await client.execute(`SELECT * FROM "${backupTable("Product")}"`)).rows).toEqual(before);
+    expect(await migrateWithClient(client)).toEqual({ changed: false });
+  });
+
+  it("no sobrescribe una copia de Product existente ni migra", async () => {
+    await publishedProduct("rebuilt");
+    await client.execute(`CREATE TABLE "${backupTable("Product")}" (id TEXT)`);
+    const before = await schema();
+    await expect(ensureReservations(client)).rejects.toThrow(/Ya existe Respaldo_Product_20261215/);
+    await expect(migrateWithClient(client)).rejects.toThrow(/Ya existe Respaldo_Product_20261215/);
+    expect(await schema()).toEqual(before);
+  });
+
+  it("revierte la columna y la copia si la instalación falla", async () => {
+    await publishedProduct("rebuilt");
+    await client.executeMultiple("DROP TABLE ReservationEntry; DROP TABLE Reservation; CREATE INDEX ReservationEntry_productId_createdAt_idx ON Product(name);");
+    const before = await schema();
+    const rows = await products();
+    await expect(ensureReservations(client)).rejects.toThrow(/incompatible/);
+    expect(await schema()).toEqual(before);
+    expect(await products()).toEqual(rows);
+  });
+
+  it("crea desde vacío con la columna y sin copias", async () => {
+    expect(await migrateWithClient(client)).toEqual({ changed: true });
+    expect((await schema()).some(row => String(row.name).startsWith("Respaldo_"))).toBe(false);
+    expect((await client.execute("SELECT costPending FROM Product LIMIT 0")).columns).toEqual(["costPending"]);
   });
 });
