@@ -7,5 +7,25 @@ import { redirect } from "next/navigation";
 export const metadata = { title: "Entrar" };
 export default async function LoginPage() {
   if (await getCurrentUser()) redirect("/app");
-  return <div className="auth-card stack"><Brand href="/login" /><div><p className="kicker">Tu mesa de registro</p><h1>Vuelve a tus piezas.</h1><p className="muted">Administra inventario, ventas y catálogo desde un solo lugar.</p></div><AuthForm mode="login" /><p className="muted">¿Aún no tienes cuenta? <Link href="/registro">Crea tu negocio</Link></p></div>;
+  return (
+    <div className="auth-card stack login-card">
+      <Brand href="/login" />
+      <div className="login-photo" aria-hidden="true" />
+      <div>
+        <h1>Entra a tu tienda</h1>
+        <p className="muted">
+          Registra tus productos con una foto, controla tus ventas y descubre
+          cuánto ganas.
+        </p>
+      </div>
+      <AuthForm mode="login" />
+      <Link className="button secondary" href="/demo">
+        Probar sin registro
+      </Link>
+      <div className="spread">
+        <Link href="/recuperar">Olvidé mi contraseña</Link>
+        <Link href="/registro">Crear cuenta</Link>
+      </div>
+    </div>
+  );
 }

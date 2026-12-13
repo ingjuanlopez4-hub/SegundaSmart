@@ -1,0 +1,440 @@
+"use client";
+import Link from "next/link";
+import { useState, useRef, useEffect } from "react";
+import { Brand } from "@/components/Brand";
+import { ProductPhoto } from "@/components/ProductPhoto";
+import { ProductSearch } from "@/components/ProductSearch";
+import {
+  catalog,
+  status,
+  totals,
+  type Piece,
+  type Shop,
+  type Change,
+} from "@/lib/demo";
+import { Sale, Intake, mx } from "./forms";
+import { transact } from "./store";
+import "./demo.css";
+
+const tabs = ["Inicio", "Inventario", "Ventas", "Catálogo"] as const;
+type View =
+  | (typeof tabs)[number]
+  | "Agregar pieza"
+  | "Editar pieza"
+  | "Vender"
+  | "Registrar venta";
+export default function Demo() {
+  const [shop, setShop] = useState<Shop>();
+  const [view, setView] = useState<View>("Inicio");
+  const [selected, setSelected] = useState<Piece>();
+  const [hidden, setHidden] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("Todas");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [batch, setBatch] = useState("Paca 1");
+  const [capture, setCapture] = useState(0);
+  const lock = useRef(false);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const session = useRef("");
+  function go(next: View, piece?: Piece) {
+    setView(next);
+    setSelected(piece);
+    setNotice("");
+    setError("");
+    setQuery("");
+    setFilter("Todas");
+    window.scrollTo(0, 0);
+  }
+  useEffect(() => {
+    let alive = true;
+    function refresh() {
+      transact()
+        .then((data) => {
+          if (!alive || lock.current) return;
+          if (session.current && session.current !== data.session) go("Inicio");
+          session.current = data.session;
+          setShop(data);
+        })
+        .catch(() =>
+          setError(
+            "Activa el almacenamiento del navegador y vuelve a intentar.",
+          ),
+        );
+    }
+    refresh();
+    if (typeof BroadcastChannel !== "undefined") {
+      channel.current = new BroadcastChannel("segunda-smart-demo");
+      channel.current.onmessage = refresh;
+    }
+    window.addEventListener("focus", refresh);
+    return () => {
+      alive = false;
+      channel.current?.close();
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  async function commit(change: Change | "reset" | "empty", again = false) {
+    if (!shop || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const data = await transact(
+        typeof change === "string"
+          ? { reset: change === "empty" }
+          : { session: shop.session, change },
+      );
+      session.current = data.session;
+      setShop(data);
+      channel.current?.postMessage("refresh");
+      if (typeof change === "string") {
+        go("Inicio");
+        setBatch("Paca 1");
+        setHidden(false);
+        return;
+      }
+      if (change.type === "sell") {
+        go("Ventas");
+        setNotice("Venta registrada. La pieza ya salió del catálogo.");
+      } else if (change.type === "save") {
+        setBatch(change.draft.batch);
+        setCapture((n) => n + 1);
+        go(again ? "Agregar pieza" : "Inventario");
+        setNotice("Pieza guardada.");
+      } else
+        setNotice(change.piece.held ? "Pieza liberada." : "Pieza apartada.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error && !(cause instanceof DOMException)
+          ? cause.message
+          : "No pudimos guardar. Revisa el espacio disponible y vuelve a intentar.",
+      );
+      window.scrollTo(0, 0);
+      const latest = await transact().catch(() => null);
+      if (latest) {
+        setShop(latest);
+        session.current = latest.session;
+        if (latest.session !== shop.session) setView("Inicio");
+      }
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  if (!shop)
+    return (
+      <main id="contenido" className="narrow page stack">
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <button className="button" onClick={() => location.reload()}>
+              Reintentar
+            </button>
+            <Link href="/login">Salir</Link>
+          </>
+        ) : (
+          <p role="status">Preparando tienda de ejemplo…</p>
+        )}
+      </main>
+    );
+  const available = catalog(shop);
+  const daily = totals(shop.pieces);
+  const search = query.trim().toLowerCase();
+  const inventory = view === "Inventario";
+  const selling = view === "Vender";
+  const home = view === "Inicio";
+  const rows = shop.pieces.filter(
+    (p) =>
+      (inventory
+        ? filter === "Todas" || status(p) === filter
+        : status(p) === "Disponible") &&
+      (p.name.toLowerCase().includes(search) ||
+        p.code.includes(search) ||
+        search === `demo:${p.code}`),
+  );
+  const history = shop.pieces
+    .filter((p) => p.sale)
+    .sort((a, b) => b.sale!.date - a.sale!.date);
+  const forms = { busy, commit, cancel: () => go("Inventario") };
+  return (
+    <div className="demo">
+      <header>
+        <div className="demo-bar">
+          <strong>Demo · Sin cobros ni publicaciones</strong>
+          <button
+            className="link-button"
+            disabled={busy}
+            onClick={() => {
+              if (
+                confirm("¿Borrar tus cambios y restaurar la tienda de ejemplo?")
+              )
+                void commit("reset");
+            }}
+          >
+            Reiniciar
+          </button>
+          <Link href="/login" prefetch={false}>
+            Salir
+          </Link>
+        </div>
+      </header>
+      <main id="contenido" className="stack">
+        <div className="spread">
+          <Brand href="/demo" />
+          {view !== "Catálogo" && (
+            <button className="link-button" onClick={() => setHidden(!hidden)}>
+              {hidden ? "Ver importes" : "Ocultar importes"}
+            </button>
+          )}
+        </div>
+        <div>
+          {!home && <p className="kicker">Otra Vuelta</p>}
+          <h1>{home ? "Otra Vuelta" : view}</h1>
+        </div>
+        {notice && (
+          <div role="status" className="alert success">
+            {notice}
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="alert">
+            {error}
+          </div>
+        )}
+        {home && (
+          <section className="daily">
+            <div>
+              Ventas de hoy
+              <strong>{hidden ? "••••" : mx(daily.revenue)}</strong>
+            </div>
+            <div>
+              Ganancia bruta
+              <strong>
+                {hidden
+                  ? "••••"
+                  : daily.incomplete
+                    ? "Incompleta"
+                    : mx(daily.profit)}
+              </strong>
+            </div>
+          </section>
+        )}
+        {(home || inventory) && (
+          <div className="choices">
+            <button
+              className="button secondary"
+              onClick={() => go("Agregar pieza")}
+            >
+              ＋ Agregar pieza
+            </button>
+            <button className="button" onClick={() => go("Vender")}>
+              Vender
+            </button>
+          </div>
+        )}
+        {home && (
+          <div className="spread">
+            <h2>Disponibles</h2>
+            <button className="link-button" onClick={() => go("Inventario")}>
+              Ver todas →
+            </button>
+          </div>
+        )}
+        {(inventory || selling) && (
+          <ProductSearch key={view} onSearch={setQuery} />
+        )}
+        {inventory && (
+          <label className="field">
+            Disponibilidad
+            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+              {["Todas", "Disponible", "Apartada", "Vendida"].map((label) => (
+                <option key={label}>{label}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {(home || inventory || selling) && (
+          <>
+            {!shop.pieces.length ? (
+              <button className="button" onClick={() => go("Agregar pieza")}>
+                Agrega tu primera pieza
+              </button>
+            ) : !rows.length ? (
+              <p>No hay piezas que coincidan.</p>
+            ) : (
+              <section className="demo-list">
+                {rows.map((p) => (
+                  <article key={p.code}>
+                    <div className="demo-item">
+                      <ProductPhoto src={p.photo} name={p.name} />
+                      <div>
+                        <span
+                          className={
+                            "badge " + (p.sale ? "sold" : p.held ? "held" : "")
+                          }
+                        >
+                          {status(p)}
+                        </span>
+                        <h3>{p.name}</h3>
+                        <small>
+                          {p.code} · Talla {p.size || "sin indicar"}
+                        </small>
+                        {p.cost === null && (
+                          <small>Costo pendiente · Ganancia incompleta</small>
+                        )}
+                      </div>
+                      <div>
+                        <strong>{mx(p.price)}</strong>
+                        {status(p) === "Disponible" && (
+                          <button
+                            className="link-button"
+                            aria-label={"Vender " + p.name}
+                            onClick={() => go("Registrar venta", p)}
+                          >
+                            Vender
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {inventory && !p.sale && (
+                      <div className="choices">
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={async () => {
+                            try {
+                              const qr = await import("qrcode");
+                              const link = document.createElement("a");
+                              link.href = await qr.toDataURL("demo:" + p.code, {
+                                width: 320,
+                              });
+                              link.download =
+                                "demo-" + p.code.slice(1) + ".png";
+                              link.click();
+                            } catch {
+                              setError(
+                                "No pudimos generar el QR. Busca por código.",
+                              );
+                            }
+                          }}
+                        >
+                          Descargar QR
+                        </button>
+                        <button
+                          className="link-button"
+                          onClick={() => go("Editar pieza", p)}
+                        >
+                          Editar
+                        </button>
+                      </div>
+                    )}
+                    {inventory && !p.sale && (
+                      <div className="choices">
+                        <button
+                          className="link-button"
+                          disabled={busy}
+                          onClick={() => commit({ type: "hold", piece: p })}
+                        >
+                          {p.held ? "Liberar" : "Apartar"}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </section>
+            )}
+            {inventory && (
+              <button
+                className="link-button"
+                onClick={() => {
+                  if (
+                    confirm(
+                      "¿Borrar las piezas y ventas de prueba para empezar sin inventario?",
+                    )
+                  )
+                    void commit("empty");
+                }}
+              >
+                Probar con tienda vacía
+              </button>
+            )}
+          </>
+        )}
+        {view === "Registrar venta" && selected && (
+          <Sale piece={selected} hidden={hidden} {...forms} />
+        )}
+        {(view === "Agregar pieza" || view === "Editar pieza") && (
+          <Intake key={capture} piece={selected} batch={batch} {...forms} />
+        )}
+        {view === "Ventas" && (
+          <>
+            <button className="button" onClick={() => go("Vender")}>
+              Vender
+            </button>
+            {!history.length && <p>Aún no hay ventas.</p>}
+            <section className="demo-list">
+              {history.map((p) => (
+                <article key={p.code}>
+                  <div className="spread">
+                    <h3>
+                      {p.name} · {p.code}
+                    </h3>
+                    <strong>{hidden ? "••••" : mx(p.sale!.amount)}</strong>
+                  </div>
+                  <small>
+                    {new Date(p.sale!.date).toLocaleDateString("es-MX")} ·{" "}
+                    {p.sale!.method}
+                  </small>
+                  {!hidden && (
+                    <p>
+                      Ganancia bruta ·{" "}
+                      {p.cost === null
+                        ? "Incompleta · Costo pendiente"
+                        : mx(p.sale!.amount - p.cost)}
+                    </p>
+                  )}
+                </article>
+              ))}
+            </section>
+          </>
+        )}
+        {view === "Catálogo" && (
+          <>
+            <p>Vista del cliente · Solo visible en esta prueba</p>
+            {!available.length && <p>No hay piezas disponibles.</p>}
+            <section className="showcase">
+              {available.map((p) => (
+                <article key={p.code}>
+                  <ProductPhoto src={p.photo} name={p.name} />
+                  <h3>{p.name}</h3>
+                  <small>
+                    {p.code} · Talla {p.size || "sin indicar"}
+                  </small>
+                  <p>{p.description}</p>
+                  <strong>{mx(p.price)}</strong>
+                </article>
+              ))}
+            </section>
+          </>
+        )}
+      </main>
+      <nav aria-label="Tienda de prueba">
+        {tabs.map((t) => (
+          <button
+            key={t}
+            disabled={busy}
+            aria-current={view === t ? "page" : undefined}
+            onClick={() => {
+              if (view !== t) go(t);
+            }}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}

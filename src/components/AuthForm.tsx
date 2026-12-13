@@ -6,6 +6,7 @@ import { loginSchema, registerSchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
+  const [visible,setVisible] = useState(false);
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -51,10 +52,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     <form className="stack" onSubmit={submit} noValidate aria-busy={pending} aria-describedby={error ? "form-error" : undefined}>
       {mode === "register" && <>
         <div className="field"><label htmlFor="name">Tu nombre</label><input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" disabled={pending} {...fieldErrorProps(fieldErrors, "name")} /><FieldError errors={fieldErrors} name="name" /></div>
-        <div className="field"><label htmlFor="businessName">Nombre del negocio</label><input id="businessName" name="businessName" required minLength={2} maxLength={100} autoComplete="organization" disabled={pending} {...fieldErrorProps(fieldErrors, "businessName")} /><FieldError errors={fieldErrors} name="businessName" /></div>
+        <div className="field"><label htmlFor="businessName">Nombre del negocio</label><input id="businessName" name="businessName" required minLength={2} maxLength={100} autoComplete="organization" disabled={pending} {...fieldErrorProps(fieldErrors, "businessName", "business-hint")} /><span id="business-hint" className="hint">Este nombre aparecerá en tu catálogo público.</span><FieldError errors={fieldErrors} name="businessName" /></div>
       </>}
       <div className="field"><label htmlFor="email">Correo</label><input id="email" name="email" type="email" required maxLength={254} autoComplete="email" disabled={pending} {...fieldErrorProps(fieldErrors, "email")} /><FieldError errors={fieldErrors} name="email" /></div>
-      <div className="field"><label htmlFor="password">Contraseña</label><input id="password" name="password" type="password" required minLength={mode === "register" ? 8 : 1} maxLength={128} autoComplete={mode === "register" ? "new-password" : "current-password"} disabled={pending} {...fieldErrorProps(fieldErrors, "password", "password-hint")} /><span className="hint" id="password-hint">{mode === "register" ? "Mínimo 8 caracteres." : ""}</span><FieldError errors={fieldErrors} name="password" /></div>
+      <div className="field"><label htmlFor="password">Contraseña</label><div className="password-wrap"><input id="password" name="password" type={visible?"text":"password"} required minLength={mode === "register" ? 8 : 1} maxLength={128} autoComplete={mode === "register" ? "new-password" : "current-password"} disabled={pending} {...fieldErrorProps(fieldErrors, "password", "password-hint")} /><button className="link-button" type="button" disabled={pending} aria-label={visible?"Ocultar contraseña":"Mostrar contraseña"} onMouseDown={e=>e.preventDefault()} onClick={()=>setVisible(!visible)}>{visible?"Ocultar":"Mostrar"}</button></div><span className="hint" id="password-hint">{mode === "register" ? "Mínimo 8 caracteres." : ""}</span><FieldError errors={fieldErrors} name="password" /></div>
       {error && <div id="form-error" role="alert" className="alert">{error}</div>}
       <button className="button" disabled={pending}>{pending ? "Guardando…" : mode === "login" ? "Entrar" : "Crear mi negocio"}</button>
     </form>

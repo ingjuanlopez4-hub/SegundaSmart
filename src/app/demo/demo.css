@@ -1,0 +1,233 @@
+.demo {
+  --width: 42rem;
+  overflow-wrap: anywhere;
+}
+.demo header {
+  background: var(--archive-soft);
+}
+.demo-bar,
+.demo main,
+.demo nav {
+  width: min(100% - 2rem, var(--width));
+  margin: auto;
+}
+.demo-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.84rem;
+}
+.demo-bar strong {
+  margin-right: auto;
+}
+.demo-bar a {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+.demo main {
+  padding: 1rem 0 calc(7rem + env(safe-area-inset-bottom));
+  gap: 1rem;
+}
+.demo * {
+  min-width: 0;
+}
+.demo .brand {
+  min-height: 44px;
+}
+.demo .link-button {
+  color: var(--archive);
+  text-align: center;
+  min-width: 44px;
+}
+.demo .spread {
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.demo .choices,
+.daily,
+.showcase {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.demo .button {
+  padding-inline: 0.5rem;
+}
+.daily {
+  background: var(--archive-dark);
+  color: white;
+  padding: 1.2rem 1rem;
+  border-radius: 1rem;
+  font-size: 0.9rem;
+}
+.daily strong {
+  display: block;
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+.demo-list,
+.showcase article {
+  background: white;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.demo article {
+  padding: 0.9rem;
+}
+.demo-list article + article {
+  border-top: 1px solid var(--line);
+}
+.demo-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.demo-item .product-image {
+  flex: none;
+  width: 24%;
+  aspect-ratio: 4/5;
+  min-height: 0;
+  border-radius: 0.6rem;
+  overflow: hidden;
+}
+.demo .product-image img {
+  object-fit: cover;
+}
+.demo-item h3 {
+  margin: 0.3rem 0;
+}
+.demo-item small,
+.demo-item strong {
+  display: block;
+}
+.demo-item > div:nth-child(3) {
+  margin-left: auto;
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 35%;
+}
+.demo .held {
+  background: #fff0cd;
+  color: #684305;
+}
+.demo fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.demo legend,
+.demo label.field {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.demo fieldset label {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-height: 46px;
+  cursor: pointer;
+}
+.demo input {
+  accent-color: var(--archive);
+  font-size: 1rem;
+  font-weight: 400;
+}
+.demo .panel {
+  padding: 1rem;
+  gap: 0.8rem;
+}
+.demo .picker {
+  position: relative;
+  overflow: hidden;
+}
+.picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.picker:focus-within {
+  outline: 3px solid var(--archive);
+}
+.demo textarea {
+  min-height: 5rem;
+}
+.demo .product-search {
+  padding: 0.8rem;
+}
+.demo .search-row {
+  grid-template-columns: 1fr;
+}
+.breakdown {
+  background: var(--archive-soft);
+  border-radius: 0.6rem;
+  padding: 0.7rem;
+}
+.breakdown div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.showcase .product-image {
+  min-height: 0;
+  aspect-ratio: 4/5;
+  margin: -0.9rem -0.9rem 0.8rem;
+}
+.demo nav {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  width: min(100%, var(--width));
+  display: grid;
+  grid-template-columns: 0.8fr 1.3fr 0.9fr 1fr;
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 0.45rem 0.3rem calc(0.45rem + env(safe-area-inset-bottom));
+  box-shadow: 0 -4px 24px #203b300a;
+  z-index: 4;
+}
+.demo nav button {
+  border: 0;
+  background: white;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0.2rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+.demo nav button[aria-current] {
+  background: var(--archive-soft);
+  color: var(--archive-dark);
+}
+@media (max-height: 480px) {
+  .demo nav {
+    position: static;
+  }
+  .demo main {
+    padding-bottom: 1rem;
+  }
+}
+.demo-bar .link-button,
+.demo-bar a {
+  flex: none;
+}
+.demo fieldset .choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0;
+}
+.demo fieldset input {
+  flex: none;
+}
+.demo .field input,
+.demo .field textarea {
+  scroll-margin-bottom: 7rem;
+}
