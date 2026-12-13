@@ -472,3 +472,15 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .bale-page .field, .bale-page select { min-width: 0; max-width: 100%; }
 .bale-page fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .bale-page details[id] { scroll-margin-top: 7rem; }
+
+.assisted .share-preview img { height: clamp(90px, 15dvh, 160px); }
+.publication-panel { min-width: 0; padding: 0; margin: .25rem 0; border: none; }
+.publication-panel legend { padding: 0 0 .25rem; font-weight: 650; }
+.publication-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.publication-controls select { min-width: 0; padding-inline: .45rem; font-size: 1rem; }
+.share-dialog .publication-controls button { padding: .4rem; font-size: .92rem; }
+.publication-draft { background: var(--archive-soft); border-radius: .75rem; padding: .75rem; margin-top: .6rem; }
+.publication-draft p { white-space: pre-wrap; margin: .45rem 0; }
+.assisted .link-button { min-height: 44px; }
+.publication-check { display: flex; align-items: center; gap: .7rem; min-height: 48px; cursor: pointer; font-weight: 600; }
+.publication-check input { width: 1.4rem; height: 1.4rem; flex: none; accent-color: var(--archive); }

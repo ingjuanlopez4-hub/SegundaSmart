@@ -84,6 +84,7 @@ export function ProductCard({
           )}
           {!held && product.status === "AVAILABLE" && publicHref && (
             <ProductShare
+              productId={product.id}
               listing={listingText(product)}
               url={absoluteAppUrl(publicHref)}
             />
