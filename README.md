@@ -257,3 +257,23 @@ Cada pantalla (app, acceso, catálogo público y demo) tiene un botón de tema q
 - Verificado en Chromium (Pixel 5 y 360 px, y escritorio 1280 px): ciclo de los tres estados, persistencia al navegar, retorno a automático, sin desbordamiento horizontal y sin errores de hidratación en consola.
 
 No requiere migraciones ni variables de entorno.
+
+### Editar una pieza
+
+En **Inventario**, cada pieza disponible y sin apartar tiene el botón **Editar** (`/app/productos/[id]/editar`). Reutiliza el formulario de alta con los datos actuales: fotografía, nombre, categoría, estado, defectos, descripción, costo, precio y precio orientativo. La sugerencia de texto y precio sigue disponible y es editable. Si la IA falla, se puede guardar manualmente. Al guardar, el inventario y el catálogo público muestran los datos nuevos; la referencia, el QR, la fecha de alta y el enlace público no cambian.
+
+- **Qué no se edita:** las piezas vendidas, porque sus datos forman parte del historial de ventas y ganancias, y las apartadas, porque su precio define el saldo del cliente. La página explica el motivo y el botón no aparece. En piezas de paca el costo lo asigna la paca y queda de solo lectura.
+- **Fotografía:** es opcional; si no se elige otra, se conserva la actual. Una foto nueva pasa la misma validación que el alta (tipo, 5 MB y contenido real de la imagen). La anterior se borra solo después de guardar, y únicamente si pertenece al negocio. Las fotos de ejemplo y las URL ajenas nunca se borran. Si el borrado falla, el cambio ya está guardado y se registra el error.
+- **Cambios simultáneos:** `PATCH /api/productos/[id]` exige la versión vista al abrir el formulario (`updatedAt`). La escritura es condicional a negocio, versión, disponibilidad y ausencia de apartado. Si en medio hubo una venta, un apartado, un cambio de precio u otra edición, responde 409 sin cambios. La foto nueva se descarta y el formulario conserva lo escrito con un aviso para recargar.
+- **Aislamiento:** la página y la API filtran por el negocio de la sesión. Una pieza de otro negocio se trata como inexistente (404).
+- **Validación:** se usa el mismo esquema en navegador y servidor. Los errores se muestran por campo, con foco en el primero.
+- **Pruebas:** `src/app/api/productos/[id]/route.test.ts` (SQLite real: guardado, catálogo, foto, concurrencia, versión obsoleta, aislamiento, apartadas y vendidas, paca, validación) y `src/lib/photo-storage.test.ts` (borrado restringido al negocio).
+- **Verificado en Chromium móvil** (Pixel 5 y 360 px, claro y oscuro) contra la compilación de producción con SQLite local:
+  - alta real y edición con foto nueva, con la foto anterior borrada del disco;
+  - errores por campo, conflicto con datos conservados y aviso de éxito;
+  - cambio visible en el catálogo;
+  - pieza apartada bloqueada y pieza inexistente con pantalla de no encontrado;
+  - sin desbordamiento horizontal y sin errores de JavaScript.
+- **No verificado:** Blob y Turso remotos, ni cámara física.
+
+No requiere migraciones ni variables de entorno.

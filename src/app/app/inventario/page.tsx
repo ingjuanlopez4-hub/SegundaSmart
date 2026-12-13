@@ -12,7 +12,7 @@ import { normalizeProductQuery } from "@/lib/product-search";
 export const metadata = { title: "Inventario" };
 
 export default async function InventoryPage({ searchParams }: {
-  searchParams: Promise<{ movimiento?: string; dias?: string | string[]; creado?: string; q?: string | string[]; estado?: string | string[]; pagina?: string | string[] }>;
+  searchParams: Promise<{ movimiento?: string; dias?: string | string[]; creado?: string; editado?: string; q?: string | string[]; estado?: string | string[]; pagina?: string | string[] }>;
 }) {
   const user = await requireUser();
   const params = await searchParams;
@@ -44,6 +44,7 @@ export default async function InventoryPage({ searchParams }: {
       <Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>
     </header>
     {params.creado === "1" && <FlashNotice param="creado"><strong>Pieza registrada.</strong> Ya está disponible en tu inventario y catálogo público.</FlashNotice>}
+    {params.editado === "1" && <FlashNotice param="editado"><strong>Cambios guardados.</strong> El inventario y el catálogo público ya muestran los datos actualizados.</FlashNotice>}
     {message && <FlashNotice param="movimiento" error={params.movimiento==="conflict"}>{message}</FlashNotice>}
     <ProductSearch initialQuery={query} inventoryStatus={status} days={days} />
     <section className="inventory-results" aria-labelledby="inventory-results-title">

@@ -608,7 +608,7 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .aging-filter a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
 .age-label { color: var(--archive-dark); font-weight: 650; }
 .private-product-card { scroll-margin-top: 7rem; }
-.card-actions .review-trigger { grid-column: 1 / -1; }
+.card-actions .review-trigger, .card-actions .edit-trigger { grid-column: 1 / -1; }
 .price-review form { padding: 1.15rem; gap: .9rem; }
 .price-review .review-values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
 .review-values strong { display: block; font-variant-numeric: tabular-nums; }
@@ -620,7 +620,7 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .sale-row, #historial { scroll-margin-top: 7rem; }
 .monthly-report { max-width: 46rem; overflow-wrap: anywhere; gap: .95rem; }
 .monthly-report header p { margin: 0 0 .3rem; }
-.monthly-report form { display: flex; align-items: end; flex-wrap: wrap; gap: .6rem; }
+.monthly-report form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .6rem; }
 .monthly-report label { flex: 1 1 10rem; min-width: 0; }
 .monthly-report input { min-width: 0; width: 100%; }
 .monthly-report nav { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .9rem; text-align: center; }
