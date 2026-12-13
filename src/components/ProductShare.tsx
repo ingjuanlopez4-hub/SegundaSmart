@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { type Listing, shareMessage, whatsappUrl } from "@/lib/product-share";
 
+import { formatMoney } from "@/lib/money";
 import { PublicationAssistant } from "./PublicationAssistant";
 import type { Channel } from "@/lib/publication";
 
@@ -135,6 +136,11 @@ function Composer({
         return;
       }
       if (!check.ok) throw new Error();
+      const latest = check.headers.get("X-Price-Cents");
+      if (latest && !listing.title.endsWith(" · " + formatMoney(Number(latest)) + " MXN")) {
+        setNotice("El precio cambió. Actualiza la página antes de compartir.");
+        return;
+      }
       if (action === "whatsapp") {
         window.location.assign(whatsappUrl(message));
       } else if (action === "native" && file) {

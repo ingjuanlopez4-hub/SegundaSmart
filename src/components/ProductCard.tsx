@@ -1,3 +1,4 @@
+import { PriceReview } from "./PriceReview";
 import { ProductShare } from "./ProductShare";
 import { listingText } from "@/lib/product-share";
 import { absoluteAppUrl } from "@/lib/product-reference";
@@ -18,17 +19,20 @@ type ProductCardProps = {
     defects: string | null;
     photoPath: string;
     priceCents: number;
+    costCents?: number;
     reservation?: Reservation | null;
     entries?: Entry[];
     status: "AVAILABLE" | "SOLD";
   };
   privateView?: boolean;
+  age?: number;
   publicHref?: string;
 };
 
 export function ProductCard({
   product,
   privateView = false,
+  age,
   publicHref,
 }: ProductCardProps) {
   const held = Boolean(product.reservation);
@@ -66,6 +70,8 @@ export function ProductCard({
         <span className="price">
           {formatMoney(product.priceCents)} <small>MXN</small>
         </span>
+        {privateView && age !== undefined && !held && product.status === "AVAILABLE" &&
+          <small className="age-label">{age === 0 ? "Menos de un día" : age === 1 ? "1 día" : age + " días"} en inventario</small>}
         {publicHref && !privateView && (
           <Link className="text-link" href={publicHref}>
             Ver y compartir pieza
@@ -108,6 +114,8 @@ export function ProductCard({
           >
             Descargar QR <span className="sr-only">de {product.name}</span>
           </a>
+          {!held && product.status === "AVAILABLE" && product.costCents !== undefined &&
+            <PriceReview productId={product.id} name={product.name} previous={product.priceCents} cost={product.costCents} />}
           <ReservationPanel
             key={product.reservation?.version ?? product.status}
             price={product.priceCents}

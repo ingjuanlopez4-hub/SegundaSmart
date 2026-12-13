@@ -66,3 +66,10 @@ export const saleSchema = z.object({
 export function firstZodError(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Revisa los datos enviados";
 }
+
+export const priceChange = z.object({
+  productId: z.string().cuid(),
+  previous: z.number().int().positive(),
+  cost: z.number().int().nonnegative(),
+  price: money.pipe(z.number().positive("Escribe un precio mayor que cero")),
+}).strict().refine(input => input.previous !== input.price, "Escribe un precio diferente");

@@ -1,3 +1,5 @@
+import { agedInventory } from "@/lib/aged-inventory";
+import { inventoryHref, reviewDays } from "@/lib/inventory-filters";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -10,11 +12,12 @@ import { absoluteAppUrl, publicProductPath } from "@/lib/product-reference";
 export const metadata = { title: "Resumen" };
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [available, sold, metrics, recent] = await Promise.all([
+  const [available, sold, metrics, recent, aged] = await Promise.all([
     db.product.count({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null } }),
     db.product.count({ where: { businessId: user.businessId, status: "SOLD" } }),
     getSalesMetrics(db, user.businessId),
     db.product.findMany({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null }, orderBy: { createdAt: "desc" }, take: 4 }),
+    agedInventory(db, { businessId: user.businessId, businessSlug: user.business.slug, query: "" }, reviewDays, Date.now()).count(),
   ]);
   return <main id="contenido" className="page dashboard-page">
     <header className="page-heading dashboard-heading">
@@ -27,6 +30,10 @@ export default async function DashboardPage() {
       <div><span>Ingresos acumulados</span><strong>{formatMoney(metrics.revenue)}</strong><small>MXN · ventas registradas</small></div>
       <div><span>Ganancia acumulada</span><strong>{formatMoney(metrics.profit)}</strong><small>MXN · ingresos menos costo</small></div>
     </section>
+    {aged > 0 && <Link className="aging-summary" href={inventoryHref("", "disponibles", 1, reviewDays)}>
+      <span><strong>{aged} {aged === 1 ? "pieza disponible" : "piezas disponibles"}</strong> con {reviewDays} días o más en inventario</span>
+      <strong>Revisar precios →</strong>
+    </Link>}
     <Link className="button secondary" href="/app/pacas">Control de pacas</Link>
     <div className="dashboard-workspace">
       <section className="recent-pieces" aria-labelledby="recientes">
