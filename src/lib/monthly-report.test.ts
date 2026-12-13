@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, expect, it } from "vitest";
-import { monthlyReport, reportPeriod } from "./monthly-report";
+import { monthlyReport, reportPeriod, todayRange, todaySales } from "./monthly-report";
 
 const db = new PrismaClient();
 afterAll(() => db.$disconnect());
@@ -111,4 +111,35 @@ it("excluye de la ganancia las ventas con costo pendiente y las informa aparte",
   // Al completar el costo, la ganancia del mes deja de estar incompleta.
   await db.product.update({ where: { id: pending.id }, data: { costCents: 8000, costPending: false } });
   expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ costs: 23000, gross: 27000, pendingCost: { quantity: 0, sales: 0 } });
+});
+
+it("calcula el día en Ciudad de México", () => {
+  // 05:59 UTC del 2 de diciembre todavía es 1 de diciembre en Ciudad de México (UTC−6).
+  const late = todayRange(new Date("2026-12-02T05:59:00Z"));
+  expect(new Date(late.start).toISOString()).toBe("2026-12-01T06:00:00.000Z");
+  expect(new Date(late.end).toISOString()).toBe("2026-12-02T06:00:00.000Z");
+  expect(late.label).toBe("martes, 1 de diciembre");
+  expect(todayRange(new Date("2026-12-02T06:00:00Z")).start).toBe(late.end);
+});
+
+it("suma las ventas de hoy, excluye otros días y negocios, y separa las ventas sin costo", async () => {
+  const shop = await business(), other = await business();
+  const range = todayRange(new Date("2026-12-10T18:00:00Z"));
+  const sell = async (businessId: string, soldAt: number, amountCents: number, pending = false) => {
+    const item = await product(businessId);
+    if (pending) await db.product.update({ where: { id: item.id }, data: { costCents: 0, costPending: true } });
+    await db.sale.create({ data: { businessId, productId: item.id, amountCents, soldAt: new Date(soldAt) } });
+  };
+  await sell(shop.id, range.start, 30000);
+  await sell(shop.id, range.end - 1, 20000, true);
+  await sell(shop.id, range.start - 1, 99999);
+  await sell(shop.id, range.end, 88888);
+  await sell(other.id, range.start + 1000, 77777);
+  // Fecha guardada como texto UTC, como puede devolverla libSQL.
+  const textItem = await product(shop.id);
+  await db.$executeRaw`INSERT INTO Sale (id, businessId, productId, amountCents, soldAt) VALUES (${crypto.randomUUID()}, ${shop.id}, ${textItem.id}, 25000, '2026-12-10 12:00:00')`;
+  expect(await todaySales(db, shop.id, range)).toEqual({
+    count: 3, revenue: 75000, profit: 15000 + 10000, pendingCost: { count: 1, revenue: 20000 },
+  });
+  expect(await todaySales(db, (await business()).id, range)).toEqual({ count: 0, revenue: 0, profit: 0, pendingCost: { count: 0, revenue: 0 } });
 });

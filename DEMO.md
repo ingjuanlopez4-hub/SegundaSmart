@@ -4,11 +4,11 @@
 |---|---|---|
 | Etiquetas, identidad verde, Entrar y crear cuenta | Existente | components/AuthForm.tsx, Brand.tsx, app/globals.css |
 | Encabezado, beneficio y foto ligera | Pendiente | app/(auth)/login/page.tsx |
-| Ayuda de ocho caracteres y nombre público | Parcial | components/AuthForm.tsx |
-| Mostrar contraseña conservando foco y valor | Pendiente | components/AuthForm.tsx |
-| Recuperación sin revelar cuenta | Pendiente | app/api/auth solo tiene login, logout y register |
-| Prueba sin registro, aviso, salida, reinicio y aislamiento | Pendiente | app/page.tsx, app/app/layout.tsx, lib/auth.ts exigen sesión en la tienda |
-| Negocio, ventas y ganancia del día | Parcial | app/app/page.tsx y lib/sale-history.ts usan acumulados |
+| Ayuda de ocho caracteres y nombre público | Parcial (completado después: AuthForm indica «Mínimo 8 caracteres» y que el nombre aparece en el catálogo público) | components/AuthForm.tsx |
+| Mostrar contraseña conservando foco y valor | Pendiente (implementado después: botón Mostrar/Ocultar en AuthForm) | components/AuthForm.tsx |
+| Recuperación sin revelar cuenta | Pendiente (implementado después: /recuperar y app/api/auth/recuperar con pruebas) | app/api/auth solo tiene login, logout y register |
+| Prueba sin registro, aviso, salida, reinicio y aislamiento | Pendiente (implementado después: /demo; ver README, «Demostración móvil») | app/page.tsx, app/app/layout.tsx, lib/auth.ts exigen sesión en la tienda |
+| Negocio, ventas y ganancia del día | Parcial (completado después: ver README, «Ventas de hoy») | app/app/page.tsx y lib/sale-history.ts usan acumulados |
 | Privacidad en resumen, historial y venta | Pendiente (implementado después: ver README, «Ocultar importes») | app/app/page.tsx, app/app/ventas/page.tsx, components/SaleForm.tsx |
 | Agregar y vender, cuatro destinos | Parcial | components/AppNavigation.tsx incluye alta y deja catálogo fuera de la barra |
 | Foto, nombre, precio, estado y búsqueda con filtros | Existente | components/ProductCard.tsx y ProductSearch.tsx, lib/inventory-filters.ts |
@@ -18,7 +18,7 @@
 | Costo y precio | Existente | lib/validation.ts |
 | Costo pendiente y ganancia incompleta | Pendiente (implementado después: ver README, «Costo pendiente») | lib/validation.ts exige costo |
 | Alta única y borrador ante error | Parcial | components/ProductForm.tsx bloquea doble envío y conserva campos, sin clave de reintento en API |
-| Guardar y agregar otra, conservar paca y limpiar campos | Pendiente | components/ProductForm.tsx |
+| Guardar y agregar otra, conservar paca y limpiar campos | Pendiente (implementado después: botón en ProductForm; conserva la paca con ?paca=) | components/ProductForm.tsx |
 | Tienda vacía con acceso a captura | Parcial | app/app/page.tsx enlaza al formulario |
 | Venta por QR o búsqueda manual | Existente | app/app/ventas/page.tsx, components/qr-scanner-session.ts |
 | Foto, talla y código en confirmación | Parcial (foto, referencia, estado y precio agregados después: ver README, «Foto de la pieza al vender»; no hay campo de talla) | components/SaleForm.tsx solo referencia, nombre y categoría |
@@ -26,7 +26,7 @@
 | Descuento, total en botón, cancelar explícitamente | Parcial | components/SaleForm.tsx usa confirmación nativa |
 | Medio de pago sin acreditar fondos | Pendiente (implementado después: ver README, «Medio de pago en ventas») | prisma/schema.prisma, lib/sales.ts |
 | Venta única y retirada del catálogo | Existente | lib/sales.ts, lib/public-products.ts y sus pruebas, app/catalogo/[slug]/page.tsx |
-| Catálogo sin importes privados | Parcial | ProductCard omite costo, las consultas recuperan todos los campos |
+| Catálogo sin importes privados | Parcial (completado después: el catálogo consulta solo publicFields, sin costo) | ProductCard omite costo, las consultas recuperan todos los campos |
 
 Las rutas privadas usan requireUser o requireApiUser y filtran por negocio. Las ventas reales reclaman la pieza disponible dentro de una transacción con productId único. La prueba debe quedar fuera de ese circuito.
 
