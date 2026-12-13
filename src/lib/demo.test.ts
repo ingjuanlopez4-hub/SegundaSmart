@@ -56,9 +56,16 @@ it("distingue el costo pendiente de cero y separa días", () => {
     deal: { amount: "320", method: "Efectivo" },
   });
   expect(totals(shop.pieces).incomplete).toBe(true);
-  expect(totals(shop.pieces, new Date(0))).toEqual({
+  expect(totals(shop.pieces)).toMatchObject({
+    count: 1,
+    pending: 1,
+    profit: 0,
+  });
+  expect(totals(shop.pieces, new Date(0))).toMatchObject({
+    count: 0,
     profit: 0,
     revenue: 0,
+    pending: 0,
     incomplete: false,
   });
 });
@@ -106,4 +113,18 @@ it("la demo exige el costo o la casilla «Aún no sé el costo», como la app", 
   expect(demoCostProblem("", false)).toBe(COST_REQUIRED);
   expect(demoCostProblem("  ", false)).toBe(COST_REQUIRED);
   expect(demoCostProblem("120", true)).toBe(COST_CONFLICT);
+});
+it("cuenta las ventas del día con el corte de Ciudad de México", () => {
+  const shop = example();
+  const sold = shop.pieces.find((p) => p.sale)!;
+  // 23:30 del 1 de diciembre en CDMX (UTC-6) ya es 2 de diciembre en UTC.
+  sold.sale!.date = Date.parse("2026-12-02T05:30:00Z");
+  const night = new Date("2026-12-02T05:45:00Z");
+  expect(totals(shop.pieces, night)).toMatchObject({
+    label: "martes, 1 de diciembre",
+    count: 1,
+    revenue: 42000,
+    profit: 21000,
+  });
+  expect(totals(shop.pieces, new Date("2026-12-02T06:30:00Z")).count).toBe(0);
 });
