@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { listingText } from "@/lib/product-share";
 import { cache } from "react";
 import type { Metadata } from "next";
@@ -124,6 +125,7 @@ function CatalogHeader({ href }: { href: string }) {
     <header className="catalog-header">
       <div className="container">
         <Brand href={href} />
+        <ThemeToggle />
       </div>
     </header>
   );

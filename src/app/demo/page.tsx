@@ -1,5 +1,6 @@
 "use client";
 import { ProductShare } from "@/components/ProductShare";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { listingText } from "@/lib/product-share";
 import { ReservationPanel } from "@/components/ReservationPanel";
 import Link from "next/link";
@@ -190,6 +191,7 @@ export default function Demo() {
           >
             Reiniciar
           </button>
+          <ThemeToggle />
           <Link href="/login" prefetch={false}>
             Salir
           </Link>
