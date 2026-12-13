@@ -19,6 +19,7 @@ describe("disponibilidad pública", () => {
     const business = await prisma.business.create({ data: { name: "Tienda", slug: `tienda-${crypto.randomUUID()}` } });
     const product = await prisma.product.create({ data: { businessId: business.id, reference: "PZ-PUBLICA001", name: "Banco", category: "Hogar", condition: "Con detalles", defects: "Marca superficial", description: "Banco usado de madera", photoPath: "/test.jpg", costCents: 10000, priceCents: 18000 } });
     expect(await getPublicProduct(prisma, business.slug, product.id)).toMatchObject({ id: product.id, status: "AVAILABLE" });
+    expect(await getPublicProduct(prisma, business.slug, product.id)).not.toHaveProperty("costCents");
     await registerSale(prisma, { businessId: business.id, productId: product.id, amountCents: 17500 });
     expect(await getPublicProduct(prisma, business.slug, product.id)).toBeNull();
   });

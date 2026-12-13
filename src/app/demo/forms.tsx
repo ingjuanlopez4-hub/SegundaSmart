@@ -1,0 +1,326 @@
+import { Suggestion } from "./Suggestion";
+import { useState } from "react";
+import { type Piece, type Change, dealSchema, draftSchema } from "@/lib/demo";
+import { formatMoney, pesosToCents } from "@/lib/money";
+import { ProductPhoto } from "@/components/ProductPhoto";
+
+export const mx = (cents: number) => formatMoney(cents).replace(/\.00$/, "");
+type Props = {
+  busy: boolean;
+  cancel: () => void;
+  commit: (change: Change, again?: boolean) => void;
+};
+export function Sale({
+  piece: p,
+  hidden,
+  busy,
+  cancel,
+  commit,
+}: Props & { piece: Piece; hidden: boolean }) {
+  const [amount, setAmount] = useState(String(p.price / 100));
+  const [method, setMethod] = useState("");
+  const deal = dealSchema.safeParse({ amount, method });
+  const cents = pesosToCents(amount);
+  const valid = cents > 0 && cents <= 100000000;
+  return (
+    <form
+      className="stack panel"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (deal.success)
+          commit({
+            type: "sell",
+            piece: p,
+            deal: { amount, method: deal.data.method },
+          });
+      }}
+    >
+      <div className="demo-item">
+        <ProductPhoto src={p.photo} name={p.name} />
+        <div>
+          <h2>{p.name}</h2>
+          {p.code} · Talla {p.size || "sin indicar"}
+          <br />
+          Publicado · {mx(p.price)}
+        </div>
+      </div>
+      <label className="field">
+        Precio final (MXN)
+        <input
+          autoComplete="off"
+          required
+          type="number"
+          inputMode="decimal"
+          step=".01"
+          min=".01"
+          max="1000000"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
+      </label>
+      {valid && (
+        <div className="breakdown" aria-live="polite">
+          {cents < p.price && (
+            <div>
+              Descuento <strong>{mx(p.price - cents)}</strong>
+            </div>
+          )}
+          {!hidden && (
+            <>
+              <div>
+                Costo{" "}
+                <strong>
+                  {p.cost === null ? "Costo pendiente" : mx(p.cost)}
+                </strong>
+              </div>
+              <div>
+                Ganancia bruta{" "}
+                <strong>
+                  {p.cost === null ? "Incompleta" : mx(cents - p.cost)}
+                </strong>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      <fieldset>
+        <legend>Medio de pago</legend>
+        <div className="choices">
+          {["Efectivo", "Transferencia"].map((m) => (
+            <label key={m}>
+              <input
+                type="radio"
+                name="method"
+                required
+                checked={method === m}
+                onChange={() => setMethod(m)}
+              />
+              {m}
+            </label>
+          ))}
+        </div>
+        <small className="muted">
+          Elegir el medio no confirma la recepción del dinero.
+        </small>
+      </fieldset>
+      <button className="button" disabled={busy || !valid}>
+        {busy
+          ? "Registrando…"
+          : "Confirmar venta" + (valid ? " · " + mx(cents) : "")}
+      </button>
+      <button
+        className="button secondary"
+        disabled={busy}
+        type="button"
+        onClick={cancel}
+      >
+        Cancelar
+      </button>
+    </form>
+  );
+}
+
+export function Intake({
+  piece,
+  batch,
+  busy,
+  cancel,
+  commit,
+}: Props & { piece?: Piece; batch: string }) {
+  const [photo, setPhoto] = useState(piece?.photo ?? "");
+  const [name, setName] = useState(piece?.name ?? "");
+  const [description, setDescription] = useState(piece?.description ?? "");
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState("");
+  function choose(file?: File) {
+    if (!file) return;
+    setPhoto("");
+    setError("");
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      !file.size ||
+      file.size > 5242880
+    ) {
+      setError("Elige una foto JPG, PNG o WebP de hasta 5 MB.");
+      return;
+    }
+    setReading(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas
+          .getContext("2d")!
+          .drawImage(img, 0, 0, canvas.width, canvas.height);
+        setPhoto(canvas.toDataURL("image/jpeg", 0.8));
+        setReading(false);
+      };
+      img.onerror = failed;
+      img.src = String(reader.result);
+    };
+    function failed() {
+      setReading(false);
+      setError("No pudimos leer la foto. Elige otra.");
+    }
+    reader.onerror = failed;
+    reader.readAsDataURL(file);
+  }
+  return (
+    <form
+      className="stack panel"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fields = new FormData(e.currentTarget);
+        const draft = {
+          name: String(fields.get("name")),
+          size: String(fields.get("size")),
+          batch: String(fields.get("batch")),
+          description: String(fields.get("description")),
+          price: String(fields.get("price")),
+          cost: String(fields.get("cost")),
+          photo,
+        };
+        if (!draftSchema.safeParse(draft).success) {
+          setError(
+            "Comprueba la foto, el nombre (mínimo dos caracteres) y los importes.",
+          );
+          return;
+        }
+        setError("");
+        commit(
+          { type: "save", piece, draft },
+          (e.nativeEvent as SubmitEvent).submitter?.id === "again",
+        );
+      }}
+    >
+      {photo && <ProductPhoto key={photo} src={photo} name="vista previa" />}
+      <div className="choices">
+        {["Cámara", "Galería"].map((label, i) => (
+          <label key={label} className="button secondary picker">
+            {label}
+            <input
+              type="file"
+              disabled={reading || busy}
+              accept="image/jpeg,image/png,image/webp"
+              capture={i ? undefined : "environment"}
+              onChange={(e) => {
+                choose(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <small role="status">
+        {reading
+          ? "Leyendo foto…"
+          : "Usa fotos de prueba. Se guardan en este navegador hasta reiniciar."}
+      </small>
+      {photo.startsWith("data:") && (
+        <Suggestion
+          photo={photo}
+          apply={(n, d) => {
+            if (
+              (name || description) &&
+              !confirm("¿Reemplazar nombre y descripción por la sugerencia?")
+            )
+              return;
+            setName(n);
+            setDescription(d);
+          }}
+        />
+      )}
+      <label className="field">
+        Nombre
+        <input
+          required
+          name="name"
+          minLength={2}
+          maxLength={120}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        Descripción
+        <textarea
+          name="description"
+          maxLength={1200}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </label>
+      <div className="choices">
+        <label className="field">
+          Talla
+          <input name="size" maxLength={20} defaultValue={piece?.size} />
+        </label>
+        <label className="field">
+          Paca
+          <input
+            name="batch"
+            maxLength={60}
+            defaultValue={piece?.batch ?? batch}
+          />
+        </label>
+      </div>
+      <div className="choices">
+        <label className="field">
+          Costo (MXN)
+          <input
+            name="cost"
+            type="number"
+            inputMode="decimal"
+            step=".01"
+            min="0"
+            max="1000000"
+            defaultValue={piece?.cost != null ? piece.cost / 100 : ""}
+          />
+        </label>
+        <label className="field">
+          Precio (MXN)
+          <input
+            required
+            name="price"
+            type="number"
+            inputMode="decimal"
+            step=".01"
+            min=".01"
+            max="1000000"
+            defaultValue={piece ? piece.price / 100 : ""}
+          />
+        </label>
+      </div>
+      <small>Sin costo, la ganancia quedará incompleta.</small>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+      <button className="button" disabled={reading || busy}>
+        {busy ? "Guardando…" : "Guardar pieza"}
+      </button>
+      {!piece && (
+        <button
+          className="button secondary"
+          id="again"
+          disabled={reading || busy}
+        >
+          Guardar y agregar otra
+        </button>
+      )}
+      <button
+        className="link-button"
+        type="button"
+        disabled={busy}
+        onClick={cancel}
+      >
+        Cancelar
+      </button>
+    </form>
+  );
+}

@@ -172,3 +172,7 @@ vercel env pull .env.local
 npm run db:init:turso
 vercel --prod
 ```
+
+## Demostración móvil
+
+Consulta [la revisión inicial, el recorrido de prueba y la configuración de recuperación](DEMO.md).

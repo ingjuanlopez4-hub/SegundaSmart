@@ -388,3 +388,18 @@ p { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.password-wrap { position:relative; min-width:0 }
+.password-wrap input { padding-right:5.6rem }
+.password-wrap button { position:absolute; right:.8rem; top:50%; transform:translateY(-50%); color:var(--archive); font-size:.9rem }
+.auth-card .brand,.login-card .spread a { display:inline-flex; align-items:center; min-height:44px }
+.login-card,.login-card form { gap:.8rem }
+.login-card h1 { margin:0 0 .5rem; max-width:none; font-size:clamp(1.85rem,5vw,2.55rem) }
+.login-card p { margin:0 }
+.login-card .spread { gap:.35rem; flex-wrap:wrap; font-size:.93rem; color:var(--archive) }
+.login-photo { background:url(/demo/tienda.webp) center 49% / cover; height:clamp(4rem,14vh,9rem); border-radius:.7rem }
+@media(max-width:560px),(max-height:760px) {
+  .auth-shell {padding:.7rem 0}
+  .login-card {padding:1rem; gap:.65rem}
+  .login-photo {height:clamp(3rem,9vh,5rem)}
+}

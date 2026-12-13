@@ -1,0 +1,64 @@
+import { expect, it } from "vitest";
+import { catalog, changeShop, example, totals, status } from "./demo";
+it("negocia #024 sin tocar el precio publicado ni duplicar la venta", () => {
+  const shop = example();
+  const piece = structuredClone(shop.pieces[0]);
+  const before = totals(shop.pieces);
+  expect(catalog(shop)[0]).not.toHaveProperty("cost");
+  const action = {
+    type: "sell",
+    piece,
+    deal: { amount: "320", method: "Transferencia" },
+  } as const;
+  changeShop(shop, action);
+  const sold = shop.pieces[0];
+  expect(sold.price).toBe(35000);
+  expect(sold.sale).toMatchObject({ amount: 32000, method: "Transferencia" });
+  expect(totals(shop.pieces).profit - before.profit).toBe(17000);
+  expect(status(sold)).toBe("Vendida");
+  expect(catalog(shop).some((p) => p.code === "#024")).toBe(false);
+  expect(() => changeShop(shop, action)).toThrow();
+  expect(totals(shop.pieces).revenue - before.revenue).toBe(32000);
+});
+it("impide vender apartados y rechaza medios inválidos", () => {
+  const shop = example();
+  for (const piece of [shop.pieces[0], shop.pieces[2]]) {
+    expect(() =>
+      changeShop(shop, {
+        type: "sell",
+        piece,
+        deal: {
+          amount: "100",
+          method: piece.held ? "Efectivo" : ("Otro" as "Efectivo"),
+        },
+      }),
+    ).toThrow();
+  }
+});
+it("distingue el costo pendiente de cero y separa días", () => {
+  const shop = changeShop(example(true), {
+    type: "save",
+    draft: {
+      name: "Prenda",
+      price: "350",
+      cost: "",
+      size: "M",
+      batch: "Lote 2",
+      photo: "/demo/bolsa.webp",
+      description: "",
+    },
+  });
+  const piece = shop.pieces[0];
+  expect(piece.cost).toBeNull();
+  changeShop(shop, {
+    type: "sell",
+    piece,
+    deal: { amount: "320", method: "Efectivo" },
+  });
+  expect(totals(shop.pieces).incomplete).toBe(true);
+  expect(totals(shop.pieces, new Date(0))).toEqual({
+    profit: 0,
+    revenue: 0,
+    incomplete: false,
+  });
+});
