@@ -1,3 +1,6 @@
+import { BaleForm } from "@/components/BaleForm";
+import { collected } from "@/lib/bales";
+import { reportZone } from "@/lib/monthly-report";
 import Link from "next/link";
 import { FlashNotice } from "@/components/FlashNotice";
 import { SaleForm } from "@/components/SaleForm";
@@ -9,7 +12,7 @@ import { getSalesMetrics, getSalesPage, parseSalesPage } from "@/lib/sale-histor
 import { normalizeProductQuery, productSearchWhere } from "@/lib/product-search";
 
 export const metadata = { title: "Ventas" };
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ producto?: string; pagina?: string | string[]; q?: string | string[]; venta?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ cobro?: string; producto?: string; pagina?: string | string[]; q?: string | string[]; venta?: string }> }) {
   const user = await requireUser();
   const params = await searchParams;
   const query = normalizeProductQuery(params.q);
@@ -20,7 +23,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const { sales, page, totalPages } = await getSalesPage(db, user.businessId, parseSalesPage(params.pagina), metrics.count);
   const balance = <section className="ledger" aria-label="Resultados acumulados">
     <div><span>Ventas</span><strong>{metrics.count}</strong></div>
-    <div><span>Ingresos</span><strong>{formatMoney(metrics.revenue)}</strong></div>
+    <div><span>Importe vendido</span><strong>{formatMoney(metrics.revenue)}</strong></div>
     <div><span>Ganancia</span><strong>{formatMoney(metrics.profit)}</strong></div>
   </section>;
   const search = <ProductSearch initialQuery={query} />;
@@ -29,15 +32,38 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     <header className="page-heading"><div><p className="kicker">Caja</p><h1>Ventas y ganancias</h1><p className="muted">Tu inventario y catálogo se actualizan al confirmar la venta con conexión.</p></div></header>
     {params.venta === "1" && <FlashNotice param="venta"><strong>Venta registrada.</strong> La pieza ya no aparece en el catálogo público.</FlashNotice>}
     {!params.producto && <>{balance}{search}</>}
-    <Link className="button secondary" href="/app/pacas">Pacas y cobros</Link>
+    <div className="cluster"><Link className="button secondary" href="/app/pacas">Pacas y cobros</Link>
+      <Link className="button secondary" href="/app/reporte">Reporte mensual</Link></div>
+    <small className="muted">Confirma los cobros y reembolsos en el historial. Registrar una venta directa deja el cobro pendiente.</small>
     <div className="sales-layout">
       <section aria-labelledby="registrar">
         <div className="section-heading"><h2 id="registrar">Registrar venta</h2></div>
         {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} products={products} initialId={params.producto} />}
       </section>
       <section aria-labelledby="historial">
-        <div className="section-heading"><h2 id="historial">Historial</h2><span>{metrics.count} ventas</span></div>
-        {sales.length === 0 ? <div className="empty-inline"><p>Aún no hay ventas.</p><span className="muted">Las ventas confirmadas aparecerán aquí.</span></div> : <div className="sale-list">{sales.map((sale) => <article className="sale-row" key={sale.id}><div><strong>{sale.product.name}</strong><div className="muted"><time dateTime={sale.soldAt.toISOString()}>{sale.soldAt.toLocaleDateString("es-MX")}</time><span>Ganancia {formatMoney(sale.amountCents - sale.product.costCents)}</span></div></div><span className="price">{formatMoney(sale.amountCents)}</span></article>)}</div>}
+        <div className="section-heading"><h2 id="historial">Historial</h2><span>{metrics.count} {metrics.count === 1 ? "venta" : "ventas"}</span></div>
+        {sales.length === 0 ? <div className="empty-inline"><p>Aún no hay ventas.</p><span className="muted">Las ventas confirmadas aparecerán aquí.</span></div> : <div className="sale-list">{sales.map(sale => {
+          const { product, productId, movements } = sale;
+          const lot = product.baleItem;
+          const balance = collected({ product, movements: lot?.movements ?? movements });
+          return <article className="sale-row" id={"venta-" + productId} key={sale.id}>
+            <div><strong>{product.name}</strong><div className="muted">{product.reference}
+              <time dateTime={sale.soldAt.toISOString()}>{sale.soldAt.toLocaleDateString("es-MX", { timeZone: reportZone })}</time>
+              <span>Ganancia {formatMoney(sale.amountCents - product.costCents)}</span>
+            </div></div>
+            <span className="price">{formatMoney(sale.amountCents)}</span>
+            <details className="sale-receipts" open={params.cobro === productId}>
+              <summary>Cobrado neto · {formatMoney(balance)} · Ver movimientos</summary>
+              {params.cobro === productId && <FlashNotice param="cobro">Movimiento registrado.</FlashNotice>}
+              {lot ? <Link className="button secondary" href={`/app/pacas?id=${lot.baleId}&pieza=${productId}#mov-${productId}`}>Gestionar cobros en la paca</Link>
+                : <>
+                  <BaleForm payment={{ productId, balance, total: sale.amountCents }} />
+                  {[...movements, ...product.entries].filter(m => m.amountCents).sort((a,b) => +b.createdAt - +a.createdAt).map((m,i) =>
+                    <p key={i}>{m.createdAt.toLocaleDateString("es-MX", { timeZone: reportZone })} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {formatMoney(Math.abs(m.amountCents))}</p>)}
+                </>}
+            </details>
+          </article>;
+        })}</div>}
         {totalPages > 1 && <nav className="pagination" aria-label="Páginas del historial">
           {page > 1 ? <Link className="button secondary" href={`/app/ventas?pagina=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}>Anterior</Link> : <span />}
           <span className="muted">Página {page} de {totalPages}</span>

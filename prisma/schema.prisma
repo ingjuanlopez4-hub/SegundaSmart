@@ -91,6 +91,7 @@ model Product {
 }
 
 model Sale {
+  movements SaleMovement[]
   id         String   @id @default(cuid())
   businessId String
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -151,4 +152,14 @@ model BaleMovement {
   amountCents Int
   createdAt DateTime @default(now())
   @@index([productId])
+}
+
+model SaleMovement {
+  id          String   @id
+  saleId      String
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  amountCents Int
+  createdAt   DateTime @default(now())
+
+  @@index([saleId])
 }

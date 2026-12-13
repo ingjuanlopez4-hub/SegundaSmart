@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { baleAction } from "@/lib/bales";
 import { formatMoney } from "@/lib/money";
 
-type Payment = { baleId: string; productId: string; balance: number; total: number };
+type Payment = { baleId?: string; productId: string; balance: number; total: number };
 
 type Assignment = {
   baleId: string; cost: number;
@@ -41,12 +41,21 @@ export function BaleForm({ payment, assignment }: { payment?: Payment; assignmen
     setPending(true);
     setMessage("");
     try {
-      const response = await fetch("/api/pacas", {
+      const direct = payment && !payment.baleId;
+      const response = await fetch(direct ? "/api/ventas/cobros" : "/api/pacas", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo guardar.");
       // Una navegación completa evita reutilizar saldos anteriores del router.
+      if (direct) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("cobro", payment.productId);
+        url.searchParams.delete("venta");
+        url.hash = "venta-" + payment.productId;
+        window.location.replace(url);
+        return;
+      }
       const lot = payment?.baleId ?? assignment?.baleId ?? result.id;
       const focus = payment ? "&pieza=" + payment.productId + "#mov-" + payment.productId : "";
       window.location.replace("/app/pacas?id=" + lot + "&registro=" + result.id + focus);

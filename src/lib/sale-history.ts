@@ -40,7 +40,14 @@ export async function getSalesPage(
   const page = Math.min(requestedPage, totalPages);
   const sales = await client.sale.findMany({
     where: { businessId },
-    include: { product: { select: { name: true, costCents: true } } },
+    include: {
+      movements: { select: { amountCents: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+      product: { select: {
+        name: true, reference: true, costCents: true,
+        entries: { select: { amountCents: true, createdAt: true } },
+        baleItem: { select: { baleId: true, movements: { select: { amountCents: true } } } },
+      } },
+    },
     orderBy: [{ soldAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * SALES_PAGE_SIZE,
     take: SALES_PAGE_SIZE,

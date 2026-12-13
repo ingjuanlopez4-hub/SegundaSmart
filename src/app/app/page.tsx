@@ -27,14 +27,15 @@ export default async function DashboardPage() {
     <section className="ledger" aria-label="Estado del negocio · totales acumulados">
       <div><span>Piezas disponibles</span><strong>{available}</strong><Link href="/app/inventario?estado=disponibles">Ver inventario <span aria-hidden="true">↗</span></Link></div>
       <div><span>Piezas vendidas</span><strong>{sold}</strong><Link href="/app/inventario?estado=vendidas">Ver piezas vendidas <span aria-hidden="true">↗</span></Link></div>
-      <div><span>Ingresos acumulados</span><strong>{formatMoney(metrics.revenue)}</strong><small>MXN · ventas registradas</small></div>
-      <div><span>Ganancia acumulada</span><strong>{formatMoney(metrics.profit)}</strong><small>MXN · ingresos menos costo</small></div>
+      <div><span>Ventas acumuladas</span><strong>{formatMoney(metrics.revenue)}</strong><small>MXN · ventas registradas</small></div>
+      <div><span>Ganancia acumulada</span><strong>{formatMoney(metrics.profit)}</strong><small>MXN · ventas menos costo</small></div>
     </section>
     {aged > 0 && <Link className="aging-summary" href={inventoryHref("", "disponibles", 1, reviewDays)}>
       <span><strong>{aged} {aged === 1 ? "pieza disponible" : "piezas disponibles"}</strong> con {reviewDays} días o más en inventario</span>
       <strong>Revisar precios →</strong>
     </Link>}
-    <Link className="button secondary" href="/app/pacas">Control de pacas</Link>
+    <div className="cluster"><Link className="button secondary" href="/app/pacas">Control de pacas</Link>
+      <Link className="button secondary" href="/app/reporte">Reporte mensual</Link></div>
     <div className="dashboard-workspace">
       <section className="recent-pieces" aria-labelledby="recientes">
         <div className="section-heading"><div><h2 id="recientes">Listas para su próxima historia</h2><p className="muted">Tus piezas disponibles más recientes.</p></div><Link className="text-link" href="/app/inventario">Ver todas <span aria-hidden="true">→</span></Link></div>
