@@ -241,3 +241,36 @@ it("no inicializa una base de destino vacía en el despliegue", async () => {
   await expect(ensureReservations(client)).rejects.toThrow();
   expect(await schema()).toEqual([]);
 });
+
+it("actualiza la versión original en sitio y conserva ventas, usuarios, productos y sus relaciones", async () => {
+  await legacyFixture();
+  await client.execute("INSERT INTO User (id,email,name,passwordHash,businessId) VALUES ('u','test@local.test','QA','hash','b')");
+  const previous = (await products())[0];
+  const previousSales = await sales();
+  expect(await ensureReservations(client)).toEqual({changed:true});
+  expect(await products()).toEqual([{...previous,reference:"PZ-PIEZA",defects:null}]);
+  expect(await sales()).toEqual(previousSales);
+  expect((await client.execute("SELECT * FROM BusinessOwnership")).rows).toEqual([{userId:"u",businessId:"b",requestKey:null}]);
+  expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
+  await expect(client.execute("UPDATE Product SET status='INVALID'")).rejects.toThrow();
+  expect(await ensureReservations(client)).toEqual({changed:false});
+  expect(await migrateWithClient(client)).toEqual({changed:false});
+});
+
+it("revierte también las columnas nuevas si la instalación final falla", async () => {
+  await legacyFixture();
+  await client.execute("CREATE INDEX ReservationEntry_productId_createdAt_idx ON Product(name)");
+  const before = await schema();
+  const previous = await products();
+  await expect(ensureReservations(client)).rejects.toThrow(/incompatible/);
+  expect(await schema()).toEqual(before);
+  expect(await products()).toEqual(previous);
+});
+
+it("no modifica variantes no reconocidas del inventario", async () => {
+  await legacyFixture();
+  await client.execute("ALTER TABLE Product ADD COLUMN extra TEXT");
+  const before = await schema();
+  await expect(ensureReservations(client)).rejects.toThrow(/desconocida/);
+  expect(await schema()).toEqual(before);
+});
