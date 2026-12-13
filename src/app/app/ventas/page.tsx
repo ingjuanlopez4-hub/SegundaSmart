@@ -26,12 +26,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const search = <ProductSearch initialQuery={query} />;
 
   return <main id="contenido" className="page stack page-content sales-page">
-    <header className="page-heading"><div><p className="kicker">Caja</p><h1>Ventas y ganancias</h1><p className="muted">Registra una venta. Tu inventario y catálogo se actualizan al instante.</p></div></header>
+    <header className="page-heading"><div><p className="kicker">Caja</p><h1>Ventas y ganancias</h1><p className="muted">Tu inventario y catálogo se actualizan al confirmar la venta con conexión.</p></div></header>
     {params.venta === "1" && <FlashNotice param="venta"><strong>Venta registrada.</strong> La pieza ya no aparece en el catálogo público.</FlashNotice>}
     {!params.producto && <>{balance}{search}</>}
     <div className="sales-layout">
       <section aria-labelledby="registrar">
-        <div className="section-heading"><h2 id="registrar">Registrar venta</h2><span>{products.length} disponibles</span></div>
+        <div className="section-heading"><h2 id="registrar">Registrar venta</h2></div>
         {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} products={products} initialId={params.producto} />}
       </section>
       <section aria-labelledby="historial">

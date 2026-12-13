@@ -1,3 +1,4 @@
+import { SaleSync } from "@/components/SaleSync";
 import Link from "next/link";
 import { AppNavigation } from "@/components/AppNavigation";
 import { Brand } from "@/components/Brand";
@@ -17,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <div className="app-stage">
         <header className="app-header"><Brand /><Link className="business-name" href="/app/negocios" title={user.business.name}>{user.business.name}</Link><div className="header-actions"><Link href={`/catalogo/${user.business.slug}`} target="_blank">Catálogo <span aria-hidden="true">↗</span></Link><LogoutButton /></div></header>
-        {children}
+        <SaleSync key={user.id + ":" + user.businessId} userId={user.id} businessId={user.businessId}>{children}</SaleSync>
       </div>
     </div>
     <AppNavigation mobile />

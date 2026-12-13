@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
 
 type TransactionClient = Prisma.TransactionClient;
@@ -6,14 +7,29 @@ export class ProductAlreadySoldError extends Error {}
 
 export async function registerSale(
   prisma: PrismaClient,
-  input: { businessId: string; productId: string; amountCents: number },
+  input: { businessId: string; productId: string; amountCents: number; operationId?: string },
 ) {
-  return prisma.$transaction((tx) => sellAvailable(tx, input));
+  // La clave primaria conserva el comprobante aunque se pierda la respuesta HTTP.
+  const id = input.operationId
+    ? "sync_" + createHash("sha256").update(input.businessId + ":" + input.operationId).digest("hex")
+    : undefined;
+  return prisma.$transaction(async (tx) => {
+    if (id) {
+      const prior = await tx.sale.findUnique({ where: { id } });
+      if (prior) {
+        if (prior.businessId !== input.businessId || prior.productId !== input.productId || prior.amountCents !== input.amountCents)
+          throw new ProductAlreadySoldError("La operación ya se registró con otros datos");
+        return prior;
+      }
+    }
+    return sellAvailable(tx, input, id);
+  });
 }
 
 export async function sellAvailable(
   tx: TransactionClient,
   input: { businessId: string; productId: string; amountCents: number },
+  id?: string,
 ) {
   const claimed = await tx.product.updateMany({
     where: {
@@ -28,6 +44,7 @@ export async function sellAvailable(
     throw new ProductAlreadySoldError("El producto ya fue vendido o no existe");
   return tx.sale.create({
     data: {
+      id,
       businessId: input.businessId,
       productId: input.productId,
       amountCents: input.amountCents,
