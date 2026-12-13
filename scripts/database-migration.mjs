@@ -19,6 +19,14 @@ function definitions(sql, type) {
   }));
 }
 
+// SQLite appends new columns before the first table constraint.
+const referenceColumn = `"reference" TEXT NOT NULL DEFAULT '' CHECK ("status" IN ('AVAILABLE', 'SOLD'))`;
+const defectsColumn = '"defects" TEXT';
+function additiveProduct(initialProduct) {
+  return initialProduct.replace('CONSTRAINT "Product_businessId_fkey"',
+    `${referenceColumn}, ${defectsColumn}, CONSTRAINT "Product_businessId_fkey"`);
+}
+
 /**
  * Requires a backup and an exclusive maintenance window. Check real table
  * constraints and index definitions, not a ledger or just column presence.
@@ -42,6 +50,8 @@ export async function migrateWithClient(client) {
   const actualTables = new Map(snapshot.filter((r) => r.type === "table").map((r) => [r.name, r.sql]));
   const empty = snapshot.length === 0;
   const legacy = !empty && canonical(actualTables.get("Product") ?? "") === canonical(oldTables.get("Product"));
+  const additive = additiveProduct(oldTables.get("Product"));
+  if (canonical(actualTables.get("Product") ?? "") === canonical(additive)) tables.set("Product", additive);
   if (actualTables.has("BusinessOwnership")) {
     const definition = definitions(ownership, "table").get("BusinessOwnership");
     if (canonical(actualTables.get("BusinessOwnership")) !== canonical(definition)) throw new Error("Esquema incompatible en BusinessOwnership; requiere revisión.");
@@ -103,31 +113,63 @@ export async function migrateWithClient(client) {
   return { changed: changes.length > 0 };
 }
 
-// Vercel production only. Never run the general schema rebuild from a build.
+// Production builds must never run the general schema rebuild. Only add
+// missing objects to known versions, using a single SQLite write transaction.
 export async function ensureReservations(client) {
-  const sql = await readFile(new URL("../prisma/migrations/20261213000000_reservations/migration.sql", import.meta.url), "utf8");
-  const expected = new Map([...definitions(sql, "table"), ...definitions(sql, "index")]);
-  if (expected.size !== 3 || statements(sql).length !== 3) throw new Error("Migración de apartados inesperada.");
+  const migration = (name) => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8");
+  const [initial, upgrade, ownership, reservations] = await Promise.all([
+    "20260730000000_init", "20260730010000_product_reference_defects",
+    "20261022000000_business_ownership", "20261213000000_reservations",
+  ].map(migration));
+  const original = definitions(initial, "table").get("Product");
+  const upgraded = definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"');
+  const additive = additiveProduct(original);
+  const expected = new Map([
+    ...definitions(ownership, "table"), ...definitions(ownership, "index"),
+    ...definitions(reservations, "table"), ...definitions(reservations, "index"),
+    ...[...definitions(upgrade, "index")].filter(([name]) => name === "Product_businessId_reference_key"),
+  ]);
   const tx = await client.transaction("write");
   try {
-    await tx.execute('SELECT id, businessId, priceCents, reference, status FROM Product LIMIT 0');
-    await tx.execute('SELECT productId, businessId, amountCents FROM Sale LIMIT 0');
     const readSchema = async () => new Map((await tx.execute(schemaQuery)).rows.map(row => [row.name, row.sql]));
     const before = await readSchema();
-    if (before.has("Reservation") !== before.has("ReservationEntry")) throw new Error("Esquema parcial de apartados.");
-    let changed = false;
+    const product = canonical(before.get("Product") ?? "");
+    const legacy = product === canonical(original);
+    if (!legacy && product !== canonical(upgraded) && product !== canonical(additive)) {
+      throw new Error("Versión de Product desconocida. Despliegue detenido.");
+    }
+    if (before.has("new_Product") || before.has("Reservation") !== before.has("ReservationEntry")) {
+      throw new Error("Esquema parcial. Despliegue detenido.");
+    }
+    const changes = [];
+    if (legacy) {
+      const triggers = await tx.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' AND tbl_name='Product' LIMIT 1");
+      if (triggers.rows.length) throw new Error("Revisar los triggers de Product antes de migrar.");
+      changes.push(
+        `ALTER TABLE "Product" ADD COLUMN ${referenceColumn}`,
+        `ALTER TABLE "Product" ADD COLUMN ${defectsColumn}`,
+        `UPDATE "Product" SET "reference" = 'PZ-' || UPPER("id") WHERE "reference" = ''`,
+      );
+    }
     for (const [name, statement] of expected) {
-      if (!before.has(name)) {
-        await tx.execute(statement);
-        changed = true;
+      if (before.has(name)) continue;
+      changes.push(statement);
+      if (name === "BusinessOwnership") {
+        changes.push('INSERT INTO "BusinessOwnership" ("userId", "businessId") SELECT "id", "businessId" FROM "User"');
       }
     }
+    await tx.batch([
+      ...changes,
+      'SELECT id, businessId, priceCents, reference, defects, status FROM Product LIMIT 0',
+      'SELECT productId, businessId, amountCents FROM Sale LIMIT 0',
+    ]);
     const after = await readSchema();
+    expected.set("Product", legacy ? additive : before.get("Product"));
     for (const [name, statement] of expected) {
       if (canonical(after.get(name) ?? "") !== canonical(statement)) throw new Error(`Esquema incompatible en ${name}.`);
     }
     await tx.commit();
-    return { changed };
+    return { changed: changes.length > 0 };
   } finally {
     tx.close();
   }
