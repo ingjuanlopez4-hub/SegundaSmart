@@ -442,3 +442,15 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .share-dialog [role=status]:not(:empty) { font-size:.9rem; color:var(--archive-dark); font-weight:600 }
 .share-dialog .share-preview { padding:.8rem; gap:.4rem }
 .share-dialog .share-body { gap:.55rem }
+
+.sale-sync {
+  margin: 1rem auto;
+  width: min(100% - 2rem, 44rem);
+  padding: 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-left: 4px solid currentColor;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.sale-sync .button { min-height: 44px; }

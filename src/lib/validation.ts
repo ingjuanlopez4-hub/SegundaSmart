@@ -54,6 +54,11 @@ export const aiSchema = z.object({
 });
 
 export const saleSchema = z.object({
+  sync: z.object({
+    operationId: z.string().uuid(),
+    businessId: z.string().cuid(),
+    userId: z.string().cuid(),
+  }).optional(),
   productId: z.string().cuid("Producto inválido"),
   amount: money.pipe(z.number().positive("El importe debe ser mayor a cero")),
 });

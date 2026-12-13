@@ -195,3 +195,13 @@ En Inventario o en la ficha pública, selecciona **Compartir por WhatsApp**. Rev
 - La vista previa vuelve a comprobar la disponibilidad antes de abrir WhatsApp, copiar o compartir un archivo. Apartar o vender inhabilita la ficha y la nueva consulta de la foto. No es posible retirar mensajes o copias que un tercero ya guardó.
 
 No se requieren migraciones ni credenciales de WhatsApp para esta función.
+
+### Ventas con conexión intermitente
+
+Desde una pantalla de ventas ya cargada, cada confirmación se guarda primero en IndexedDB del navegador. La bandeja separa usuario y negocio y contiene la referencia, los identificadores, el importe y cualquier aviso de conflicto. Requiere HTTPS o localhost y almacenamiento disponible. No borres los datos del sitio ni cierres una sesión privada si hay ventas pendientes.
+
+Al abrir la app con la misma cuenta y negocio, recuperar el foco o la conexión, o cada 30 segundos con la app visible, se reintenta la sincronización. También se puede pulsar «Reintentar ahora». Si cerraste la app, vuelve a abrirla con conexión. No se descargan pantallas para uso sin red. Los apartados, abonos y altas de inventario requieren conexión.
+
+La fecha de venta es la de confirmación del servidor. Hasta entonces, el historial, el catálogo y otros dispositivos no reflejan el pendiente. La API verifica la sesión y deriva el ID de la venta del negocio y del UUID de operación. Un reintento con la misma pieza e importe recupera el comprobante. Una pieza ya vendida o apartada genera un aviso persistente que requiere revisión. No se necesitan migraciones.
+
+Para verificar en una tienda de prueba, carga Ventas, desconecta la red, registra una pieza y cierra la pestaña. Al volver con red debe aparecer una sola venta. Repite con otra pieza y véndela desde otro dispositivo antes de reconectar. Comprueba que se conserva el importe de la primera venta confirmada y que aparece el aviso de conflicto.

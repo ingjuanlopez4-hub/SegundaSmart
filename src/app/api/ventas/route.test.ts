@@ -76,3 +76,29 @@ describe("contrato HTTP de ventas", () => {
     expect(await db.sale.count({ where: { productId } })).toBe(1);
   });
 });
+
+describe("sincronización de ventas", () => {
+  function session() {
+    const userId = productId;
+    mocks.requireApiUser.mockResolvedValue({ businessId, id: userId });
+    return { userId, businessId, operationId: crypto.randomUUID() };
+  }
+
+  it("recupera el comprobante si se perdió la respuesta y distingue otra venta", async () => {
+    const sync = session();
+    const first = await POST(request({ sync }));
+    expect(first.status).toBe(201);
+    expect(await (await POST(request({ sync }))).json()).toEqual(await first.json());
+    expect((await POST(request({ sync, amount: "1" }))).status).toBe(409);
+    expect((await POST(request({ sync: session() }))).status).toBe(409);
+    expect(await db.sale.count()).toBe(1);
+  });
+
+  it("rechaza cambios de negocio, usuario o claves inválidas", async () => {
+    const sync = session();
+    expect((await POST(request({ sync: { ...sync, businessId: otherBusinessId } }))).status).toBe(403);
+    expect((await POST(request({ sync: { ...sync, userId: otherBusinessId } }))).status).toBe(403);
+    expect((await POST(request({ sync: { ...sync, operationId: "" } }))).status).toBe(422);
+    expect(await db.sale.count()).toBe(0);
+  });
+});
