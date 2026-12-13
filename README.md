@@ -278,6 +278,24 @@ En **Inventario**, cada pieza disponible y sin apartar tiene el botón **Editar*
 
 No requiere migraciones ni variables de entorno.
 
+### Ventas de hoy
+
+El **Resumen** muestra, además de los totales acumulados, un panel **Hoy** con la fecha, el número de ventas, el importe y la ganancia del día.
+
+- **Qué cuenta como «hoy»:** el día en hora de Ciudad de México, con la fecha de confirmación del servidor. Una venta guardada sin conexión se suma al sincronizarse, igual que en el reporte mensual. Se aceptan fechas guardadas como número o como texto (libSQL).
+- **Ganancia incompleta:** las ventas sin costo suman al importe pero no a la ganancia. Se indica «Incompleta · N ventas sin costo».
+- **Estados:** sin ventas aparece «Aún no hay ventas hoy» con un enlace a Ventas. El botón **Ocultar importes** también oculta el importe y la ganancia del día.
+- **Sin migraciones ni cambios en la API.** Código en `todayRange` y `todaySales` de `src/lib/monthly-report.ts`.
+- **Pruebas:**
+  - corte a la medianoche de Ciudad de México;
+  - exclusión de ventas de otros días y de otros negocios;
+  - fechas en texto y ventas sin costo.
+- **Verificado en Chromium móvil** (Pixel 5, y 360 px en oscuro) contra la compilación de producción:
+  - estado vacío con enlace;
+  - con dos ventas, una sin costo: 2 ventas, $370 de importe, $200 de ganancia y aviso de incompleta;
+  - importes ocultos;
+  - sin desbordamiento y sin errores de JavaScript.
+
 ### Costo pendiente
 
 Una pieza se puede registrar sin saber cuánto costó, por ejemplo si se recibió regalada o en consignación sin precio. En el alta o la edición se marca **Aún no sé el costo**: el campo de costo queda deshabilitado y la ganancia estimada aparece como «Pendiente · falta el costo».

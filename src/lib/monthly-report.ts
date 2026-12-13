@@ -111,3 +111,33 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
     },
   };
 }
+
+/** Día actual en Ciudad de México, como rango UTC [start, end). */
+export function todayRange(now = new Date()) {
+  const local = parts(now);
+  const day = Date.UTC(+local.year, +local.month - 1, +local.day);
+  return {
+    start: midnight(day), end: midnight(day + 86_400_000),
+    label: new Intl.DateTimeFormat("es-MX", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(day),
+  };
+}
+
+/** Ventas confirmadas hoy (fecha del servidor). Sin costo conocido no suman ganancia. */
+export async function todaySales(db: PrismaClient, businessId: string, range: ReturnType<typeof todayRange>) {
+  const sold = timestamp(Prisma.sql`s.soldAt`);
+  const [row] = await db.$queryRaw<Array<Record<string, bigint>>>`
+    SELECT
+      COUNT(*) AS count,
+      COALESCE(SUM(s.amountCents), 0) AS revenue,
+      COALESCE(SUM(CASE WHEN p.costPending THEN 0 ELSE s.amountCents - p.costCents END), 0) AS profit,
+      COUNT(CASE WHEN p.costPending THEN 1 END) AS pendingCount,
+      COALESCE(SUM(CASE WHEN p.costPending THEN s.amountCents ELSE 0 END), 0) AS pendingRevenue
+    FROM Sale s JOIN Product p ON p.id = s.productId
+    WHERE s.businessId = ${businessId} AND p.businessId = ${businessId}
+      AND ${sold} >= ${range.start} AND ${sold} < ${range.end}
+  `;
+  return {
+    count: Number(row.count), revenue: Number(row.revenue), profit: Number(row.profit),
+    pendingCost: { count: Number(row.pendingCount), revenue: Number(row.pendingRevenue) },
+  };
+}

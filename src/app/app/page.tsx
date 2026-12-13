@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { getSalesMetrics } from "@/lib/sale-history";
+import { todayRange, todaySales } from "@/lib/monthly-report";
 import { AmountsToggle } from "@/components/AmountsToggle";
 import { PrivateAmount } from "@/components/PrivateAmount";
 import { ProductPhoto } from "@/components/ProductPhoto";
@@ -14,12 +15,14 @@ import { absoluteAppUrl, publicProductPath } from "@/lib/product-reference";
 export const metadata = { title: "Resumen" };
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [available, sold, metrics, recent, aged] = await Promise.all([
+  const today = todayRange();
+  const [available, sold, metrics, recent, aged, daily] = await Promise.all([
     db.product.count({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null } }),
     db.product.count({ where: { businessId: user.businessId, status: "SOLD" } }),
     getSalesMetrics(db, user.businessId),
     db.product.findMany({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null }, orderBy: { createdAt: "desc" }, take: 4 }),
     agedInventory(db, { businessId: user.businessId, businessSlug: user.business.slug, query: "" }, reviewDays, Date.now()).count(),
+    todaySales(db, user.businessId, today),
   ]);
   return <main id="contenido" className="page dashboard-page">
     <header className="page-heading dashboard-heading">
@@ -27,6 +30,15 @@ export default async function DashboardPage() {
       <Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>
     </header>
     <div className="amounts-bar"><AmountsToggle /></div>
+    <section className="today-summary" aria-labelledby="hoy">
+      <div className="today-heading"><h2 id="hoy">Hoy</h2><span className="muted">{today.label}</span></div>
+      {daily.count ? <dl>
+        <div><dt>Ventas</dt><dd>{daily.count}</dd></div>
+        <div><dt>Importe</dt><dd><PrivateAmount>{formatMoney(daily.revenue)}</PrivateAmount></dd></div>
+        <div><dt>Ganancia</dt><dd><PrivateAmount>{formatMoney(daily.profit)}</PrivateAmount></dd>{daily.pendingCost.count > 0 && <small className="cost-pending">Incompleta · {daily.pendingCost.count} {daily.pendingCost.count === 1 ? "venta" : "ventas"} sin costo</small>}</div>
+      </dl> : <p className="muted">Aún no hay ventas hoy. <Link href="/app/ventas">Registrar una venta</Link></p>}
+      <small className="muted">Ventas confirmadas hoy, hora de Ciudad de México. Las pendientes sin conexión se suman al sincronizarse.</small>
+    </section>
     <section className="ledger" aria-label="Estado del negocio · totales acumulados">
       <div><span>Piezas disponibles</span><strong>{available}</strong><Link href="/app/inventario?estado=disponibles">Ver inventario <span aria-hidden="true">↗</span></Link></div>
       <div><span>Piezas vendidas</span><strong>{sold}</strong><Link href="/app/inventario?estado=vendidas">Ver piezas vendidas <span aria-hidden="true">↗</span></Link></div>
