@@ -205,3 +205,16 @@ Al abrir la app con la misma cuenta y negocio, recuperar el foco o la conexión,
 La fecha de venta es la de confirmación del servidor. Hasta entonces, el historial, el catálogo y otros dispositivos no reflejan el pendiente. La API verifica la sesión y deriva el ID de la venta del negocio y del UUID de operación. Un reintento con la misma pieza e importe recupera el comprobante. Una pieza ya vendida o apartada genera un aviso persistente que requiere revisión. No se necesitan migraciones.
 
 Para verificar en una tienda de prueba, carga Ventas, desconecta la red, registra una pieza y cierra la pestaña. Al volver con red debe aparecer una sola venta. Repite con otra pieza y véndela desde otro dispositivo antes de reconectar. Comprueba que se conserva el importe de la primera venta confirmada y que aparece el aviso de conflicto.
+
+### Control de pacas
+
+En **Resumen → Control de pacas** o **Ventas → Pacas y cobros**, crea una paca con nombre único en tu negocio, número total de prendas e inversión en MXN. Se distribuye el costo entre todas las prendas, aunque falten fichas. Si sobran centavos, las primeras piezas reciben un centavo adicional hasta completar la inversión exacta.
+
+- Selecciona la paca al agregar una pieza. **Guardar y agregar otra** abre una ficha limpia con la misma paca mientras haya cupo. También puedes vincular una pieza disponible sin paca ni apartado. Se pide confirmación para sustituir el costo individual y se conserva el precio publicado.
+- Las ventas directas, incluso las sincronizadas después de perder conexión, cuentan para la ganancia bruta al registrarse. Abre cada venta en la paca para confirmar el dinero recibido, total o parcial. Puedes registrar reembolsos hasta el saldo cobrado. Estos movimientos son registros internos y no transfieren dinero ni reincorporan una pieza al inventario.
+- La recuperación usa cobros confirmados y abonos de apartados, menos reembolsos. La liquidación de un apartado no duplica sus abonos. La ganancia bruta usa los importes de venta registrados menos el costo asignado a las piezas vendidas. Los movimientos de caja no modifican el importe original de venta. Para utilidad neta faltan gastos y otros ajustes.
+- Las existencias incluyen apartados y prendas aún sin ficha. El conteo de disponibles solo incluye fichas listas para venta. Las operaciones de pacas requieren conexión.
+
+Ejemplo de comprobación con 100 prendas por $4,000 y 35 vendidas y cobradas por $4,550 en total. El promedio es $40, el costo vendido $1,400 y la ganancia bruta $3,150. Se recuperó la inversión más $550 y quedan 65 prendas con costo de $2,600.
+
+La migración aditiva `20261213010000_bales` crea Bale, BaleItem y BaleMovement. En local usa el flujo de migración del proyecto antes de abrir el módulo. El despliegue de producción aplica y verifica las tablas en una transacción de Turso. Si el esquema está incompleto, detiene el proceso para revisar el respaldo.

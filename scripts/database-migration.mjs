@@ -27,6 +27,11 @@ function additiveProduct(initialProduct) {
     `${referenceColumn}, ${defectsColumn}, CONSTRAINT "Product_businessId_fkey"`);
 }
 
+function checkBales(schema) {
+  const count = ["Bale", "BaleItem", "BaleMovement"].filter(name => schema.has(name)).length;
+  if (count && count !== 3) throw new Error("Esquema parcial de pacas. Revisa el respaldo antes de continuar.");
+}
+
 /**
  * Requires a backup and an exclusive maintenance window. Check real table
  * constraints and index definitions, not a ledger or just column presence.
@@ -41,13 +46,15 @@ export async function migrateWithClient(client) {
   const initial = await readFile(new URL("../prisma/migrations/20260730000000_init/migration.sql", import.meta.url), "utf8");
   const upgrade = await readFile(new URL("../prisma/migrations/20260730010000_product_reference_defects/migration.sql", import.meta.url), "utf8");
   const ownership = await readFile(new URL("../prisma/migrations/20261022000000_business_ownership/migration.sql", import.meta.url), "utf8");
-  const reservations = await readFile(new URL("../prisma/migrations/20261213000000_reservations/migration.sql", import.meta.url), "utf8");
+  const additions = (await Promise.all(["20261213000000_reservations", "20261213010000_bales"]
+    .map(name => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8")))).join("\n");
   const oldTables = definitions(initial, "table");
   const tables = new Map(oldTables);
   tables.set("Product", definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"'));
-  const indexes = new Map([...definitions(initial, "index"), ...definitions(upgrade, "index"), ...definitions(ownership, "index"), ...definitions(reservations, "index")]);
+  const indexes = new Map([...definitions(initial, "index"), ...definitions(upgrade, "index"), ...definitions(ownership, "index"), ...definitions(additions, "index")]);
   const snapshot = (await client.execute(schemaQuery)).rows;
   const actualTables = new Map(snapshot.filter((r) => r.type === "table").map((r) => [r.name, r.sql]));
+  checkBales(actualTables);
   const empty = snapshot.length === 0;
   const legacy = !empty && canonical(actualTables.get("Product") ?? "") === canonical(oldTables.get("Product"));
   const additive = additiveProduct(oldTables.get("Product"));
@@ -73,7 +80,7 @@ export async function migrateWithClient(client) {
   if (actualTables.has("Reservation") !== actualTables.has("ReservationEntry")) {
     throw new Error("Esquema parcial de apartados. Revisa el respaldo antes de continuar.");
   }
-  for (const [name, sql] of definitions(reservations, "table")) {
+  for (const [name, sql] of definitions(additions, "table")) {
     if (!actualTables.has(name)) changes.push(sql);
     else if (canonical(actualTables.get(name)) !== canonical(sql)) throw new Error(`Esquema incompatible en ${name}; requiere revisión.`);
   }
@@ -117,15 +124,16 @@ export async function migrateWithClient(client) {
 // missing objects to known versions, using a single SQLite write transaction.
 export async function ensureReservations(client) {
   const migration = (name) => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8");
-  const [initial, upgrade, ownership, reservations] = await Promise.all([
+  const [initial, upgrade, ownership, reservations, bales] = await Promise.all([
     "20260730000000_init", "20260730010000_product_reference_defects",
-    "20261022000000_business_ownership", "20261213000000_reservations",
+    "20261022000000_business_ownership", "20261213000000_reservations", "20261213010000_bales",
   ].map(migration));
   const original = definitions(initial, "table").get("Product");
   const upgraded = definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"');
   const additive = additiveProduct(original);
   const expected = new Map([
     ...definitions(ownership, "table"), ...definitions(ownership, "index"),
+    ...definitions(bales, "table"), ...definitions(bales, "index"),
     ...definitions(reservations, "table"), ...definitions(reservations, "index"),
     ...[...definitions(upgrade, "index")].filter(([name]) => name === "Product_businessId_reference_key"),
   ]);
@@ -133,6 +141,7 @@ export async function ensureReservations(client) {
   try {
     const readSchema = async () => new Map((await tx.execute(schemaQuery)).rows.map(row => [row.name, row.sql]));
     const before = await readSchema();
+    checkBales(before);
     const product = canonical(before.get("Product") ?? "");
     const legacy = product === canonical(original);
     if (!legacy && product !== canonical(upgraded) && product !== canonical(additive)) {

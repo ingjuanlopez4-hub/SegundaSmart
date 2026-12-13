@@ -29,6 +29,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     <header className="page-heading"><div><p className="kicker">Caja</p><h1>Ventas y ganancias</h1><p className="muted">Tu inventario y catálogo se actualizan al confirmar la venta con conexión.</p></div></header>
     {params.venta === "1" && <FlashNotice param="venta"><strong>Venta registrada.</strong> La pieza ya no aparece en el catálogo público.</FlashNotice>}
     {!params.producto && <>{balance}{search}</>}
+    <Link className="button secondary" href="/app/pacas">Pacas y cobros</Link>
     <div className="sales-layout">
       <section aria-labelledby="registrar">
         <div className="section-heading"><h2 id="registrar">Registrar venta</h2></div>

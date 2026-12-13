@@ -9,6 +9,7 @@ datasource db {
 }
 
 model Business {
+  bales Bale[]
   id        String    @id @default(cuid())
   name      String
   slug      String    @unique
@@ -63,6 +64,7 @@ enum ProductStatus {
 }
 
 model Product {
+  baleItem BaleItem?
   id             String        @id @default(cuid())
   businessId     String
   business       Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -118,4 +120,35 @@ model ReservationEntry {
   createdAt   DateTime @default(now())
 
   @@index([productId, createdAt])
+}
+
+model Bale {
+  id String @id @default(cuid())
+  businessId String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name String
+  quantity Int
+  investment Int
+  createdAt DateTime @default(now())
+  items BaleItem[]
+  @@unique([businessId, name])
+}
+
+model BaleItem {
+  productId String @id
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  baleId String
+  bale Bale @relation(fields: [baleId], references: [id], onDelete: Cascade)
+  position Int
+  movements BaleMovement[]
+  @@unique([baleId, position])
+}
+
+model BaleMovement {
+  id String @id
+  productId String
+  item BaleItem @relation(fields: [productId], references: [productId], onDelete: Cascade)
+  amountCents Int
+  createdAt DateTime @default(now())
+  @@index([productId])
 }
