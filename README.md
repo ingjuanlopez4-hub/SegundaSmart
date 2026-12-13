@@ -278,6 +278,31 @@ En **Inventario**, cada pieza disponible y sin apartar tiene el botón **Editar*
 
 No requiere migraciones ni variables de entorno.
 
+### Ocultar importes
+
+En **Resumen** y **Ventas**, el botón **Ocultar importes** cambia por «••••» los montos privados del negocio. Sirve para mostrar la pantalla o vender frente a un cliente. El mismo botón, ahora **Mostrar importes**, los vuelve a mostrar.
+
+- **Qué se oculta:**
+  - ventas y ganancia acumuladas del Resumen;
+  - importe vendido y ganancia de Ventas;
+  - en el historial: el importe, la ganancia, el cobrado neto y los montos de cada cobro o reembolso;
+  - la ganancia estimada del formulario de venta. La confirmación de venta tampoco la menciona mientras los importes están ocultos.
+- **Qué sigue visible:** los precios publicados (ya son públicos en el catálogo) y el importe final que se cobra al cliente. Al abrir **Ver movimientos** para registrar un cobro, el máximo y el importe del formulario se muestran, porque se necesitan para operar. El Reporte mensual y las Pacas no cambian.
+- **Preferencia del dispositivo:** se guarda en `localStorage` (`segundasmart:importes`). No viaja al servidor y no cambia ningún dato del negocio. Se aplica en las demás pestañas abiertas.
+  - Un script inicial la aplica antes de pintar la página, como el modo oscuro, para que los importes no aparezcan un instante al cargar.
+  - Si el navegador bloquea el almacenamiento, funciona mientras la página esté abierta.
+- **Accesibilidad:** cuando están ocultos, el lector de pantalla anuncia «Importe oculto» en lugar del monto.
+- **Sin migraciones ni cambios en la API.** Código en `src/lib/amount-privacy.ts`, `src/components/AmountsToggle.tsx` y `src/components/PrivateAmount.tsx`.
+- **Pruebas:** lectura de la preferencia, texto del botón, atributo del documento y script inicial, también sin almacenamiento.
+- **Verificado en Chromium móvil** (Pixel 5, y 360 px en oscuro) contra la compilación de producción:
+  - se ocultan y muestran los 6 importes de Ventas y los 2 del Resumen;
+  - el árbol accesible dice «Importe oculto»;
+  - la confirmación de venta no muestra la ganancia mientras están ocultos;
+  - la preferencia se conserva al recargar, y el atributo se aplica una sola vez, antes de React, sin mostrar importes al cargar;
+  - funciona sin almacenamiento y se sincroniza entre pestañas;
+  - sin desbordamiento y sin errores de JavaScript;
+  - las pruebas previas de venta, cobros, ventas sin conexión y foto en venta siguen pasando.
+
 ### Foto de la pieza al vender
 
 En **Ventas**, al elegir la pieza aparece una ficha con su foto, nombre, referencia, categoría, estado, defectos registrados y precio publicado. Sirve para comprobar que es la pieza correcta antes de confirmar. La confirmación también incluye la referencia, por ejemplo «“Silla” (PZ-…)». Las fichas se arman con `src/lib/sale-piece.ts`.

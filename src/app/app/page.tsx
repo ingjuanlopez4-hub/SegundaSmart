@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { getSalesMetrics } from "@/lib/sale-history";
+import { AmountsToggle } from "@/components/AmountsToggle";
+import { PrivateAmount } from "@/components/PrivateAmount";
 import { ProductPhoto } from "@/components/ProductPhoto";
 import { ShareLinks } from "@/components/ShareLinks";
 import { absoluteAppUrl, publicProductPath } from "@/lib/product-reference";
@@ -24,11 +26,12 @@ export default async function DashboardPage() {
       <div><p className="kicker">Tu negocio, en un vistazo</p><h1>Cada pieza, una nueva oportunidad.</h1><p className="muted">Un lugar para tus hallazgos, tus ventas y lo que viene.</p></div>
       <Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>
     </header>
+    <div className="amounts-bar"><AmountsToggle /></div>
     <section className="ledger" aria-label="Estado del negocio · totales acumulados">
       <div><span>Piezas disponibles</span><strong>{available}</strong><Link href="/app/inventario?estado=disponibles">Ver inventario <span aria-hidden="true">↗</span></Link></div>
       <div><span>Piezas vendidas</span><strong>{sold}</strong><Link href="/app/inventario?estado=vendidas">Ver piezas vendidas <span aria-hidden="true">↗</span></Link></div>
-      <div><span>Ventas acumuladas</span><strong>{formatMoney(metrics.revenue)}</strong><small>MXN · ventas registradas</small></div>
-      <div><span>Ganancia acumulada</span><strong>{formatMoney(metrics.profit)}</strong><small>MXN · ventas menos costo</small></div>
+      <div><span>Ventas acumuladas</span><strong><PrivateAmount>{formatMoney(metrics.revenue)}</PrivateAmount></strong><small>MXN · ventas registradas</small></div>
+      <div><span>Ganancia acumulada</span><strong><PrivateAmount>{formatMoney(metrics.profit)}</PrivateAmount></strong><small>MXN · ventas menos costo</small></div>
     </section>
     {aged > 0 && <Link className="aging-summary" href={inventoryHref("", "disponibles", 1, reviewDays)}>
       <span><strong>{aged} {aged === 1 ? "pieza disponible" : "piezas disponibles"}</strong> con {reviewDays} días o más en inventario</span>

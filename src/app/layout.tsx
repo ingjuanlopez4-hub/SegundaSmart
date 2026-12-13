@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AMOUNTS_INIT_SCRIPT } from "@/lib/amount-privacy";
 import { THEME_COLORS, THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -20,7 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // data-theme lo fija el script antes de hidratar; la advertencia solo aplica a <html>.
     <html lang="es" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT + AMOUNTS_INIT_SCRIPT }} />
       </head>
       <body>
         <a className="skip-link" href="#contenido">Saltar al contenido</a>

@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { pieceSummary, type SalePiece } from "@/lib/sale-piece";
 import { ProductPhoto } from "./ProductPhoto";
+import { PrivateAmount } from "./PrivateAmount";
+import { amountsHiddenNow } from "@/lib/amount-privacy";
 import { PAYMENT_METHODS, saleSchema, type PaymentMethod } from "@/lib/validation";
 
 type SaleFormProps = { products: SalePiece[]; initialId?: string };
@@ -43,7 +45,7 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
       return;
     }
     const selected = products.find((item) => item.id === selectedId);
-    if (!selected || !window.confirm(`Registrar la venta de ${pieceSummary(selected).confirmLabel} por $${amount} MXN en ${method.toLowerCase()}? Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}. La pieza saldrá del catálogo al sincronizarse.`)) return;
+    if (!selected || !window.confirm(`Registrar la venta de ${pieceSummary(selected).confirmLabel} por $${amount} MXN en ${method.toLowerCase()}?${amountsHiddenNow() ? "" : ` Ganancia estimada: ${estimatedProfit === null ? "por calcular" : formatMoney(estimatedProfit)}.`} La pieza saldrá del catálogo al sincronizarse.`)) return;
     saving.current = true;
     setPending(true); setError("");
     try {
@@ -70,7 +72,7 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
       <div className="choices">{PAYMENT_METHODS.map(option => <label key={option}><input type="radio" name="method" value={option} required checked={method === option} onChange={() => { setMethod(option); setError(""); }} />{option}</label>)}</div>
       <small className="hint" id="method-hint">Elegir el medio no confirma que recibiste el dinero. Confirma el cobro en el historial.</small>
     </fieldset>
-    <div className="estimate-note" aria-live="polite"><span>Ganancia estimada</span><strong>{estimatedProfit === null ? "Completa el importe" : formatMoney(estimatedProfit)}</strong><small>Importe final menos costo; no incluye otros gastos.</small></div>
+    <div className="estimate-note" aria-live="polite"><span>Ganancia estimada</span><strong>{estimatedProfit === null ? "Completa el importe" : <PrivateAmount>{formatMoney(estimatedProfit)}</PrivateAmount>}</strong><small>Importe final menos costo; no incluye otros gastos.</small></div>
     {error && <div className="alert" role="alert">{error}</div>}
     <button className="button" disabled={pending || !selected}>{pending ? "Registrando venta…" : "Registrar venta"}</button>
   </form>;
