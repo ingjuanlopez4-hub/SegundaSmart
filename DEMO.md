@@ -19,7 +19,7 @@
 | Costo pendiente y ganancia incompleta | Pendiente (implementado después: ver README, «Costo pendiente») | lib/validation.ts exige costo |
 | Alta única y borrador ante error | Parcial (completado después: clave de reintento en API; ver README, «Alta única ante reintentos») | components/ProductForm.tsx bloquea doble envío y conserva campos, sin clave de reintento en API |
 | Guardar y agregar otra, conservar paca y limpiar campos | Pendiente (implementado después: botón en ProductForm; conserva la paca con ?paca=) | components/ProductForm.tsx |
-| Tienda vacía con acceso a captura | Parcial | app/app/page.tsx enlaza al formulario |
+| Tienda vacía con acceso a captura | Parcial (completado después: ver README, «Tienda vacía con acceso a captura») | app/app/page.tsx enlaza al formulario |
 | Venta por QR o búsqueda manual | Existente | app/app/ventas/page.tsx, components/qr-scanner-session.ts |
 | Foto, talla y código en confirmación | Parcial (foto, referencia, estado y precio agregados después: ver README, «Foto de la pieza al vender»; no hay campo de talla) | components/SaleForm.tsx solo referencia, nombre y categoría |
 | Precio negociado conserva publicado y calcula ganancia | Existente | components/SaleForm.tsx, lib/sales.ts |

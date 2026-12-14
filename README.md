@@ -476,3 +476,20 @@ En **Ventas**, el formulario ya no usa la ventana nativa del navegador (`window.
   - cobro por encima del precio publicado, sin desbordamiento y sin errores de JavaScript.
   - Evidencia local (ignorada por Git): `artifacts/verify-sale-confirmation.mjs`, `artifacts/venta-confirmacion-360.png`, `artifacts/venta-confirmacion-oscuro-360.png` y `artifacts/venta-confirmada-360.png`.
 - **No verificado:** teléfono físico y lector de pantalla real.
+
+### Tienda vacía con acceso a captura
+
+Una tienda recién creada ya no abre con totales en cero como lo primero que se ve. Ahora el Resumen invita a capturar la primera pieza.
+
+- **Resumen sin piezas:** justo debajo del título aparece **Registra tu primera pieza**, con tres pasos (foto, costo y precio, compartir) y el botón **Tomar foto de mi primera pieza**, que abre el alta con la fotografía como primer campo. A 360 px el botón queda visible sin desplazarse y por encima de la barra inferior. Mientras no hay piezas, el botón **Agregar pieza** de la cabecera se oculta para no repetir la misma acción. El bloque desaparece al registrar la primera pieza, aunque después se venda.
+- **Catálogo sin piezas disponibles:** el Resumen explica que el catálogo aún no tiene piezas y no muestra los botones de WhatsApp y Facebook hasta que haya alguna disponible. **Abrir mi catálogo** sigue disponible.
+- **Todo vendido o apartado:** el Resumen y Ventas dicen «No hay piezas disponibles», no «primera pieza», y ofrecen **Agregar pieza** y **Ver inventario**.
+- **Ventas sin piezas:** en una tienda nueva, Ventas muestra «Aún no tienes piezas para vender» con el mismo botón de captura.
+- **Corrección en Ventas:** al sincronizar una venta, la pieza salía de la bandeja del dispositivo antes de que llegaran los datos nuevos del servidor, y por unos instantes volvía a ofrecerse en el formulario. Ahora `SaleSync` recuerda las piezas cuya venta confirmó el servidor y el formulario las mantiene fuera. El servidor ya impedía venderla dos veces (409), así que no había riesgo de doble venta.
+- **Sin migraciones ni cambios en la API.** Cambios en `src/app/app/page.tsx`, `src/app/app/ventas/page.tsx`, `src/components/SaleForm.tsx` y `src/components/SaleSync.tsx`.
+- **Verificado en Chromium móvil a 360 px** (claro y oscuro) y a 1280 px, contra `next start` con SQLite temporal y `APP_URL` local:
+  - 20 comprobaciones en 9 ejecuciones seguidas sin fallos: bloque y botón visibles sobre la barra inferior, catálogo vacío sin compartir, Ventas con captura, desaparición del bloque con piezas, mensajes de todo vendido, sin desbordamiento y sin errores de JavaScript;
+  - la pieza vendida no reaparece aunque la actualización del servidor se retrase 6 segundos a propósito. Con el código anterior, la misma prueba falla: la pieza vendida vuelve a la lista;
+  - durante la verificación apareció una falla intermitente previa a este cambio: la pieza vendida volvía a ofrecerse tras «Venta registrada». Es la que se corrigió.
+  - Evidencia local (ignorada por Git): `artifacts/verify-empty-store.mjs`, `artifacts/verify-sold-piece-refresh.mjs` y capturas `artifacts/tienda-vacia-*.png`.
+- **No verificado:** teléfono físico.

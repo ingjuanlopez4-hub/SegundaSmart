@@ -19,9 +19,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   const params = await searchParams;
   const query = normalizeProductQuery(params.q);
-  const [products, metrics] = await Promise.all([
+  const [products, metrics, total] = await Promise.all([
     db.product.findMany({ where: productSearchWhere({ businessId: user.businessId, businessSlug: user.business.slug, query, status: "AVAILABLE" }), select: { id: true, reference: true, name: true, category: true, condition: true, defects: true, photoPath: true, priceCents: true, costCents: true, costPending: true }, orderBy: { createdAt: "desc" } }),
     getSalesMetrics(db, user.businessId),
+    db.product.count({ where: { businessId: user.businessId } }),
   ]);
   const { sales, page, totalPages } = await getSalesPage(db, user.businessId, parseSalesPage(params.pagina), metrics.count);
   const balance = <section className="ledger" aria-label="Resultados acumulados">
@@ -41,7 +42,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     <div className="sales-layout">
       <section aria-labelledby="registrar">
         <div className="section-heading"><h2 id="registrar">Registrar venta</h2></div>
-        {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} products={products} initialId={params.producto} />}
+        {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} products={products} initialId={params.producto} hasPieces={total > 0} />}
       </section>
       <section aria-labelledby="historial">
         <div className="section-heading"><h2 id="historial">Historial</h2><span>{metrics.count} {metrics.count === 1 ? "venta" : "ventas"}</span></div>
