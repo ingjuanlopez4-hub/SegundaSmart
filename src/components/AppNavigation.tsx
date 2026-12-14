@@ -8,6 +8,7 @@ const links = [
   ["/app/inventario", "Inventario", "Piezas registradas"],
   ["/app/productos/nuevo", "Agregar pieza", "Nuevo ingreso"],
   ["/app/ventas", "Ventas", "Caja e historial"],
+  ["/app/catalogo", "Catálogo", "Tu escaparate"],
 ] as const;
 
 const iconPaths = [
@@ -15,6 +16,7 @@ const iconPaths = [
   "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   "M12 5v14M5 12h14",
   "M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM8 8h8M8 12h8",
+  "M3 9l1.5-5h15L21 9M3 9h18M3 9v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9M5 13v8h14v-8",
 ];
 
 function isCurrent(pathname: string, href: string) {

@@ -512,6 +512,25 @@ Una tienda recién creada ya no abre con totales en cero como lo primero que se 
   - Evidencia local (ignorada por Git): `artifacts/verify-ai-proposal.mjs` y `artifacts/ia-*.png`.
 - **No verificado:** respuestas reales de OpenAI (solo simuladas en pruebas) y teléfono físico. La demo conserva su propia sugerencia desde la foto con el modelo del navegador.
 
+### Catálogo en la barra y botón Vender
+
+La barra inferior tiene ahora cinco destinos: **Resumen, Inventario, Agregar, Ventas y Catálogo**. Antes el catálogo solo se abría con un enlace pequeño de la cabecera, que llevaba directamente a la página pública.
+
+- **Catálogo (`/app/catalogo`):** página privada dentro de la app, con sesión obligatoria. Muestra las mismas piezas y campos que ve el cliente: solo las disponibles y sin apartado, del negocio activo. Las vendidas y apartadas no aparecen.
+- **Compártelo:** el enlace absoluto del catálogo en un campo de solo lectura, **Copiar enlace** (con aviso «Enlace copiado.»; si el navegador no deja copiar, pide mantener presionado el enlace), los botones de WhatsApp y Facebook y **Abrir catálogo público ↗** en otra pestaña.
+- **Estados:** en una tienda sin piezas aparece el bloque de primera pieza. Si todo está vendido o apartado, se muestra «Tu catálogo no tiene piezas disponibles» con **Agregar pieza**. En ninguno de los dos casos se ofrece compartir un catálogo vacío.
+- **Resumen:** junto a **Agregar pieza** aparece **Vender**, que abre Ventas. Solo se muestra cuando hay piezas disponibles.
+- **Cabecera móvil:** se quitó el enlace «Catálogo ↗», que ahora está en la barra. En escritorio, el riel lateral también incluye Catálogo y conserva «Ver catálogo público ↗».
+- **Sin migraciones ni cambios en la API.** Archivos nuevos: `src/app/app/catalogo/page.tsx` y `src/components/CopyLink.tsx`. Cambios en `src/components/AppNavigation.tsx`, `src/app/app/layout.tsx`, `src/app/app/page.tsx` y `src/app/globals.css`.
+- **Verificado en Chromium móvil a 360 y 390 px** (claro y oscuro) y a 1280 px, contra `next start` con SQLite temporal y `APP_URL` local, con 31 comprobaciones en dos ejecuciones:
+  - cinco destinos de 70 × 54 px a 360 px, etiquetas sin recortar y Catálogo marcado como actual;
+  - una pieza disponible, otra apartada y otra vendida: solo la disponible aparece, igual que en el catálogo público; otra tienda no la ve;
+  - copiar enlace (contenido del portapapeles comprobado), respaldo cuando falla el portapapeles, WhatsApp y Facebook con el enlace, controles de al menos 44 px;
+  - tienda nueva, todo vendido o apartado, **Vender** solo con piezas disponibles y llevando a Ventas;
+  - sin desbordamiento y sin errores de JavaScript. Las verificaciones anteriores de tienda vacía (20) y confirmación de venta (18) siguen aprobando.
+  - Evidencia local (ignorada por Git): `artifacts/verify-catalog-nav.mjs` y capturas `artifacts/catalogo-*.png` y `artifacts/resumen-vender-360.png`.
+- **No verificado:** teléfono físico ni el diálogo de compartir de WhatsApp o Facebook (solo se comprueban los enlaces).
+
 ### Revisión de costos pendientes
 
 En Inventario, activa **Solo con costo pendiente** para localizar piezas disponibles, apartadas o vendidas sin costo conocido. Los conteos por estado reflejan el filtro y la búsqueda. Puedes combinarlo con el filtro de antigüedad de las disponibles. El encabezado conserva el total de piezas del negocio.
