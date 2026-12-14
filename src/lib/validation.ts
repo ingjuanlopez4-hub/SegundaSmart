@@ -62,11 +62,12 @@ export const productSchema = z.object({
 /** Completar el costo de una pieza registrada sin él (vendida, apartada o disponible). */
 export const costCompletion = z.object({ cost: money }).strict();
 
+/** Sugerencia: sin costo (vacío o pendiente) solo se propone la descripción, sin precio. */
 export const aiSchema = z.object({
   name: z.string().trim().min(2).max(120),
   category: z.string().trim().min(2).max(60),
   condition: z.enum(["Como nuevo", "Buen estado", "Con detalles"]),
-  cost: money,
+  cost: z.preprocess((value) => value === "" || value === null ? undefined : value, money.optional()),
 });
 
 export const PAYMENT_METHODS = ["Efectivo", "Transferencia"] as const;

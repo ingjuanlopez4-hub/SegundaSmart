@@ -728,3 +728,11 @@ body:has(.share-dialog[open]) { overflow:hidden }
   .first-piece-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .first-piece .button { justify-self: start; }
 }
+
+/* Sugerencia editable: propuesta visible que no borra lo escrito. */
+.suggestion-anchor { scroll-margin-top: 7rem; }
+.suggestion-proposal { display: grid; gap: .9rem; padding: 1rem; background: var(--archive-soft); border: 1px solid var(--archive); border-radius: .9rem; }
+.suggestion-proposal-head { display: grid; gap: .2rem; }
+.suggestion-proposal h2 { margin: 0; font-size: 1.1rem; }
+.suggestion-text { margin: 0; padding: .7rem .8rem; background: var(--paper); border: 1px solid var(--line); border-radius: .6rem; white-space: pre-line; }
+.suggestion-proposal .link-button { justify-self: start; min-height: 44px; }

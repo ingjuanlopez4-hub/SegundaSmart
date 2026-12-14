@@ -10,6 +10,9 @@ type Suggestion = {
   explanation: string;
   source: "ai" | "local";
 };
+/** Sin costo no hay precio: solo descripción. */
+type DescriptionOnly = Pick<Suggestion, "description" | "source">;
+type Input = { name: string; category: string; condition: string; cost?: number };
 
 const maxPriceCents = 100_000_000;
 
@@ -29,16 +32,18 @@ function withRange(
   };
 }
 
-function localSuggestion(input: { name: string; category: string; condition: string; cost: number }): Suggestion {
-  const factors: Record<string, number> = { "Como nuevo": 2.1, "Buen estado": 1.8, "Con detalles": 1.5 };
-  const cents = Math.min(maxPriceCents, Math.max(100, Math.ceil((input.cost * (factors[input.condition] ?? 1.8)) / 500) * 500));
-  return withRange({
-    description: `${input.name} de segunda mano en ${input.condition.toLowerCase()}. Pieza de la categoría ${input.category}, lista para encontrar un nuevo hogar. Revisa la fotografía y agrega aquí medidas, materiales o detalles importantes.`,
-    suggestedPrice: (cents / 100).toFixed(2), source: "local",
-  }, input.condition);
+function localDescription(input: Input) {
+  return `${input.name} de segunda mano en ${input.condition.toLowerCase()}. Pieza de la categoría ${input.category}, lista para encontrar un nuevo hogar. Revisa la fotografía y agrega aquí medidas, materiales o detalles importantes.`;
 }
 
-async function aiSuggestion(input: { name: string; category: string; condition: string; cost: number }): Promise<Suggestion | null> {
+function localSuggestion(input: Input): Suggestion | DescriptionOnly {
+  if (input.cost === undefined) return { description: localDescription(input), source: "local" };
+  const factors: Record<string, number> = { "Como nuevo": 2.1, "Buen estado": 1.8, "Con detalles": 1.5 };
+  const cents = Math.min(maxPriceCents, Math.max(100, Math.ceil((input.cost * (factors[input.condition] ?? 1.8)) / 500) * 500));
+  return withRange({ description: localDescription(input), suggestedPrice: (cents / 100).toFixed(2), source: "local" }, input.condition);
+}
+
+async function aiSuggestion(input: Input): Promise<Suggestion | DescriptionOnly | null> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) return null;
   try {
@@ -46,14 +51,18 @@ async function aiSuggestion(input: { name: string; category: string; condition: 
       method: "POST", signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-4o-mini", response_format: { type: "json_object" }, temperature: 0.4, messages: [
-        { role: "system", content: "Eres valuador de artículos usados en México. Devuelve JSON estricto con description (español, honesta, máximo 500 caracteres, no inventes atributos) y suggestedPrice (número MXN)." },
-        { role: "user", content: JSON.stringify({ ...input, cost: input.cost / 100 }) },
+        { role: "system", content: input.cost === undefined
+          ? "Redactas fichas de artículos usados en México. Devuelve JSON estricto con description (español, honesta, máximo 500 caracteres, no inventes atributos)."
+          : "Eres valuador de artículos usados en México. Devuelve JSON estricto con description (español, honesta, máximo 500 caracteres, no inventes atributos) y suggestedPrice (número MXN)." },
+        { role: "user", content: JSON.stringify(input.cost === undefined ? { name: input.name, category: input.category, condition: input.condition } : { ...input, cost: input.cost / 100 }) },
       ] }),
     });
     if (!response.ok) return null;
     const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     const parsed = JSON.parse(payload.choices?.[0]?.message?.content ?? "{}") as { description?: unknown; suggestedPrice?: unknown };
-    if (typeof parsed.description !== "string" || parsed.description.trim().length < 10 || parsed.description.trim().length > 1200 || typeof parsed.suggestedPrice !== "number" || !Number.isFinite(parsed.suggestedPrice) || parsed.suggestedPrice <= 0 || parsed.suggestedPrice > maxPriceCents / 100 || Math.round(parsed.suggestedPrice * 100) < 1) return null;
+    const descriptionOk = typeof parsed.description === "string" && parsed.description.trim().length >= 10 && parsed.description.trim().length <= 1200;
+    if (input.cost === undefined) return descriptionOk ? { description: (parsed.description as string).trim(), source: "ai" } : null;
+    if (typeof parsed.description !== "string" || !descriptionOk || typeof parsed.suggestedPrice !== "number" || !Number.isFinite(parsed.suggestedPrice) || parsed.suggestedPrice <= 0 || parsed.suggestedPrice > maxPriceCents / 100 || Math.round(parsed.suggestedPrice * 100) < 1) return null;
     return withRange({ description: parsed.description.trim(), suggestedPrice: parsed.suggestedPrice.toFixed(2), source: "ai" }, input.condition);
   } catch { return null; }
 }

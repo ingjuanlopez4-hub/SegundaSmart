@@ -14,7 +14,7 @@
 | Foto, nombre, precio, estado y búsqueda con filtros | Existente | components/ProductCard.tsx y ProductSearch.tsx, lib/inventory-filters.ts |
 | Editar y apartar | Pendiente (ambos implementados después: ver README, «Apartados y abonos» y «Editar una pieza») | app/api/productos/route.ts, prisma/schema.prisma solo disponible y vendida |
 | Cámara y galería | Parcial (completado después: ver README, «Cámara y galería») | components/ProductForm.tsx fuerza cámara trasera en algunos móviles |
-| IA editable y respaldo manual | Parcial | components/ProductForm.tsx y app/api/ai/sugerir requieren nombre previo, sugieren texto y precio |
+| IA editable y respaldo manual | Parcial (ampliado después: propuesta editable que no borra lo escrito y sugerencia sin costo; sigue requiriendo nombre y categoría, sin enviar fotos. Ver README, «Sugerencia editable sin borrar lo escrito») | components/ProductForm.tsx y app/api/ai/sugerir requieren nombre previo, sugieren texto y precio |
 | Costo y precio | Existente | lib/validation.ts |
 | Costo pendiente y ganancia incompleta | Pendiente (implementado después: ver README, «Costo pendiente») | lib/validation.ts exige costo |
 | Alta única y borrador ante error | Parcial (completado después: clave de reintento en API; ver README, «Alta única ante reintentos») | components/ProductForm.tsx bloquea doble envío y conserva campos, sin clave de reintento en API |

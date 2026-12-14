@@ -94,3 +94,33 @@ describe("sugerencias utilizables y alternativa local", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("sugerencia sin costo: solo descripción", () => {
+  it.each([{ cost: "" }, { cost: undefined }, { cost: null }])("propone una descripción local editable y ningún precio (%j)", async (overrides) => {
+    const response = await POST(request(overrides));
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result).toEqual({ description: expect.stringContaining("Silla de madera"), source: "local" });
+    expect(productSchema.safeParse({ ...input, cost: "", costPending: "on", price: "10", description: result.description }).success).toBe(true);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it("no envía costo al proveedor e ignora un precio que no se pidió", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "test-only-key");
+    mocks.fetch.mockResolvedValue(aiResponse(JSON.stringify({ description: " Silla de madera con uso. ", suggestedPrice: 999 })));
+    const result = await (await POST(request({ cost: "" }))).json();
+    expect(result).toEqual({ description: "Silla de madera con uso.", source: "ai" });
+    const sent = JSON.parse(JSON.parse(mocks.fetch.mock.calls[0][1].body).messages[1].content);
+    expect(sent).toEqual({ name: "Silla de madera", category: "Hogar", condition: "Buen estado" });
+  });
+
+  it("usa la descripción local si la IA responde sin descripción válida", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "test-only-key");
+    mocks.fetch.mockResolvedValue(aiResponse(JSON.stringify({ description: "corta" })));
+    expect(await (await POST(request({ cost: "" }))).json()).toMatchObject({ source: "local" });
+  });
+
+  it("sigue validando un costo escrito", async () => {
+    expect((await POST(request({ cost: "abc" }))).status).toBe(422);
+  });
+});
