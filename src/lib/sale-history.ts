@@ -1,4 +1,5 @@
-import type { PrismaClient } from "@prisma/client";
+import { paymentEvents } from "./monthly-report";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
 export const SALES_PAGE_SIZE = 20;
 
@@ -35,16 +36,58 @@ export async function getSalesMetrics(client: PrismaClient, businessId: string) 
   };
 }
 
+export function historyHref(query: string, pending: boolean, page = 1, product?: string) {
+  const params = new URLSearchParams();
+  if (query) params.set("q", query);
+  if (product) params.set("producto", product);
+  if (pending) params.set("saldo", "pendiente");
+  if (page > 1) params.set("pagina", String(page));
+  return `/app/ventas${params.size ? "?" + params : ""}#historial`;
+}
+
+// Mismo criterio que el reporte mensual, con todos los movimientos registrados.
+// Se resta el total recibido antes de reembolsos, salvo cancelaciones de apartado.
+function outstandingSales(businessId: string) {
+  return Prisma.sql`
+    WITH events AS (${paymentEvents(businessId)}),
+    paid AS (
+      SELECT pid, SUM(amount) AS amount FROM events
+      WHERE source = 'hold' OR amount > 0 GROUP BY pid
+    ), pending AS (
+      SELECT s.id, s.soldAt, s.amountCents - COALESCE(paid.amount, 0) AS due
+      FROM Sale s JOIN Product p ON p.id = s.productId
+      LEFT JOIN paid ON paid.pid = s.productId
+      WHERE s.businessId = ${businessId} AND p.businessId = ${businessId}
+        AND s.amountCents > COALESCE(paid.amount, 0)
+    )`;
+}
+
+export async function getPendingSalesPage(client: PrismaClient, businessId: string, requestedPage: number) {
+  const source = outstandingSales(businessId);
+  return client.$transaction(async tx => {
+    const [summary] = await tx.$queryRaw<{quantity: bigint; total: bigint}[]>`
+      ${source} SELECT COUNT(*) AS quantity, COALESCE(SUM(due), 0) AS total FROM pending`;
+    const count = Number(summary.quantity);
+    const page = Math.min(requestedPage, Math.max(1, Math.ceil(count / SALES_PAGE_SIZE)));
+    const rows = count ? await tx.$queryRaw<{id: string; due: bigint}[]>`
+      ${source} SELECT id, due FROM pending ORDER BY soldAt DESC, id DESC
+      LIMIT ${SALES_PAGE_SIZE} OFFSET ${(page - 1) * SALES_PAGE_SIZE}` : [];
+    const result = await getSalesPage(tx, businessId, page, count, rows.map(row => row.id));
+    return { ...result, count, total: Number(summary.total), balances: new Map(rows.map(row => [row.id, Number(row.due)])) };
+  });
+}
+
 export async function getSalesPage(
-  client: PrismaClient,
+  client: Prisma.TransactionClient,
   businessId: string,
   requestedPage: number,
   totalSales: number,
+  ids?: string[],
 ) {
   const totalPages = Math.max(1, Math.ceil(totalSales / SALES_PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
   const sales = await client.sale.findMany({
-    where: { businessId },
+    where: { businessId, product: { businessId }, ...(ids ? { id: { in: ids } } : {}) },
     include: {
       movements: { select: { amountCents: true, createdAt: true, method: true }, orderBy: { createdAt: "desc" } },
       product: { select: {
@@ -54,7 +97,7 @@ export async function getSalesPage(
       } },
     },
     orderBy: [{ soldAt: "desc" }, { id: "desc" }],
-    skip: (page - 1) * SALES_PAGE_SIZE,
+    skip: ids ? 0 : (page - 1) * SALES_PAGE_SIZE,
     take: SALES_PAGE_SIZE,
   });
 

@@ -12,7 +12,7 @@ type Assignment = {
   options: { id: string; name: string; reference: string; costCents: number; costPending: boolean }[];
 };
 
-export function BaleForm({ payment, assignment }: { payment?: Payment; assignment?: Assignment }) {
+export function BaleForm({ payment, assignment, suggestedPayment }: { suggestedPayment?: number; payment?: Payment; assignment?: Assignment }) {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [kind, setKind] = useState(payment?.balance === payment?.total ? "refund" : "payment");
@@ -59,7 +59,7 @@ export function BaleForm({ payment, assignment }: { payment?: Payment; assignmen
         const url = new URL(window.location.href);
         url.searchParams.set("cobro", payment.productId);
         url.searchParams.delete("venta");
-        url.hash = "venta-" + payment.productId;
+        url.hash = url.searchParams.get("saldo") === "pendiente" ? "historial" : "venta-" + payment.productId;
         window.location.replace(url);
         return;
       }
@@ -90,7 +90,7 @@ export function BaleForm({ payment, assignment }: { payment?: Payment; assignmen
         </select>
       </label>
       <label className="field">Importe (MXN) · máximo {formatMoney(limit)}
-        <input key={kind} name="amount" required type="number" inputMode="decimal" step="0.01" min="0.01" max={limit / 100} defaultValue={kind === "refund" ? "" : (limit / 100).toFixed(2)} />
+        <input key={kind} name="amount" required type="number" inputMode="decimal" step="0.01" min="0.01" max={limit / 100} defaultValue={kind === "refund" ? "" : (Math.min(suggestedPayment ?? limit, limit) / 100).toFixed(2)} />
       </label>
       {direct && <fieldset className="payment-method"><legend>{kind === "refund" ? "Medio del reembolso" : "Medio de pago"}</legend>
         <div className="choices">{PAYMENT_METHODS.map(option => <label key={option}><input type="radio" name="method" value={option} required checked={method === option} onChange={() => { setMethod(option); setMessage(""); }} />{option}</label>)}</div>

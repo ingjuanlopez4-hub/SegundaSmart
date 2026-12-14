@@ -27,11 +27,10 @@ function timestamp(field: Prisma.Sql) {
     ELSE ${field} END`;
 }
 
-export async function monthlyReport(db: PrismaClient, businessId: string, period: ReturnType<typeof reportPeriod>) {
-  const { start, end } = period;
-  // Se agregan los movimientos por pieza antes de unir ventas, para no multiplicar su importe.
-  const [row] = await db.$queryRaw<Array<Record<string, bigint>>>`
-    WITH events AS (
+// Los apartados cancelados se compensan con su devolución. Los reembolsos
+// posteriores a una venta se informan aparte y no generan deuda nueva.
+export function paymentEvents(businessId: string) {
+  return Prisma.sql`
       SELECT e.productId AS pid, e.amountCents AS amount, ${timestamp(Prisma.sql`e.createdAt`)} AS stamp, 'hold' AS source
       FROM ReservationEntry e JOIN Product p ON p.id = e.productId WHERE p.businessId = ${businessId}
       UNION ALL
@@ -43,6 +42,15 @@ export async function monthlyReport(db: PrismaClient, businessId: string, period
       SELECT s.productId, m.amountCents, ${timestamp(Prisma.sql`m.createdAt`)}, 'direct'
       FROM SaleMovement m JOIN Sale s ON m.saleId = s.id JOIN Product p ON s.productId = p.id
       WHERE p.businessId = ${businessId} AND s.businessId = ${businessId}
+  `;
+}
+
+export async function monthlyReport(db: PrismaClient, businessId: string, period: ReturnType<typeof reportPeriod>) {
+  const { start, end } = period;
+  // Se agregan los movimientos por pieza antes de unir ventas, para no multiplicar su importe.
+  const [row] = await db.$queryRaw<Array<Record<string, bigint>>>`
+    WITH events AS (
+      ${paymentEvents(businessId)}
     ), cash AS (
       SELECT pid, SUM(amount) AS paid,
         SUM(CASE WHEN source != 'hold' AND amount < 0 THEN -amount ELSE 0 END) AS returned,
