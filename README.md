@@ -493,3 +493,21 @@ Una tienda recién creada ya no abre con totales en cero como lo primero que se 
   - durante la verificación apareció una falla intermitente previa a este cambio: la pieza vendida volvía a ofrecerse tras «Venta registrada». Es la que se corrigió.
   - Evidencia local (ignorada por Git): `artifacts/verify-empty-store.mjs`, `artifacts/verify-sold-piece-refresh.mjs` y capturas `artifacts/tienda-vacia-*.png`.
 - **No verificado:** teléfono físico.
+
+### Sugerencia editable sin borrar lo escrito
+
+**Sugerir texto y precio** ya no descarta en silencio la sugerencia cuando la persona escribió antes su descripción o su precio. Ahora la muestra como una propuesta editable bajo la ficha, y nada de lo escrito se borra sin una acción explícita.
+
+- **Campos vacíos:** la descripción y el precio de venta vacíos se llenan con la sugerencia, igual que antes. La propuesta indica qué se colocó; todo sigue editable.
+- **Texto o precio propios:** se conservan. La propuesta muestra la descripción sugerida con **Reemplazar mi descripción** (que después ofrece **Deshacer reemplazo**) y el precio sugerido con **Usar precio sugerido**. **Cerrar sugerencia** quita la propuesta sin tocar los campos. Al editar una pieza, su descripción guardada tampoco se reemplaza sola.
+- **Sin costo:** con **Aún no sé el costo** marcado o el costo vacío, el botón dice **Sugerir descripción** (o pide solo la descripción) y no propone precio. Antes, con el costo pendiente, no se podía pedir ninguna sugerencia.
+- **A la vista:** al llegar, la propuesta se desplaza bajo la cabecera, sin mover el foco y respetando la preferencia de movimiento reducido.
+- **Respaldo manual:** sin clave de OpenAI, con falla o con una respuesta inválida se usa la sugerencia local, como antes. Si la petición falla, el formulario conserva los datos y no muestra propuesta. Guardar nunca espera a la sugerencia.
+- **API `POST /api/ai/sugerir`:** `cost` ahora es opcional (vacío o ausente). Sin costo responde solo `{ description, source }`, no envía costo al proveedor e ignora cualquier precio que devuelva. Un costo escrito se sigue validando (422 si no es válido). No se envían fotos al proveedor.
+- **Pruebas:** descripción local sin costo, envío al proveedor sin costo y sin precio, respaldo local ante una descripción inválida y validación del costo escrito.
+- **Verificado en Chromium móvil a 390 px** contra `next start` con SQLite temporal, sin `OPENAI_API_KEY` (sugerencia local), con 22 comprobaciones en varias ejecuciones:
+  - campos vacíos llenados; texto y precio propios intactos; reemplazar, deshacer y usar precio; lo guardado es lo que decidió la persona (descripción propia editada, precio y precio orientativo de $180);
+  - costo pendiente con **Sugerir descripción** y sin precio; cerrar la propuesta; nombre faltante con foco; falla del servidor con datos intactos; edición sin reemplazo automático;
+  - propuesta visible bajo la cabecera, sin desbordamiento y sin errores de JavaScript.
+  - Evidencia local (ignorada por Git): `artifacts/verify-ai-proposal.mjs` y `artifacts/ia-*.png`.
+- **No verificado:** respuestas reales de OpenAI (solo simuladas en pruebas) y teléfono físico. La demo conserva su propia sugerencia desde la foto con el modelo del navegador.

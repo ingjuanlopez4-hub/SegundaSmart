@@ -8,6 +8,7 @@ import { PHOTO_ACCEPT, moveIntoInput, photoProblem } from "@/lib/photo-choice";
 import { formatMoney } from "@/lib/money";
 import { newRequestKey } from "@/lib/request-key";
 import { aiSchema, productSchema, requestKey as requestKeySchema } from "@/lib/validation";
+import { SuggestionProposal, type Proposal } from "./SuggestionProposal";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
 type Option = { id: string; name: string; cost: string; left: number };
@@ -41,6 +42,14 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
   const [price, setPrice] = useState(product?.price ?? "");
   const [suggestedPrice, setSuggestedPrice] = useState(product?.suggestedPrice ?? "");
   const [suggestedRange, setSuggestedRange] = useState<{ min: string; max: string; explanation: string } | null>(null);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const descriptionField = useRef<HTMLTextAreaElement>(null);
+  const proposalCard = useRef<HTMLDivElement>(null);
+  const proposalShown = Boolean(proposal);
+  // Al llegar una sugerencia, se muestra la propuesta sin mover el foco.
+  useEffect(() => {
+    if (proposalShown) proposalCard.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [proposalShown, proposal?.description]);
 
   const costCents = toCents(cost);
   const priceCents = toCents(price);
@@ -99,12 +108,10 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
     setError(""); setNotice("");
     const data = new FormData(form);
     const requiredForSuggestion = ["name", "category", "cost"] as const;
-    const input = aiSchema.safeParse(Object.fromEntries(data));
+    // Sin costo (vacío o pendiente) solo se sugiere la descripción.
+    const sentCost = costPending ? "" : String(data.get("cost") ?? "");
+    const input = aiSchema.safeParse({ ...Object.fromEntries(data), cost: sentCost });
     const missing = input.success ? undefined : String(input.error.issues[0]?.path[0]);
-    if (missing === "cost" && costPending) {
-      setError("La sugerencia de precio se calcula desde el costo. Escribe el costo o define tú el precio; también puedes guardar sin sugerencia.");
-      return;
-    }
     if (missing) {
       const field = form.elements.namedItem(missing) as HTMLInputElement;
       setError(`Revisa ${missing === "name" ? "el nombre (al menos 2 caracteres)" : missing === "category" ? "la categoría (al menos 2 caracteres)" : "el costo (de 0 a 1,000,000 MXN, con hasta 2 decimales)"} antes de crear una sugerencia.`);
@@ -116,7 +123,7 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
     setAiPending(true);
     const timeout = window.setTimeout(() => controller.abort(), 15_000);
     try {
-      const response = await fetch("/api/ai/sugerir", { method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: data.get("name"), category: data.get("category"), condition: data.get("condition"), cost: data.get("cost") }) });
+      const response = await fetch("/api/ai/sugerir", { method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: data.get("name"), category: data.get("category"), condition: data.get("condition"), cost: sentCost }) });
       const result = (await response.json()) as { description?: string; suggestedPrice?: string; suggestedMin?: string; suggestedMax?: string; explanation?: string; source?: string; error?: string };
       if (controller.signal.aborted || suggestionRequest.current !== controller || saving.current) return;
       if (!response.ok) throw new Error(result.error ?? "No se pudo crear la sugerencia");
@@ -125,17 +132,18 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
         setNotice("Los datos de la pieza cambiaron. Pide otra sugerencia para usar la información actual.");
         return;
       }
+      if (!result.description) throw new Error("Sugerencia vacía");
+      // La sugerencia nunca borra lo escrito: solo llena campos vacíos y ofrece el resto.
       const description = form.elements.namedItem("description") as HTMLTextAreaElement;
-      const hadDescription = Boolean(description.value.trim());
-      if (!description.value.trim()) description.value = result.description ?? "";
-      setSuggestedPrice(result.suggestedPrice ?? "");
+      const descriptionApplied = !description.value.trim();
+      if (descriptionApplied) description.value = result.description;
       const currentPrice = form.elements.namedItem("price") as HTMLInputElement;
-      if (!currentPrice.value) setPrice(result.suggestedPrice ?? "");
-      setSuggestedRange(null);
-      if (result.suggestedMin && result.suggestedMax && result.explanation) {
-        setSuggestedRange({ min: result.suggestedMin, max: result.suggestedMax, explanation: result.explanation });
-      }
-      setNotice(`${result.source === "ai" ? "Sugerencia creada con IA" : "Sugerencia local creada"}. ${hadDescription ? "Conservamos la descripción que ya habías escrito." : "Puedes editarla."} No es una tasación.`);
+      const priceApplied = Boolean(result.suggestedPrice) && !currentPrice.value;
+      if (result.suggestedPrice) setSuggestedPrice(result.suggestedPrice);
+      if (priceApplied) setPrice(result.suggestedPrice ?? "");
+      const range = result.suggestedMin && result.suggestedMax && result.explanation ? { min: result.suggestedMin, max: result.suggestedMax, explanation: result.explanation } : undefined;
+      setSuggestedRange(range ?? null);
+      setProposal({ source: result.source === "ai" ? "ai" : "local", description: result.description, price: result.suggestedPrice, range, descriptionApplied, priceApplied });
     } catch {
       if (suggestionRequest.current === controller) setError(controller.signal.aborted
         ? "La sugerencia tardó demasiado. Puedes reintentar o completar y guardar la pieza manualmente."
@@ -231,10 +239,28 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
       <div className="field full"><div className="estimate-note" aria-live="polite"><span>Ganancia estimada al precio de venta</span><strong>{costPending ? "Pendiente · falta el costo" : estimatedProfit === null ? "Completa costo y precio" : formatMoney(estimatedProfit)}</strong><small>Precio de venta menos costo; no incluye otros gastos.</small></div></div>
     </div></fieldset>
     <fieldset className="form-section" disabled={pending}><legend><span>3</span><strong>Ficha publicable</strong><small>El texto que verá quien abra tu catálogo</small></legend><div className="form-section-body">
-      <div className="field"><label htmlFor="description">Descripción</label><textarea id="description" name="description" defaultValue={product?.description} required minLength={10} maxLength={1200} placeholder="Describe materiales, medidas y detalles visibles." {...fieldErrorProps(fieldErrors, "description")} /><FieldError errors={fieldErrors} name="description" /></div>
+      <div className="field"><label htmlFor="description">Descripción</label><textarea ref={descriptionField} id="description" name="description" defaultValue={product?.description} required minLength={10} maxLength={1200} placeholder="Describe materiales, medidas y detalles visibles." {...fieldErrorProps(fieldErrors, "description")} /><FieldError errors={fieldErrors} name="description" /></div>
     </div></fieldset>
+    {proposal && <div ref={proposalCard} className="suggestion-anchor"><SuggestionProposal proposal={proposal} disabled={pending}
+      onUseDescription={() => {
+        const field = descriptionField.current;
+        if (!field) return;
+        const previousDescription = field.value;
+        field.value = proposal.description;
+        setProposal({ ...proposal, descriptionApplied: true, previousDescription });
+        field.focus();
+      }}
+      onUndoDescription={() => {
+        const field = descriptionField.current;
+        if (!field || proposal.previousDescription === undefined) return;
+        field.value = proposal.previousDescription;
+        setProposal({ ...proposal, descriptionApplied: false, previousDescription: undefined });
+        field.focus();
+      }}
+      onUsePrice={() => { if (proposal.price) { setPrice(proposal.price); setProposal({ ...proposal, priceApplied: true }); } }}
+      onClose={() => setProposal(null)} /></div>}
     {error && <div className="alert" role="alert">{error}</div>}{notice && <div className="alert success" role="status">{notice}</div>}
-    <div className="form-actions">{aiPending ? <button type="button" className="button secondary" onClick={cancelSuggestion}>Cancelar sugerencia</button> : <button type="button" className="button secondary" disabled={pending} onClick={(event) => generate(event.currentTarget.form!)}>Sugerir texto y precio</button>}<button className="button" disabled={pending}>{editing ? (pending ? "Guardando cambios…" : "Guardar cambios") : (pending ? "Guardando pieza…" : "Guardar pieza")}</button>{product ? <Link className="button secondary full" href={`/app/inventario#producto-${product.id}`} aria-disabled={pending} onClick={(event) => { if (pending) event.preventDefault(); }}>Cancelar y volver</Link> : <button className="button secondary full" value="another" disabled={pending}>Guardar y agregar otra</button>}<span className="hint full" role="status">{aiPending ? "Creando sugerencia… Puedes seguir editando o guardar sin esperar." : "La sugerencia es opcional. Tú decides el texto y el precio final."}</span></div>
+    <div className="form-actions">{aiPending ? <button type="button" className="button secondary" onClick={cancelSuggestion}>Cancelar sugerencia</button> : <button type="button" className="button secondary" disabled={pending} onClick={(event) => generate(event.currentTarget.form!)}>{costPending ? "Sugerir descripción" : "Sugerir texto y precio"}</button>}<button className="button" disabled={pending}>{editing ? (pending ? "Guardando cambios…" : "Guardar cambios") : (pending ? "Guardando pieza…" : "Guardar pieza")}</button>{product ? <Link className="button secondary full" href={`/app/inventario#producto-${product.id}`} aria-disabled={pending} onClick={(event) => { if (pending) event.preventDefault(); }}>Cancelar y volver</Link> : <button className="button secondary full" value="another" disabled={pending}>Guardar y agregar otra</button>}<span className="hint full" role="status">{aiPending ? "Creando sugerencia… Puedes seguir editando o guardar sin esperar." : "La sugerencia es opcional. Tú decides el texto y el precio final."}</span></div>
   </form>;
 }
 
