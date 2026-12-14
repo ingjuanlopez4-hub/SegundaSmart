@@ -6,6 +6,8 @@ import { deliverSale, enqueue, listSales, removeSale, type QueuedSale, type Sale
 
 const Sales = createContext<{
   rows: QueuedSale[];
+  /** Piezas cuya venta ya confirmó el servidor en esta página; siguen fuera de la venta hasta que llegan datos nuevos. */
+  delivered: string[];
   save: (draft: SaleDraft) => Promise<void>;
 } | null>(null);
 
@@ -20,6 +22,7 @@ export function SaleSync({ userId, businessId, children }: {
 }) {
   const router = useRouter();
   const [rows, setRows] = useState<QueuedSale[]>([]);
+  const [delivered, setDelivered] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -49,6 +52,8 @@ export function SaleSync({ userId, businessId, children }: {
               break;
             }
             refresh = true;
+            // Al salir de la bandeja, la pieza no debe volver a ofrecerse mientras llega router.refresh().
+            if (result === "sent") setDelivered(ids => ids.includes(sale.productId) ? ids : [...ids, sale.productId]);
             if (result === "sent") setNotice("Venta registrada. La pieza ya no aparece en el catálogo público.");
           } catch {
             setNotice("No se pudo confirmar la venta. Volveremos a intentarlo.");
@@ -87,7 +92,7 @@ export function SaleSync({ userId, businessId, children }: {
   }
 
   const pending = rows.filter(row => !row.issue);
-  return <Sales.Provider value={{ rows, save }}>
+  return <Sales.Provider value={{ rows, delivered, save }}>
     {(rows.length > 0 || notice) && <section className="sale-sync stack" aria-label="Sincronización de ventas" aria-live="polite">
       {pending.length > 0 && <>
         <strong>{busy ? "Sincronizando…" : "Ventas pendientes"} ({pending.length})</strong>

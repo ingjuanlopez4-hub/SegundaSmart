@@ -715,3 +715,16 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .sale-review-total dt { color: var(--ink); }
 .below-cost { color: var(--danger); font-weight: 700; }
 :root[data-importes="ocultos"] .private-note { display: none; }
+
+/* Tienda nueva: la captura de la primera pieza va antes que los totales en cero. */
+.first-piece { display: grid; gap: 1rem; padding: clamp(1.1rem, 4vw, 1.75rem); background: var(--archive-soft); border: 1px solid var(--archive); border-radius: .9rem; }
+.first-piece h2 { margin: 0; }
+.first-piece-steps { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; counter-reset: paso; }
+.first-piece-steps li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: .7rem; align-items: start; counter-increment: paso; }
+.first-piece-steps li::before { content: counter(paso); grid-row: span 2; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--paper); color: var(--archive); font-weight: 700; }
+.first-piece-steps span { color: var(--muted); font-size: .92rem; }
+.first-piece .button { justify-self: stretch; }
+@media (min-width: 760px) {
+  .first-piece-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .first-piece .button { justify-self: start; }
+}

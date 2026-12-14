@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSales } from "./SaleSync";
 import { useId, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
@@ -8,17 +9,17 @@ import { ProductPhoto } from "./ProductPhoto";
 import { PrivateAmount } from "./PrivateAmount";
 import { PAYMENT_METHODS, saleSchema, type PaymentMethod } from "@/lib/validation";
 
-type SaleFormProps = { products: SalePiece[]; initialId?: string };
+type SaleFormProps = { products: SalePiece[]; initialId?: string; /** El negocio ya registró alguna pieza (vendida, apartada o disponible). */ hasPieces?: boolean };
 /** Lo que se va a guardar, fijado al abrir la confirmación. */
 type PendingSale = { piece: SalePiece; amount: string; method: PaymentMethod; breakdown: SaleBreakdown };
 
 export function SaleForm(props: SaleFormProps) {
-  const { rows } = useSales();
-  const products = props.products.filter(item => !rows.some(row => row.productId === item.id));
+  const { rows, delivered } = useSales();
+  const products = props.products.filter(item => !rows.some(row => row.productId === item.id) && !delivered.includes(item.id));
   return <SaleEntry key={props.initialId} {...props} products={products} />;
 }
 
-function SaleEntry({ products, initialId }: SaleFormProps) {
+function SaleEntry({ products, initialId, hasPieces = true }: SaleFormProps) {
   const { save } = useSales();
   const initial = initialId ? products.find((item) => item.id === initialId) : products[0];
   const [amount, setAmount] = useState(initial ? (initial.priceCents / 100).toFixed(2) : "");
@@ -84,7 +85,9 @@ function SaleEntry({ products, initialId }: SaleFormProps) {
     }
   }
 
-  if (products.length === 0) return <section className="panel"><h2>No hay piezas disponibles</h2><p className="muted">Las piezas vendidas o con ventas pendientes no se pueden volver a vender.</p></section>;
+  if (products.length === 0) return hasPieces
+    ? <section className="panel stack"><h2>No hay piezas disponibles</h2><p className="muted">Las piezas vendidas, apartadas o con ventas pendientes no se pueden volver a vender.</p><div className="cluster"><Link className="button" href="/app/productos/nuevo">Agregar pieza</Link><Link className="button secondary" href="/app/inventario">Ver inventario</Link></div></section>
+    : <section className="panel stack"><h2>Aún no tienes piezas para vender</h2><p className="muted">Registra tu primera pieza con foto y precio. Después podrás venderla aquí.</p><Link className="button intake-button" href="/app/productos/nuevo">Tomar foto de mi primera pieza</Link></section>;
   return <form className="sale-form stack" onSubmit={submit}>
     {initialId && !initial && <div className="alert" role="status">La pieza del enlace ya no está disponible. Elige otra pieza para continuar.</div>}
     <div className="field"><label htmlFor="productId">Pieza disponible ({products.length})</label><select id="productId" name="productId" required disabled={pending} value={selected ? selectedId : ""} onChange={(event) => { setSelectedId(event.target.value); setError(""); const product = products.find((item) => item.id === event.target.value); if (product) setAmount((product.priceCents / 100).toFixed(2)); }}><option value="" disabled>Elige una pieza disponible</option>{products.map((product) => <option key={product.id} value={product.id}>{product.reference} · {product.name} · {product.category} · ${(product.priceCents / 100).toFixed(2)}</option>)}</select></div>
