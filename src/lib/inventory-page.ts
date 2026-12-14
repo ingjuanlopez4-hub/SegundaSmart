@@ -21,6 +21,7 @@ export async function getInventoryPage(
     query: string;
     status: InventoryStatus;
     page: number;
+    pendingCost?: boolean;
     days?: number;
     now?: number;
   },
@@ -30,13 +31,14 @@ export async function getInventoryPage(
     businessSlug: input.businessSlug,
     query: input.query,
   });
+  if (input.pendingCost) where.costPending = true;
   const aged = input.days && input.status === "disponibles"
     ? agedInventory(prisma, input, input.days, input.now ?? Date.now()) : null;
   const [agedCount, groups, reserved, registered] = await Promise.all([
     aged?.count(),
     prisma.product.groupBy({ by: ["status"], where, _count: { _all: true } }),
     prisma.product.count({ where: { ...where, reservation: { isNot: null } } }),
-    input.query
+    input.query || input.pendingCost
       ? prisma.product.count({ where: { businessId: input.businessId } })
       : Promise.resolve(null),
   ]);

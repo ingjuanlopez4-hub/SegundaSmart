@@ -1,6 +1,7 @@
 import { BaleForm } from "@/components/BaleForm";
 import { collected } from "@/lib/bales";
 import { reportZone } from "@/lib/monthly-report";
+import { inventoryHref } from "@/lib/inventory-filters";
 import Link from "next/link";
 import { FlashNotice } from "@/components/FlashNotice";
 import { AmountsToggle } from "@/components/AmountsToggle";
@@ -28,7 +29,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const balance = <section className="ledger" aria-label="Resultados acumulados">
     <div><span>Ventas</span><strong>{metrics.count}</strong></div>
     <div><span>Importe vendido</span><strong><PrivateAmount>{formatMoney(metrics.revenue)}</PrivateAmount></strong></div>
-    <div><span>Ganancia</span><strong><PrivateAmount>{formatMoney(metrics.profit)}</PrivateAmount></strong>{metrics.pendingCost.count > 0 && <small>Incompleta · {metrics.pendingCost.count} {metrics.pendingCost.count === 1 ? "venta" : "ventas"} sin costo</small>}</div>
+    <div><span>Ganancia</span><strong><PrivateAmount>{formatMoney(metrics.profit)}</PrivateAmount></strong>{metrics.pendingCost.count > 0 && <Link href={inventoryHref("", "vendidas", 1, 0, true)}>Incompleta · {metrics.pendingCost.count} {metrics.pendingCost.count === 1 ? "venta" : "ventas"} sin costo</Link>}</div>
   </section>;
   const search = <ProductSearch initialQuery={query} />;
 

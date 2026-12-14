@@ -511,3 +511,11 @@ Una tienda recién creada ya no abre con totales en cero como lo primero que se 
   - propuesta visible bajo la cabecera, sin desbordamiento y sin errores de JavaScript.
   - Evidencia local (ignorada por Git): `artifacts/verify-ai-proposal.mjs` y `artifacts/ia-*.png`.
 - **No verificado:** respuestas reales de OpenAI (solo simuladas en pruebas) y teléfono físico. La demo conserva su propia sugerencia desde la foto con el modelo del navegador.
+
+### Revisión de costos pendientes
+
+En Inventario, activa **Solo con costo pendiente** para localizar piezas disponibles, apartadas o vendidas sin costo conocido. Los conteos por estado reflejan el filtro y la búsqueda. Puedes combinarlo con el filtro de antigüedad de las disponibles. El encabezado conserva el total de piezas del negocio.
+
+Desde la ganancia acumulada del inicio o el balance de Ventas, el aviso de ganancia incompleta abre las vendidas con costo pendiente. Completa el costo en la ficha y confirma el importe. La pieza sale de la lista filtrada al actualizarse, incluso si registraste un costo real de $0.
+
+La URL usa `costo=pendiente`. Cualquier otro valor se ignora. Se utiliza el campo existente `costPending` del negocio activo, sin migración ni cambios en el catálogo público.

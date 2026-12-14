@@ -9,7 +9,7 @@ const timestamp = Prisma.sql`CASE WHEN typeof(p.createdAt) = 'text'
 
 export function agedInventory(
   db: PrismaClient,
-  input: { businessId: string; businessSlug: string; query: string },
+  input: { businessId: string; businessSlug: string; query: string; pendingCost?: boolean },
   days: number,
   now: number,
 ) {
@@ -18,6 +18,7 @@ export function agedInventory(
   const search = !query ? Prisma.empty : id ? Prisma.sql`AND p.id = ${id}`
     : Prisma.sql`AND (p.name LIKE ${"%" + query + "%"} OR p.reference LIKE ${"%" + normalizeProductReference(query) + "%"})`;
   const source = Prisma.sql`FROM Product p WHERE p.businessId = ${businessId}
+    ${input.pendingCost ? Prisma.sql`AND p.costPending = 1` : Prisma.empty}
     AND p.status = 'AVAILABLE' AND NOT EXISTS (SELECT 1 FROM Reservation r WHERE r.productId = p.id)
     AND ${timestamp} <= ${now - days * dayMs} ${search}`;
   return {

@@ -311,6 +311,7 @@ fieldset:disabled .photo-source { cursor: not-allowed; opacity: .6; }
 .intake-button { background: var(--archive); border-color: var(--archive); color: var(--on-accent); gap: .4rem; }
 .intake-button:hover { background: var(--archive-dark); border-color: var(--archive-dark); }
 .inventory-filters { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); gap: .25rem; }
+.inventory-filters + .button { margin-top: .85rem; }
 .inventory-filters a { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; gap: .4rem; padding: .6rem .5rem; color: var(--muted); font-size: .85rem; font-weight: 700; text-decoration: none; border-bottom: 3px solid transparent; }
 .inventory-filters a:hover { background: var(--archive-soft); color: var(--archive-dark); }
 .inventory-filters a[aria-current="page"] { border-color: var(--archive); color: var(--archive-dark); }

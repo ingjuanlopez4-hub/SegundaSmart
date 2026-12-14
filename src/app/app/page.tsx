@@ -46,7 +46,7 @@ export default async function DashboardPage() {
       <div><span>Piezas disponibles</span><strong>{available}</strong><Link href="/app/inventario?estado=disponibles">Ver inventario <span aria-hidden="true">↗</span></Link></div>
       <div><span>Piezas vendidas</span><strong>{sold}</strong><Link href="/app/inventario?estado=vendidas">Ver piezas vendidas <span aria-hidden="true">↗</span></Link></div>
       <div><span>Ventas acumuladas</span><strong><PrivateAmount>{formatMoney(metrics.revenue)}</PrivateAmount></strong><small>MXN · ventas registradas</small></div>
-      <div><span>Ganancia acumulada</span><strong><PrivateAmount>{formatMoney(metrics.profit)}</PrivateAmount></strong>{metrics.pendingCost.count ? <Link href="/app/ventas#historial">Incompleta · {metrics.pendingCost.count} {metrics.pendingCost.count === 1 ? "venta" : "ventas"} sin costo</Link> : <small>MXN · ventas menos costo</small>}</div>
+      <div><span>Ganancia acumulada</span><strong><PrivateAmount>{formatMoney(metrics.profit)}</PrivateAmount></strong>{metrics.pendingCost.count ? <Link href={inventoryHref("", "vendidas", 1, 0, true)}>Incompleta · {metrics.pendingCost.count} {metrics.pendingCost.count === 1 ? "venta" : "ventas"} sin costo</Link> : <small>MXN · ventas menos costo</small>}</div>
     </section>
     {aged > 0 && <Link className="aging-summary" href={inventoryHref("", "disponibles", 1, reviewDays)}>
       <span><strong>{aged} {aged === 1 ? "pieza disponible" : "piezas disponibles"}</strong> con {reviewDays} días o más en inventario</span>
