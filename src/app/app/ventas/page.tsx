@@ -12,11 +12,11 @@ import { ProductSearch } from "@/components/ProductSearch";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
-import { getSalesMetrics, getSalesPage, parseSalesPage } from "@/lib/sale-history";
+import { getPendingSalesPage, historyHref, getSalesMetrics, getSalesPage, parseSalesPage } from "@/lib/sale-history";
 import { normalizeProductQuery, productSearchWhere } from "@/lib/product-search";
 
 export const metadata = { title: "Ventas" };
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ cobro?: string; producto?: string; pagina?: string | string[]; q?: string | string[]; venta?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ saldo?: string | string[]; cobro?: string; producto?: string; pagina?: string | string[]; q?: string | string[]; venta?: string }> }) {
   const user = await requireUser();
   const params = await searchParams;
   const query = normalizeProductQuery(params.q);
@@ -25,7 +25,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     getSalesMetrics(db, user.businessId),
     db.product.count({ where: { businessId: user.businessId } }),
   ]);
-  const { sales, page, totalPages } = await getSalesPage(db, user.businessId, parseSalesPage(params.pagina), metrics.count);
+  const requestedPage = parseSalesPage(params.pagina);
+  const pending = params.saldo === "pendiente"
+    ? await getPendingSalesPage(db, user.businessId, requestedPage) : null;
+  const { sales, page, totalPages } = pending ?? await getSalesPage(db, user.businessId, requestedPage, metrics.count);
+  const historyCount = pending?.count ?? metrics.count;
+  const historyLink = (filtered: boolean, target = 1) => historyHref(query, filtered, target, params.producto);
   const balance = <section className="ledger" aria-label="Resultados acumulados">
     <div><span>Ventas</span><strong>{metrics.count}</strong></div>
     <div><span>Importe vendido</span><strong><PrivateAmount>{formatMoney(metrics.revenue)}</PrivateAmount></strong></div>
@@ -38,17 +43,26 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     {params.venta === "1" && <FlashNotice param="venta"><strong>Venta registrada.</strong> La pieza ya no aparece en el catálogo público.</FlashNotice>}
     {!params.producto && <>{balance}{search}</>}
     <div className="cluster"><Link className="button secondary" href="/app/pacas">Pacas y cobros</Link>
+      <a className="button secondary" href={historyLink(true)}>Cobros pendientes</a>
       <Link className="button secondary" href="/app/reporte">Reporte mensual</Link></div>
     <small className="muted">Confirma los cobros y reembolsos en el historial. Registrar una venta directa deja el cobro pendiente.</small>
     <div className="sales-layout">
       <section aria-labelledby="registrar">
         <div className="section-heading"><h2 id="registrar">Registrar venta</h2></div>
-        {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href="/app/ventas">Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} products={products} initialId={params.producto} hasPieces={total > 0} />}
+        {query && products.length === 0 ? <div className="panel"><h3>Sin piezas disponibles</h3><p className="muted">No encontramos una pieza disponible con ese nombre, referencia o QR.</p><Link className="button secondary" href={pending ? historyHref("", true) : "/app/ventas"}>Limpiar búsqueda</Link></div> : <SaleForm key={products.map((product) => product.id).join(",")} products={products} initialId={params.producto} hasPieces={total > 0} />}
       </section>
       <section aria-labelledby="historial">
-        <div className="section-heading"><h2 id="historial">Historial</h2><span>{metrics.count} {metrics.count === 1 ? "venta" : "ventas"}</span></div>
-        {sales.length === 0 ? <div className="empty-inline"><p>Aún no hay ventas.</p><span className="muted">Las ventas confirmadas aparecerán aquí.</span></div> : <div className="sale-list">{sales.map(sale => {
+        <div className="section-heading"><h2 id="historial">{pending ? "Cobros pendientes" : "Historial"}</h2><span>{historyCount} {historyCount === 1 ? "venta" : "ventas"}</span></div>
+        {pending && <div className="aging-summary stack">
+          <strong>Saldo por confirmar · <PrivateAmount>{formatMoney(pending.total)}</PrivateAmount></strong>
+          <small>Revisa tus comprobantes antes de cobrar. Una venta antigua puede estar pagada sin que se haya registrado el cobro. Los reembolsos se contabilizan aparte.</small>
+          <a className="button secondary" href={historyLink(false)}>Ver todo el historial</a>
+        </div>}
+        {pending && params.cobro && !sales.some(s => s.productId === params.cobro) &&
+          <FlashNotice param="cobro">Movimiento registrado. Saldo actualizado.</FlashNotice>}
+        {pending && !sales.length ? <div className="empty-inline"><p>No hay cobros pendientes.</p></div> : sales.length === 0 ? <div className="empty-inline"><p>Aún no hay ventas.</p><span className="muted">Las ventas confirmadas aparecerán aquí.</span></div> : <div className="sale-list">{sales.map(sale => {
           const { product, productId, movements } = sale;
+          const due = pending?.balances.get(sale.id);
           const lot = product.baleItem;
           const balance = collected({ product, movements: lot?.movements ?? movements });
           return <article className="sale-row" id={"venta-" + productId} key={sale.id}>
@@ -58,13 +72,14 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
               <span className="sale-method">{sale.method ?? (product.entries.length ? "Liquidada por apartado" : "Medio sin registrar")}</span>
             </div></div>
             <span className="price"><PrivateAmount>{formatMoney(sale.amountCents)}</PrivateAmount></span>
+            {due !== undefined && <strong>Por confirmar · <PrivateAmount>{formatMoney(due)}</PrivateAmount></strong>}
             {product.costPending && !lot && <CostCompletion productId={productId} name={product.name} />}
             <details className="sale-receipts" open={params.cobro === productId}>
               <summary>Cobrado neto · <PrivateAmount>{formatMoney(balance)}</PrivateAmount> · Ver movimientos</summary>
               {params.cobro === productId && <FlashNotice param="cobro">Movimiento registrado.</FlashNotice>}
               {lot ? <Link className="button secondary" href={`/app/pacas?id=${lot.baleId}&pieza=${productId}#mov-${productId}`}>Gestionar cobros en la paca</Link>
                 : <>
-                  <BaleForm payment={{ productId, balance, total: sale.amountCents }} />
+                  <BaleForm suggestedPayment={due} payment={{ productId, balance, total: sale.amountCents }} />
                   {[...movements, ...product.entries].filter(m => m.amountCents).sort((a,b) => +b.createdAt - +a.createdAt).map((m,i) =>
                     <p key={i}>{m.createdAt.toLocaleDateString("es-MX", { timeZone: reportZone })} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} <PrivateAmount>{formatMoney(Math.abs(m.amountCents))}</PrivateAmount>{m.method ? ` · ${m.method}` : ""}</p>)}
                 </>}
@@ -72,9 +87,9 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           </article>;
         })}</div>}
         {totalPages > 1 && <nav className="pagination" aria-label="Páginas del historial">
-          {page > 1 ? <Link className="button secondary" href={`/app/ventas?pagina=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}>Anterior</Link> : <span />}
+          {page > 1 ? <Link className="button secondary" href={historyLink(Boolean(pending), page - 1)}>Anterior</Link> : <span />}
           <span className="muted">Página {page} de {totalPages}</span>
-          {page < totalPages ? <Link className="button secondary" href={`/app/ventas?pagina=${page + 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}>Siguiente</Link> : <span />}
+          {page < totalPages ? <Link className="button secondary" href={historyLink(Boolean(pending), page + 1)}>Siguiente</Link> : <span />}
         </nav>}
       </section>
     </div>

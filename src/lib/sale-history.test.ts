@@ -1,7 +1,9 @@
+import { monthlyReport, reportPeriod } from "./monthly-report";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   getSalesMetrics,
+  getPendingSalesPage, historyHref,
   getSalesPage,
   parseSalesPage,
   SALES_PAGE_SIZE,
@@ -118,5 +120,51 @@ describe("historial y métricas de ventas", () => {
     const page = await getSalesPage(prisma, first.id, 1, 2);
     expect(page.sales).toHaveLength(2);
     expect(page.sales.every((sale) => sale.businessId === first.id)).toBe(true);
+  });
+});
+
+describe("cobros pendientes", () => {
+  it("concilia pagos, apartados, cancelaciones y reembolsos con el reporte", async () => {
+    const { id } = await prisma.business.create({ data: { name: "Uno", slug: "uno" } });
+    await createSales(id, 4);
+    const product = (i: number) => id + "-product-" + i;
+    const sale = (i: number) => id + "-sale-00" + i;
+    const createdAt = new Date("2026-07-30T12:00:00Z");
+    await prisma.sale.update({ where: { id: sale(3) }, data: { method: "Efectivo" } });
+    await prisma.saleMovement.createMany({ data: [
+      { id: "a", saleId: sale(0), amountCents: 2000, createdAt },
+      { id: "b", saleId: sale(0), amountCents: -400, createdAt },
+      { id: "c", saleId: sale(1), amountCents: 1100, createdAt },
+      { id: "d", saleId: sale(1), amountCents: -200, createdAt },
+    ] });
+    await prisma.reservationEntry.createMany({ data: [
+      { id: "e", productId: product(1), action: "open", amountCents: 300, createdAt },
+      { id: "f", productId: product(1), action: "cancel", amountCents: -300, createdAt },
+      { id: "g", productId: product(2), action: "open", amountCents: 502, createdAt },
+    ] });
+    await prisma.bale.create({ data: { businessId: id, name: "Lote", quantity: 1, investment: 1002,
+      items: { create: { productId: product(2), position: 0, movements: { create: { id: "h", amountCents: 500, createdAt } } } } } });
+    const result = await getPendingSalesPage(prisma, id, 1);
+    expect(result.count).toBe(3);
+    expect(result.balances).toEqual(new Map([[sale(1), 901], [sale(2), 1000], [sale(3), 2003]]));
+    expect(result.total).toBe(3904);
+    const report = await monthlyReport(prisma, id, reportPeriod("2026-07", new Date("2026-08-10")));
+    expect(result.total).toBe(report.due);
+  });
+
+  it("aísla el negocio, filtra antes de paginar y ajusta la página al liquidar", async () => {
+    const { id } = await prisma.business.create({ data: { name: "Uno", slug: "uno" } });
+    const other = await prisma.business.create({ data: { name: "Dos", slug: "dos" } });
+    await createSales(other.id, 5);
+    await createSales(id, 21);
+    const last = await getPendingSalesPage(prisma, id, 2);
+    expect(last).toMatchObject({ count: 21, page: 2, totalPages: 2 });
+    expect(last.sales.map(s => s.businessId)).toEqual([id]);
+    await prisma.saleMovement.create({ data: { id: "paid", saleId: last.sales[0].id, amountCents: last.sales[0].amountCents } });
+    const first = await getPendingSalesPage(prisma, id, 2);
+    expect(first).toMatchObject({ count: 20, page: 1, totalPages: 1 });
+    expect(first.sales).toHaveLength(20);
+    expect(first.balances.has(last.sales[0].id)).toBe(false);
+    expect(historyHref("A & B", true, 2)).toBe("/app/ventas?q=A+%26+B&saldo=pendiente&pagina=2#historial");
   });
 });

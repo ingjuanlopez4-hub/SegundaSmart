@@ -519,3 +519,11 @@ En Inventario, activa **Solo con costo pendiente** para localizar piezas disponi
 Desde la ganancia acumulada del inicio o el balance de Ventas, el aviso de ganancia incompleta abre las vendidas con costo pendiente. Completa el costo en la ficha y confirma el importe. La pieza sale de la lista filtrada al actualizarse, incluso si registraste un costo real de $0.
 
 La URL usa `costo=pendiente`. Cualquier otro valor se ignora. Se utiliza el campo existente `costPending` del negocio activo, sin migración ni cambios en el catálogo público.
+
+### Cobros pendientes
+
+En **Ventas → Cobros pendientes** se muestran las ventas del negocio con saldo por confirmar, de 20 en 20. El total abarca todas las páginas. La búsqueda de piezas disponibles sigue correspondiendo al formulario de venta. Para salir del filtro usa **Ver todo el historial**.
+
+Se suman los cobros confirmados de venta y paca, y los abonos de apartado descontando cancelaciones. Los reembolsos posteriores a la venta se informan por separado en el reporte y no reabren la deuda. El medio declarado al vender no acredita un pago. Comprueba los recibos históricos antes de solicitar dinero.
+
+Abre **Ver movimientos** para registrar un cobro parcial o total. La propuesta de importe para venta directa usa el saldo por confirmar. Las piezas de paca se gestionan desde el enlace a su paca. Al cubrir el saldo la venta sale de la lista y permanece en el historial. El filtro usa `/app/ventas?saldo=pendiente#historial` y no requiere migración.
