@@ -16,3 +16,27 @@ export function pieceSummary(piece: SalePiece) {
     confirmLabel: `“${piece.name}” (${piece.reference})`,
   };
 }
+
+export type SaleBreakdown = {
+  totalCents: number;
+  /** Rebaja frente al precio publicado; 0 si se cobra igual o más. */
+  discountCents: number;
+  /** Cobro por encima del precio publicado; 0 si no lo hay. */
+  surchargeCents: number;
+  /** Importe final menos costo; null con costo pendiente. */
+  profitCents: number | null;
+  belowCost: boolean;
+};
+
+/** Desglose del importe final contra el precio publicado y el costo. null si el importe no es válido. */
+export function saleBreakdown(piece: SalePiece, amountCents: number | null): SaleBreakdown | null {
+  if (amountCents === null || !Number.isSafeInteger(amountCents) || amountCents <= 0) return null;
+  const difference = piece.priceCents - amountCents;
+  return {
+    totalCents: amountCents,
+    discountCents: Math.max(difference, 0),
+    surchargeCents: Math.max(-difference, 0),
+    profitCents: piece.costPending ? null : amountCents - piece.costCents,
+    belowCost: !piece.costPending && amountCents < piece.costCents,
+  };
+}

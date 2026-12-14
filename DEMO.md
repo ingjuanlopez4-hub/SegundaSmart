@@ -23,7 +23,7 @@
 | Venta por QR o búsqueda manual | Existente | app/app/ventas/page.tsx, components/qr-scanner-session.ts |
 | Foto, talla y código en confirmación | Parcial (foto, referencia, estado y precio agregados después: ver README, «Foto de la pieza al vender»; no hay campo de talla) | components/SaleForm.tsx solo referencia, nombre y categoría |
 | Precio negociado conserva publicado y calcula ganancia | Existente | components/SaleForm.tsx, lib/sales.ts |
-| Descuento, total en botón, cancelar explícitamente | Parcial | components/SaleForm.tsx usa confirmación nativa |
+| Descuento, total en botón, cancelar explícitamente | Parcial (completado después: confirmación propia con desglose; ver README, «Confirmación de venta con descuento y total») | components/SaleForm.tsx usa confirmación nativa |
 | Medio de pago sin acreditar fondos | Pendiente (implementado después: ver README, «Medio de pago en ventas») | prisma/schema.prisma, lib/sales.ts |
 | Venta única y retirada del catálogo | Existente | lib/sales.ts, lib/public-products.ts y sus pruebas, app/catalogo/[slug]/page.tsx |
 | Catálogo sin importes privados | Parcial (completado después: el catálogo consulta solo publicFields, sin costo) | ProductCard omite costo, las consultas recuperan todos los campos |
