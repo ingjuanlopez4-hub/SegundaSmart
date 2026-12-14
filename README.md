@@ -454,3 +454,25 @@ Si la conexión se corta justo después de guardar una pieza, el teléfono puede
   - sin desbordamiento horizontal y sin errores de JavaScript.
   - Evidencia local (ignorada por Git): `artifacts/verify-product-request.mjs`, `artifacts/alta-error-390.png`, `artifacts/alta-reintento-inventario-390.png`, `artifacts/alta-clave-reutilizada-390.png`.
 - **No verificado:** Turso remoto, Vercel Blob y teléfono físico con red real inestable.
+
+### Confirmación de venta con descuento y total
+
+En **Ventas**, el formulario ya no usa la ventana nativa del navegador (`window.confirm`) para confirmar. Ahora muestra una confirmación propia con el desglose y un botón explícito para cancelar.
+
+- **Mientras se escribe el importe:** bajo el campo aparece «Descuento de $30.00 sobre el precio publicado», «$10.00 arriba del precio publicado» o «Igual al precio publicado». El botón muestra el total: **Registrar venta · $320.00**. Si el importe queda por debajo del costo, la ganancia estimada lo advierte.
+- **Confirmación:** al pulsar el botón se abre un cuadro con la foto y los datos de la pieza, el precio publicado, el descuento o el cobro por encima, el **importe a cobrar**, el medio de pago y la ganancia estimada. Los valores quedan fijos al abrirlo: se guarda exactamente lo que se ve.
+  - **Confirmar venta · $320.00** guarda la venta. Un segundo toque mientras se guarda no registra otra.
+  - **Cancelar, no vender** (o la tecla Escape) cierra sin vender, conserva el importe y el medio y devuelve el foco al botón de venta. Mientras se guarda no se puede cerrar.
+  - Si no se puede guardar en el dispositivo, el error aparece dentro del cuadro y se puede reintentar o cancelar.
+- **Ocultar importes:** el precio publicado, el descuento y el importe a cobrar siguen visibles, porque se necesitan para cobrar. La ganancia estimada aparece como «••••» y el aviso de venta por debajo del costo no se muestra.
+- **Sin migraciones ni cambios en la API.** La validación del navegador y de `POST /api/ventas`, la transacción de venta y las ventas sin conexión no cambian. El desglose está en `saleBreakdown` (`src/lib/sale-piece.ts`) y la interfaz en `src/components/SaleForm.tsx`.
+- **Pruebas:** descuento, cobro por encima del precio, ganancia, venta por debajo del costo, costo pendiente e importes inválidos.
+- **Verificado en Chromium móvil a 360 px**, claro y oscuro, contra `next start` con SQLite temporal (18 comprobaciones):
+  - descuento bajo el importe y total en el botón;
+  - el cuadro es un diálogo modal propio, cabe en la pantalla y muestra pieza, publicado, descuento, total, medio y ganancia;
+  - Cancelar y Escape cierran sin crear la venta, conservan importe y medio y devuelven el foco;
+  - con importes ocultos no aparecen la ganancia ni el aviso de costo; con importes visibles sí aparece el aviso;
+  - dos toques simultáneos en Confirmar crean una sola venta de $320 en efectivo y la pieza queda vendida;
+  - cobro por encima del precio publicado, sin desbordamiento y sin errores de JavaScript.
+  - Evidencia local (ignorada por Git): `artifacts/verify-sale-confirmation.mjs`, `artifacts/venta-confirmacion-360.png`, `artifacts/venta-confirmacion-oscuro-360.png` y `artifacts/venta-confirmada-360.png`.
+- **No verificado:** teléfono físico y lector de pantalla real.

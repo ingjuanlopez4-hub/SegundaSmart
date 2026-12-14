@@ -703,3 +703,15 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .today-summary dd { margin: 0; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .today-summary p { margin: 0; }
 @media (max-width: 359px) { .today-summary dl { grid-template-columns: 1fr; } }
+
+/* Confirmación de venta: pieza, descuento y total antes de guardar. */
+.sale-review > .stack { padding: 1.15rem; gap: .85rem; }
+.sale-review h2 { font-size: 1.2rem; }
+.sale-review-lines { display: grid; gap: .35rem; margin: 0; padding: .8rem; background: var(--sheet); border: 1px solid var(--line); border-radius: .75rem; }
+.sale-review-lines > div { display: flex; justify-content: space-between; gap: .75rem; }
+.sale-review-lines dt { color: var(--muted); }
+.sale-review-lines dd { margin: 0; font-family: var(--font-utility), monospace; text-align: right; }
+.sale-review-total { padding-top: .35rem; border-top: 1px solid var(--line); font-weight: 700; font-size: 1.1rem; }
+.sale-review-total dt { color: var(--ink); }
+.below-cost { color: var(--danger); font-weight: 700; }
+:root[data-importes="ocultos"] .private-note { display: none; }
