@@ -11,13 +11,14 @@ import { FirstPiece } from "@/components/FirstPiece";
 import { ProductSearch } from "@/components/ProductSearch";
 import {
   catalog,
+  demoBalance,
   status,
   totals,
   type Piece,
   type Shop,
   type Change,
 } from "@/lib/demo";
-import { Sale, Intake, mx } from "./forms";
+import { Sale, Intake, mx, DemoCost, DemoReceipts } from "./forms";
 import { transact } from "./store";
 import "./demo.css";
 
@@ -35,6 +36,9 @@ export default function Demo() {
   const [hidden, setHidden] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Todas");
+  const [pendingCost, setPendingCost] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +54,9 @@ export default function Demo() {
     setError("");
     setQuery("");
     setFilter("Todas");
+    setPendingCost(false);
+    setPendingPayment(false);
+    setHistoryPage(1);
     window.scrollTo(0, 0);
   }
   useEffect(() => {
@@ -101,7 +108,10 @@ export default function Demo() {
         setHidden(false);
         return true;
       }
-      if (change.type === "sell") {
+      if (change.type === "cost" || change.type === "movement") {
+        setNotice(change.type === "cost" ? "Costo registrado. Ganancia actualizada." : "Movimiento de prueba registrado. Saldo actualizado.");
+        window.scrollTo(0, 0);
+      } else if (change.type === "sell") {
         go("Ventas");
         setNotice("Venta registrada. La pieza ya salió del catálogo.");
       } else if (change.type === "save") {
@@ -166,7 +176,7 @@ export default function Demo() {
   const rows = shop.pieces.filter(
     (p) =>
       (inventory
-        ? filter === "Todas" || status(p) === filter
+        ? (!pendingCost || p.cost === null) && (filter === "Todas" || status(p) === filter)
         : status(p) === "Disponible") &&
       (p.name.toLowerCase().includes(search) ||
         p.code.includes(search) ||
@@ -175,12 +185,19 @@ export default function Demo() {
   const history = shop.pieces
     .filter((p) => p.sale)
     .sort((a, b) => b.sale!.date - a.sale!.date);
+  const outstanding = history.filter(p => demoBalance(p).due > 0);
+  const due = outstanding.reduce((sum, p) => sum + demoBalance(p).due, 0);
+  const sales = pendingPayment ? outstanding : history;
+  const pages = Math.max(1, Math.ceil(sales.length / 20));
+  const page = Math.min(historyPage, pages);
+  const costs = shop.pieces.filter(p => p.cost === null);
+  const soldCosts = costs.filter(p => p.sale);
   const forms = { busy, commit, cancel: () => go("Inventario") };
   return (
     <div className="demo">
       <header>
         <div className="demo-bar">
-          <strong>Demo · Sin cobros ni publicaciones</strong>
+          <strong>Demo · Sin cobros reales ni publicaciones</strong>
           <button
             className="link-button"
             disabled={busy}
@@ -284,6 +301,24 @@ export default function Demo() {
             </button>
           </div>
         )}
+        {(home || view === "Ventas") && !emptyShop && (
+          <section className="panel stack" aria-label="Pendientes de la tienda">
+            <div className="spread">
+              <button className="link-button" onClick={() => {
+                go("Inventario");
+                setPendingCost(true);
+                if (!home) setFilter("Vendida");
+              }}>{home ? "Costos pendientes" : "Ventas sin costo"} · {home ? costs.length : soldCosts.length}</button>
+              <button className="link-button" onClick={() => {
+                go("Ventas");
+                setPendingPayment(!pendingPayment);
+              }}>{pendingPayment ? "Ver todo el historial" : `Cobros pendientes · ${outstanding.length}`}</button>
+            </div>
+            <strong>Saldo por confirmar · {hidden ? "••••" : mx(due)}</strong>
+            {pendingPayment && <small>El medio de pago no confirma el cobro. Los reembolsos se contabilizan aparte.</small>}
+            {hidden && <small>Activa «Ver importes» para completar costos y registrar movimientos.</small>}
+          </section>
+        )}
         {home && !emptyShop && (
           <div className="spread">
             <h2>Disponibles</h2>
@@ -305,6 +340,12 @@ export default function Demo() {
             </select>
           </label>
         )}
+        {inventory && (
+          <button className="button secondary" aria-pressed={pendingCost} onClick={() => setPendingCost(!pendingCost)}>
+            {pendingCost ? "Quitar filtro de costo pendiente" : "Solo con costo pendiente"}
+          </button>
+        )}
+        {inventory && pendingCost && hidden && <small>Activa «Ver importes» para completar costos.</small>}
         {(home || inventory || selling) && (
           <>
             {emptyShop ? (
@@ -331,7 +372,7 @@ export default function Demo() {
                 </div>
               </section>
             ) : !rows.length ? (
-              <p>No hay piezas que coincidan.</p>
+              <p>{pendingCost ? "Sin costos pendientes para estos filtros." : "No hay piezas que coincidan."}</p>
             ) : (
               <section className="demo-list">
                 {rows.map((p) => (
@@ -367,6 +408,7 @@ export default function Demo() {
                         )}
                       </div>
                     </div>
+                    {inventory && <DemoCost piece={p} hidden={hidden} {...forms} />}
                     {inventory && !p.sale && !p.held && (
                       <div className="choices">
                         <button
@@ -445,9 +487,10 @@ export default function Demo() {
             <button className="button" onClick={() => go("Vender")}>
               Vender
             </button>
-            {!history.length && <p>Aún no hay ventas.</p>}
+            <h2>{pendingPayment ? "Cobros pendientes" : "Historial"}</h2>
+            {!sales.length && <p>{pendingPayment ? "No hay cobros pendientes." : "Aún no hay ventas."}</p>}
             <section className="demo-list">
-              {history.map((p) => (
+              {sales.slice((page - 1) * 20, page * 20).map((p) => (
                 <article key={p.code}>
                   <div className="spread">
                     <h3>
@@ -470,9 +513,17 @@ export default function Demo() {
                         : mx(p.sale!.amount - p.cost)}
                     </p>
                   )}
+                  <DemoCost piece={p} hidden={hidden} {...forms} />
+                  {demoBalance(p).due > 0 && <strong>Por confirmar · {hidden ? "••••" : mx(demoBalance(p).due)}</strong>}
+                  <DemoReceipts key={p.revision} piece={p} hidden={hidden} {...forms} />
                 </article>
               ))}
             </section>
+            {pages > 1 && <div className="pagination">
+              <button className="button secondary" disabled={page === 1} onClick={() => { setHistoryPage(page - 1); window.scrollTo(0, 0); }}>Anterior</button>
+              <span>{page} de {pages}</span>
+              <button className="button secondary" disabled={page === pages} onClick={() => { setHistoryPage(page + 1); window.scrollTo(0, 0); }}>Siguiente</button>
+            </div>}
           </>
         )}
         {view === "Catálogo" && (
