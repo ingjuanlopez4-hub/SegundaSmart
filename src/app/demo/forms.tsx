@@ -1,14 +1,16 @@
 import { Suggestion } from "./Suggestion";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { type Piece, type Change, dealSchema, demoCostProblem, draftSchema } from "@/lib/demo";
 import { formatMoney, pesosToCents } from "@/lib/money";
 import { ProductPhoto } from "@/components/ProductPhoto";
+import { SaleReviewDialog } from "@/components/SaleReviewDialog";
+import { priceDifferenceText, saleBreakdown } from "@/lib/sale-piece";
 
 export const mx = (cents: number) => formatMoney(cents).replace(/\.00$/, "");
 type Props = {
   busy: boolean;
   cancel: () => void;
-  commit: (change: Change, again?: boolean) => void;
+  commit: (change: Change, again?: boolean) => Promise<boolean | undefined> | void;
 };
 export function Sale({
   piece: p,
@@ -19,20 +21,26 @@ export function Sale({
 }: Props & { piece: Piece; hidden: boolean }) {
   const [amount, setAmount] = useState(String(p.price / 100));
   const [method, setMethod] = useState("");
+  const [review, setReview] = useState<{ amount: string; method: "Efectivo" | "Transferencia" } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
   const deal = dealSchema.safeParse({ amount, method });
   const cents = pesosToCents(amount);
   const valid = cents > 0 && cents <= 100000000;
+  // Mismo desglose que la app: la demo guarda el costo en null cuando está pendiente.
+  const asSale = { priceCents: p.price, costCents: p.cost ?? 0, costPending: p.cost === null };
+  const breakdown = saleBreakdown(asSale, valid ? cents : null);
+  const reviewed = review ? saleBreakdown(asSale, pesosToCents(review.amount)) : null;
   return (
     <form
       className="stack panel"
       onSubmit={(e) => {
         e.preventDefault();
-        if (deal.success)
-          commit({
-            type: "sell",
-            piece: p,
-            deal: { amount, method: deal.data.method },
-          });
+        if (!deal.success || busy) return;
+        // Confirmación igual a la de la app: valores fijados al abrir y Cancelar explícito.
+        setReview({ amount, method: deal.data.method });
+        dialog.current?.showModal();
       }}
     >
       <div className="demo-item">
@@ -55,14 +63,23 @@ export function Sale({
           min=".01"
           max="1000000"
           value={amount}
+          aria-describedby="demo-amount-difference"
           onChange={(e) => setAmount(e.target.value)}
         />
+        <small className="hint" id="demo-amount-difference" aria-live="polite">
+          {priceDifferenceText(breakdown, mx)}
+        </small>
       </label>
-      {valid && (
+      {breakdown && (
         <div className="breakdown" aria-live="polite">
-          {cents < p.price && (
+          {breakdown.discountCents > 0 && (
             <div>
-              Descuento <strong>{mx(p.price - cents)}</strong>
+              Descuento <strong>{mx(breakdown.discountCents)}</strong>
+            </div>
+          )}
+          {breakdown.surchargeCents > 0 && (
+            <div>
+              Arriba del publicado <strong>{mx(breakdown.surchargeCents)}</strong>
             </div>
           )}
           {!hidden && (
@@ -76,9 +93,12 @@ export function Sale({
               <div>
                 Ganancia bruta{" "}
                 <strong>
-                  {p.cost === null ? "Incompleta" : mx(cents - p.cost)}
+                  {breakdown.profitCents === null ? "Incompleta" : mx(breakdown.profitCents)}
                 </strong>
               </div>
+              {breakdown.belowCost && (
+                <div className="below-cost">El importe está por debajo del costo.</div>
+              )}
             </>
           )}
         </div>
@@ -103,10 +123,8 @@ export function Sale({
           Elegir el medio no confirma la recepción del dinero.
         </small>
       </fieldset>
-      <button className="button" disabled={busy || !valid}>
-        {busy
-          ? "Registrando…"
-          : "Confirmar venta" + (valid ? " · " + mx(cents) : "")}
+      <button ref={submitButton} className="button" disabled={busy || !valid}>
+        {"Registrar venta" + (breakdown ? " · " + mx(breakdown.totalCents) : "")}
       </button>
       <button
         className="button secondary"
@@ -114,8 +132,39 @@ export function Sale({
         type="button"
         onClick={cancel}
       >
-        Cancelar
+        Volver al inventario
       </button>
+      <SaleReviewDialog
+        dialog={dialog}
+        titleId={titleId}
+        money={mx}
+        pending={busy}
+        error=""
+        catalogNote="La pieza saldrá del catálogo de prueba al confirmar."
+        piece={
+          <div className="demo-item">
+            <ProductPhoto src={p.photo} name={p.name} />
+            <div>
+              <strong>{p.name}</strong>
+              <br />
+              <small>{p.code} · Talla {p.size || "sin indicar"}</small>
+            </div>
+          </div>
+        }
+        priceCents={p.price}
+        breakdown={reviewed}
+        method={review?.method ?? ""}
+        profit={hidden ? "••••" : reviewed?.profitCents == null ? "Pendiente · falta el costo" : mx(reviewed.profitCents)}
+        belowCostNote={hidden ? null : <p className="below-cost">El importe está por debajo del costo.</p>}
+        onConfirm={async () => {
+          if (!review || busy) return;
+          const saved = await commit({ type: "sell", piece: p, deal: review });
+          // Si no se guardó, se cierra para que se vea el error de la página.
+          if (!saved) dialog.current?.close();
+        }}
+        onCancel={() => { if (!busy) dialog.current?.close(); }}
+        onClose={() => { setReview(null); submitButton.current?.focus(); }}
+      />
     </form>
   );
 }

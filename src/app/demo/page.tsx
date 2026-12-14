@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { Brand } from "@/components/Brand";
 import { ProductPhoto } from "@/components/ProductPhoto";
+import { FirstPiece } from "@/components/FirstPiece";
 import { ProductSearch } from "@/components/ProductSearch";
 import {
   catalog,
@@ -161,6 +162,7 @@ export default function Demo() {
   const inventory = view === "Inventario";
   const selling = view === "Vender";
   const home = view === "Inicio";
+  const emptyShop = shop.pieces.length === 0;
   const rows = shop.pieces.filter(
     (p) =>
       (inventory
@@ -220,6 +222,15 @@ export default function Demo() {
             {error}
           </div>
         )}
+        {home && emptyShop && (
+          <FirstPiece
+            action={
+              <button className="button intake-button" onClick={() => go("Agregar pieza")}>
+                Tomar foto de mi primera pieza
+              </button>
+            }
+          />
+        )}
         {home && (
           <section className="today-summary" aria-labelledby="hoy">
             <div className="today-heading">
@@ -260,7 +271,7 @@ export default function Demo() {
             </small>
           </section>
         )}
-        {(home || inventory) && (
+        {(inventory || (home && !emptyShop)) && (
           <div className="choices">
             <button
               className="button secondary"
@@ -273,7 +284,7 @@ export default function Demo() {
             </button>
           </div>
         )}
-        {home && (
+        {home && !emptyShop && (
           <div className="spread">
             <h2>Disponibles</h2>
             <button className="link-button" onClick={() => go("Inventario")}>
@@ -296,10 +307,29 @@ export default function Demo() {
         )}
         {(home || inventory || selling) && (
           <>
-            {!shop.pieces.length ? (
-              <button className="button" onClick={() => go("Agregar pieza")}>
-                Agrega tu primera pieza
-              </button>
+            {emptyShop ? (
+              home ? null : selling ? (
+                <section className="panel stack">
+                  <h2>Aún no tienes piezas para vender</h2>
+                  <p className="muted">Registra tu primera pieza con foto y precio. Después podrás venderla aquí.</p>
+                  <button className="button intake-button" onClick={() => go("Agregar pieza")}>
+                    Tomar foto de mi primera pieza
+                  </button>
+                </section>
+              ) : (
+                <button className="button" onClick={() => go("Agregar pieza")}>
+                  Agrega tu primera pieza
+                </button>
+              )
+            ) : !rows.length && !search && !inventory ? (
+              <section className="panel stack">
+                <h2>No hay piezas disponibles</h2>
+                <p className="muted">Tus piezas están vendidas o apartadas. Agrega una nueva para seguir vendiendo y llenar tu catálogo.</p>
+                <div className="choices">
+                  <button className="button" onClick={() => go("Agregar pieza")}>Agregar pieza</button>
+                  <button className="button secondary" onClick={() => go("Inventario")}>Ver inventario</button>
+                </div>
+              </section>
             ) : !rows.length ? (
               <p>No hay piezas que coincidan.</p>
             ) : (
