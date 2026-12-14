@@ -209,7 +209,7 @@ p { margin-top: 0; }
 .header-actions .link-button { font-size: .78rem; }
 .page { padding-block: 1.5rem 6.5rem; }
 
-.bottom-nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; background: var(--sheet); border-top: 1px solid var(--line); padding: .35rem .35rem calc(.35rem + env(safe-area-inset-bottom)); box-shadow: 0 -10px 28px var(--nav-shadow-color); }
+.bottom-nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; background: var(--sheet); border-top: 1px solid var(--line); padding: .35rem .35rem calc(.35rem + env(safe-area-inset-bottom)); box-shadow: 0 -10px 28px var(--nav-shadow-color); }
 .bottom-nav a { min-width: 0; min-height: 54px; display: grid; place-items: center; align-content: center; gap: .15rem; color: var(--muted); font-size: .68rem; font-weight: 700; text-decoration: none; }
 .bottom-nav .nav-marker { font: 700 .7rem var(--font-utility), monospace; }
 .bottom-nav .nav-copy small { display: none; }
@@ -737,3 +737,9 @@ body:has(.share-dialog[open]) { overflow:hidden }
 .suggestion-proposal h2 { margin: 0; font-size: 1.1rem; }
 .suggestion-text { margin: 0; padding: .7rem .8rem; background: var(--paper); border: 1px solid var(--line); border-radius: .6rem; white-space: pre-line; }
 .suggestion-proposal .link-button { justify-self: start; min-height: 44px; }
+
+/* Catálogo privado: compartir y vista de lo publicado. */
+.catalog-share .share-links, .catalog-share .cluster { flex-wrap: wrap; }
+.copy-link input { font-size: .9rem; }
+.bottom-nav .nav-copy strong { white-space: nowrap; }
+.catalog-share > .text-link { min-height: 44px; display: inline-flex; align-items: center; justify-self: start; }

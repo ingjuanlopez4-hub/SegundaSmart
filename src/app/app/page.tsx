@@ -29,7 +29,7 @@ export default async function DashboardPage() {
   return <main id="contenido" className="page dashboard-page">
     <header className="page-heading dashboard-heading">
       <div><p className="kicker">Tu negocio, en un vistazo</p><h1>Cada pieza, una nueva oportunidad.</h1><p className="muted">Un lugar para tus hallazgos, tus ventas y lo que viene.</p></div>
-      {total > 0 && <Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>}
+      {total > 0 && <div className="cluster heading-actions"><Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>{available > 0 && <Link className="button secondary" href="/app/ventas">Vender</Link>}</div>}
     </header>
     {total === 0 && <FirstPiece action={<Link className="button intake-button" href="/app/productos/nuevo">Tomar foto de mi primera pieza</Link>} />}
     <div className="amounts-bar"><AmountsToggle /></div>
