@@ -87,3 +87,28 @@ it("filtra antes de paginar y ordena por alta mezclando fechas de SQLite y Turso
   expect((await getInventoryPage(prisma, { ...base, query: "Mesa" })).matching).toBe(16);
   expect((await getInventoryPage(prisma, { ...base, query: "https://example.org/catalogo/propio/productos/" + first.products[0].id })).matching).toBe(1);
 });
+
+it("separa costo pendiente de costo cero, filtra por negocio y recalcula la última página", async () => {
+  const input = { ...await fixture(), pendingCost: true, status: "vendidas" as const, page: 2 };
+  await prisma.product.updateMany({ data: { costCents: 0, costPending: true } });
+  await prisma.product.updateMany({ where: { reference: "PZ-0" }, data: { costPending: false } });
+  const result = await getInventoryPage(prisma, input);
+  expect(result).toMatchObject({ totalProducts: 65, total: 64, sold: 29, available: 35, matching: 29, page: 2 });
+  expect(result.products).toHaveLength(5);
+  expect(result.products.every(p => p.costPending && p.businessId === input.businessId)).toBe(true);
+  await prisma.product.updateMany({ where: { id: { in: result.products.map(p => p.id) } }, data: { costPending: false } });
+  expect(await getInventoryPage(prisma, input)).toMatchObject({ page: 1, matching: 24, totalPages: 1 });
+  expect(inventoryHref("", "vendidas", 2, 0, true)).toBe("/app/inventario?estado=vendidas&costo=pendiente&pagina=2");
+});
+
+it("combina costos pendientes, búsqueda, apartados y antigüedad antes de paginar", async () => {
+  const input = { ...await fixture(), pendingCost: true, status: "disponibles" as const, query: "Mesa" };
+  await prisma.product.updateMany({ where: { reference: { in: ["PZ-31", "PZ-33", "PZ-34", "PZ-65"] } }, data: { costPending: true, costCents: 0 } });
+  const held = await prisma.product.findFirstOrThrow({ where: { reference: "PZ-31" } });
+  await prisma.reservation.create({ data: { productId: held.id, holder: "QA", paidCents: 0, version: "1" } });
+  const result = await getInventoryPage(prisma, { ...input, days: 30, now: Date.parse("2026-01-31T00:00:00Z") });
+  expect(result).toMatchObject({ totalProducts: 65, total: 2, available: 1, reserved: 1, matching: 1 });
+  expect(result.products.map(p => p.reference)).toEqual(["PZ-33"]);
+  expect((await getInventoryPage(prisma, { ...input, status: "apartadas" })).products.map(p => p.id)).toEqual([held.id]);
+  expect(inventoryHref("Mesa", "disponibles", 1, 30, true)).toBe("/app/inventario?q=Mesa&estado=disponibles&dias=30&costo=pendiente");
+});
