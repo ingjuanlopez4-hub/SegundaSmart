@@ -29,7 +29,7 @@ export type SaleBreakdown = {
 };
 
 /** Desglose del importe final contra el precio publicado y el costo. null si el importe no es válido. */
-export function saleBreakdown(piece: SalePiece, amountCents: number | null): SaleBreakdown | null {
+export function saleBreakdown(piece: Pick<SalePiece, "priceCents" | "costCents" | "costPending">, amountCents: number | null): SaleBreakdown | null {
   if (amountCents === null || !Number.isSafeInteger(amountCents) || amountCents <= 0) return null;
   const difference = piece.priceCents - amountCents;
   return {
@@ -39,4 +39,12 @@ export function saleBreakdown(piece: SalePiece, amountCents: number | null): Sal
     profitCents: piece.costPending ? null : amountCents - piece.costCents,
     belowCost: !piece.costPending && amountCents < piece.costCents,
   };
+}
+
+/** Texto bajo el importe: descuento, cobro arriba del publicado o igual. Vacío si el importe no es válido. */
+export function priceDifferenceText(breakdown: SaleBreakdown | null, money: (cents: number) => string = formatMoney) {
+  if (!breakdown) return "";
+  if (breakdown.discountCents > 0) return `Descuento de ${money(breakdown.discountCents)} sobre el precio publicado.`;
+  if (breakdown.surchargeCents > 0) return `${money(breakdown.surchargeCents)} arriba del precio publicado.`;
+  return "Igual al precio publicado.";
 }

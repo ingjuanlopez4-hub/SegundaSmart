@@ -10,6 +10,7 @@ import { AmountsToggle } from "@/components/AmountsToggle";
 import { PrivateAmount } from "@/components/PrivateAmount";
 import { ProductPhoto } from "@/components/ProductPhoto";
 import { ShareLinks } from "@/components/ShareLinks";
+import { FirstPiece } from "@/components/FirstPiece";
 import { absoluteAppUrl, publicProductPath } from "@/lib/product-reference";
 
 export const metadata = { title: "Resumen" };
@@ -30,15 +31,7 @@ export default async function DashboardPage() {
       <div><p className="kicker">Tu negocio, en un vistazo</p><h1>Cada pieza, una nueva oportunidad.</h1><p className="muted">Un lugar para tus hallazgos, tus ventas y lo que viene.</p></div>
       {total > 0 && <Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>}
     </header>
-    {total === 0 && <section className="first-piece" aria-labelledby="primera-pieza">
-      <div><p className="kicker">Tienda nueva</p><h2 id="primera-pieza">Registra tu primera pieza</h2></div>
-      <ol className="first-piece-steps" role="list">
-        <li><strong>Toma o elige una foto</strong><span>Con la cámara del teléfono o desde tu galería.</span></li>
-        <li><strong>Escribe costo y precio</strong><span>La sugerencia de texto y precio es opcional.</span></li>
-        <li><strong>Comparte tu catálogo</strong><span>La pieza aparece en tu catálogo público al guardarla.</span></li>
-      </ol>
-      <Link className="button intake-button" href="/app/productos/nuevo">Tomar foto de mi primera pieza</Link>
-    </section>}
+    {total === 0 && <FirstPiece action={<Link className="button intake-button" href="/app/productos/nuevo">Tomar foto de mi primera pieza</Link>} />}
     <div className="amounts-bar"><AmountsToggle /></div>
     <section className="today-summary" aria-labelledby="hoy">
       <div className="today-heading"><h2 id="hoy">Hoy</h2><span className="muted">{today.label}</span></div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pieceSummary, saleBreakdown, type SalePiece } from "./sale-piece";
+import { pieceSummary, priceDifferenceText, saleBreakdown, type SalePiece } from "./sale-piece";
 
 const piece: SalePiece = { id: "p", reference: "PZ-024", name: "Chamarra", category: "Ropa", condition: "Buen estado",
   defects: null, photoPath: "/uploads/a.jpg", priceCents: 35000, costCents: 15000, costPending: false };
@@ -33,5 +33,17 @@ describe("desglose del importe final", () => {
   });
   it.each([null, 0, -100, Number.NaN, 1.5])("devuelve null con un importe inválido (%s)", (amount) => {
     expect(saleBreakdown(piece, amount)).toBeNull();
+  });
+});
+
+describe("texto bajo el importe", () => {
+  it("indica descuento, cobro arriba o igual, con el formato de la app o de la demo", () => {
+    expect(priceDifferenceText(saleBreakdown(piece, 32000))).toBe("Descuento de $30.00 sobre el precio publicado.");
+    expect(priceDifferenceText(saleBreakdown(piece, 36000))).toBe("$10.00 arriba del precio publicado.");
+    expect(priceDifferenceText(saleBreakdown(piece, 35000))).toBe("Igual al precio publicado.");
+    expect(priceDifferenceText(saleBreakdown(piece, 32000), (cents) => `$${cents / 100}`)).toBe("Descuento de $30 sobre el precio publicado.");
+  });
+  it("queda vacío sin importe válido", () => {
+    expect(priceDifferenceText(saleBreakdown(piece, null))).toBe("");
   });
 });
