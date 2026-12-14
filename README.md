@@ -10,6 +10,7 @@ MVP local para que negocios de artículos de segunda mano administren piezas ún
 - Sugerencia editable de descripción y precio. Usa OpenAI si se configura; ante ausencia, timeout o respuesta inválida usa una sugerencia local determinista.
 - QR descargable que abre la pieza dentro del catálogo público.
 - Venta atómica: una transacción reclama el producto solo si sigue disponible y después crea la venta. `Sale.productId` también es único.
+- Alta única: cada alta lleva una clave de reintento por negocio; repetir el envío devuelve la misma pieza en lugar de crear otra (ver «Alta única ante reintentos»).
 - Resumen global de ingresos y ganancias (`importe de venta - costo`) e historial de ventas paginado.
 - Catálogo público por negocio, limitado en la consulta a productos disponibles, con enlaces reales de WhatsApp y Facebook.
 
@@ -424,3 +425,32 @@ Al registrar una venta en **Ventas** se elige **Efectivo** o **Transferencia**. 
   - una venta pendiente sin conexión con su medio, y otra en el formato anterior sin medio, se sincronizan sin perderse;
   - sin desbordamiento y sin errores de JavaScript.
 - **No verificado:** la migración contra Turso remoto.
+
+### Alta única ante reintentos
+
+Si la conexión se corta justo después de guardar una pieza, el teléfono puede mostrar «No se pudo conectar» aunque el servidor sí la guardó. Antes, volver a pulsar **Guardar pieza** creaba una segunda pieza igual. Ahora cada alta lleva una clave de reintento y el mismo envío nunca crea dos piezas.
+
+- **En el formulario:** al guardar se genera una clave (UUID v4) y se conserva mientras la persona reintenta. **Guardar y agregar otra** recarga el formulario, así que la siguiente pieza tiene clave nueva. Si el contexto no es seguro (HTTP en la red local, sin `crypto.randomUUID`), la clave se genera con `crypto.getRandomValues` (`src/lib/request-key.ts`). La creación de negocios usa la misma función.
+- **En `POST /api/productos`:** el campo `requestKey` es obligatorio y se valida como UUID antes de guardar la foto (422 si falta). El negocio sale siempre de la sesión.
+  - **Mismo envío otra vez** (misma clave, datos, paca y foto): responde **200** `{ id, repeated: true }` con la pieza ya creada. No guarda otra foto ni otra pieza.
+  - **Misma clave con otros datos u otra foto:** responde **409** `{ error, id, reused: true }` y no crea ni modifica nada. El formulario muestra «Esta alta ya se guardó con otros datos o con otra foto…» y descarta la clave: si de verdad es otra pieza, el siguiente **Guardar pieza** la crea con una clave nueva.
+  - **Envíos simultáneos con la misma clave** (doble toque en dos pestañas, reintento automático): solo uno crea la pieza. Los demás reciben la misma pieza con 200 y su foto sobrante se borra.
+  - La comparación usa un resumen SHA-256 de los datos ya validados, la paca y los bytes de la foto (`src/lib/product-request.ts`). No se guarda la foto ni los datos en la clave.
+- **Transacción:** la pieza, su vínculo con la paca y la clave se confirman juntas. Si falla cualquiera, se revierten las tres y se borra la foto; reintentar con la misma clave funciona. Una paca llena (409) no consume la clave.
+- **Aislamiento:** la clave es única por negocio (`ProductRequest` con llave `(businessId, requestKey)`). La misma clave en otro negocio no encuentra ni devuelve piezas ajenas.
+- **Edición:** `PATCH /api/productos/[id]` no cambia; ya tenía control de versión.
+- **Migración aditiva** `20261216000000_product_requests`: crea la tabla `ProductRequest` y su índice único sobre `productId`. No reescribe filas ni toca `Product`, así que no necesita copia previa. Las piezas existentes no tienen clave y siguen igual.
+  - En local, `npm run db:push` la aplica y es idempotente. Aplícala antes de usar el código nuevo: sin la tabla, el alta responde 500.
+  - En producción, la compilación de Vercel la instala sobre Turso dentro de la transacción de `ensureReservations`. Si `ProductRequest` existe con otra forma, el despliegue se detiene sin cambios.
+- **Pruebas:**
+  - contrato HTTP con clave ausente o inválida, repetición, clave reutilizada con otros datos u otra foto, carrera perdida con borrado de foto y colisión de referencia que no se confunde con clave usada;
+  - con SQLite real: tres envíos simultáneos dejan una pieza, aislamiento entre negocios, reversión de pieza y foto ante un fallo forzado por trigger al guardar la clave, y paca llena;
+  - generación de UUID sin `randomUUID`;
+  - migración local y de despliegue sobre la base publicada, restauración del índice y rechazo de una variante incompatible.
+- **Verificado en Chromium móvil a 390 px** contra `next start` con SQLite temporal (14 comprobaciones). La pérdida de la respuesta se simuló en la página: la petición real llegó al servidor y el navegador recibió «Failed to fetch».
+  - respuesta perdida: el servidor guardó (201), el formulario conservó los datos, el reintento usó la misma clave, recibió 200 y llegó al inventario con una sola pieza;
+  - respuesta perdida y cambio de precio: 409 con aviso visible, sin pieza nueva; el siguiente guardado creó la pieza distinta con clave nueva;
+  - **Guardar y agregar otra** seguido de otra alta: dos claves y dos piezas;
+  - sin desbordamiento horizontal y sin errores de JavaScript.
+  - Evidencia local (ignorada por Git): `artifacts/verify-product-request.mjs`, `artifacts/alta-error-390.png`, `artifacts/alta-reintento-inventario-390.png`, `artifacts/alta-clave-reutilizada-390.png`.
+- **No verificado:** Turso remoto, Vercel Blob y teléfono físico con red real inestable.

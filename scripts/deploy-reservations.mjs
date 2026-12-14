@@ -7,7 +7,7 @@ if (process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production") {
   const db = createClient({ url, authToken });
   try {
     const { changed } = await ensureReservations(db);
-    console.log(changed ? "Apartados, pacas y cobros instalados y verificados." : "Esquema de apartados, pacas y cobros verificado.");
+    console.log(changed ? "Apartados, pacas, cobros y altas únicas instalados y verificados." : "Esquema de apartados, pacas, cobros y altas únicas verificado.");
   } finally {
     db.close();
   }

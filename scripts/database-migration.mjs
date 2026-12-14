@@ -73,7 +73,7 @@ export async function migrateWithClient(client) {
   const initial = await readFile(new URL("../prisma/migrations/20260730000000_init/migration.sql", import.meta.url), "utf8");
   const upgrade = await readFile(new URL("../prisma/migrations/20260730010000_product_reference_defects/migration.sql", import.meta.url), "utf8");
   const ownership = await readFile(new URL("../prisma/migrations/20261022000000_business_ownership/migration.sql", import.meta.url), "utf8");
-  const additions = (await Promise.all(["20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements"]
+  const additions = (await Promise.all(["20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements", "20261216000000_product_requests"]
     .map(name => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8")))).join("\n");
   const oldTables = definitions(initial, "table");
   const tables = new Map(oldTables);
@@ -165,9 +165,10 @@ export async function migrateWithClient(client) {
 // missing objects to known versions, using a single SQLite write transaction.
 export async function ensureReservations(client) {
   const migration = (name) => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8");
-  const [initial, upgrade, ownership, reservations, bales, payments] = await Promise.all([
+  const [initial, upgrade, ownership, reservations, bales, payments, requests] = await Promise.all([
     "20260730000000_init", "20260730010000_product_reference_defects",
     "20261022000000_business_ownership", "20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements",
+    "20261216000000_product_requests",
   ].map(migration));
   const original = definitions(initial, "table").get("Product");
   const upgraded = definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"');
@@ -179,6 +180,7 @@ export async function ensureReservations(client) {
     ...definitions(bales, "table"), ...definitions(bales, "index"),
     ...definitions(payments, "table"), ...definitions(payments, "index"),
     ...definitions(reservations, "table"), ...definitions(reservations, "index"),
+    ...definitions(requests, "table"), ...definitions(requests, "index"),
     ...[...definitions(upgrade, "index")].filter(([name]) => name === "Product_businessId_reference_key"),
   ]);
   const tx = await client.transaction("write");
@@ -204,6 +206,10 @@ export async function ensureReservations(client) {
     const movement = before.has("SaleMovement") ? canonical(before.get("SaleMovement")) : null;
     if (movement !== null && movement !== canonical(originalMovement) && movement !== canonical(movementWithMethod)) {
       throw new Error("Versión de SaleMovement desconocida. Despliegue detenido.");
+    }
+    const requestTable = definitions(requests, "table").get("ProductRequest");
+    if (before.has("ProductRequest") && canonical(before.get("ProductRequest")) !== canonical(requestTable)) {
+      throw new Error("Esquema incompatible en ProductRequest. Despliegue detenido.");
     }
     const changes = [];
     if (sale === canonical(originalSale)) changes.push(...backupThenAddMethod("Sale", before));
@@ -232,6 +238,7 @@ export async function ensureReservations(client) {
       'SELECT id, businessId, priceCents, costCents, costPending, reference, defects, status FROM Product LIMIT 0',
       'SELECT productId, businessId, amountCents, method FROM Sale LIMIT 0',
       'SELECT id, saleId, amountCents, method FROM SaleMovement LIMIT 0',
+      'SELECT businessId, requestKey, fingerprint, productId FROM ProductRequest LIMIT 0',
     ]);
     const after = await readSchema();
     const productBefore = legacy ? additive : before.get("Product");

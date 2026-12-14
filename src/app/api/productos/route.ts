@@ -6,7 +6,8 @@ import { db } from "@/lib/db";
 import { apiError, handleApiError } from "@/lib/http";
 import { storeProductPhoto } from "@/lib/photo-storage";
 import { generateProductReference } from "@/lib/product-reference";
-import { productSchema } from "@/lib/validation";
+import { productSchema, requestKey as requestKeySchema } from "@/lib/validation";
+import { productFingerprint, replayProductRequest } from "@/lib/product-request";
 import { readPhotoUpload } from "@/lib/product-photo";
 
 class BaleConflict extends Error {}
@@ -28,6 +29,12 @@ export async function POST(request: Request) {
       name: form.get("name"), category: form.get("category"), condition: form.get("condition"), defects: form.get("defects"),
       description: form.get("description"), cost: form.get("cost"), costPending: form.get("costPending"), price: form.get("price"), suggestedPrice: form.get("suggestedPrice") ?? "",
     });
+    const requestKey = requestKeySchema.parse(form.get("requestKey"));
+    const fingerprint = productFingerprint(input, baleId, upload.bytes);
+    const where = { businessId_requestKey: { businessId: user.businessId, requestKey } };
+    // Reintento del mismo envío (respuesta perdida, doble toque): sin foto nueva ni pieza nueva.
+    const previous = await db.productRequest.findUnique({ where });
+    if (previous) return replayProductRequest(previous, fingerprint);
     const photoStorage = await storeProductPhoto(user.businessId, upload.bytes, upload.extension);
     removeSavedPhoto = photoStorage.remove;
     let product: Awaited<ReturnType<typeof db.product.create>> | null = null;
@@ -40,21 +47,35 @@ export async function POST(request: Request) {
           suggestedCents: typeof input.suggestedPrice === "number" ? input.suggestedPrice : null,
           photoPath: photoStorage.url,
         };
-        product = baleId ? await db.$transaction(async tx => {
-          const lot = await tx.bale.findFirst({
-            where: { id: baleId, businessId: user.businessId },
-            include: { _count: { select: { items: true } } },
-          });
-          if (!lot || lot._count.items >= lot.quantity)
-            throw new BaleConflict("Paca completa o no disponible. Elige otra paca.");
-          const position = lot._count.items;
-          return tx.product.create({ data: {
-            ...data, costCents: pieceCost(lot, position), costPending: false,
-            baleItem: { create: { baleId, position } },
-          } });
-        }) : await db.product.create({ data });
+        // La pieza y su clave se confirman juntas: o ambas o ninguna.
+        product = await db.$transaction(async tx => {
+          let created;
+          if (baleId) {
+            const lot = await tx.bale.findFirst({
+              where: { id: baleId, businessId: user.businessId },
+              include: { _count: { select: { items: true } } },
+            });
+            if (!lot || lot._count.items >= lot.quantity)
+              throw new BaleConflict("Paca completa o no disponible. Elige otra paca.");
+            const position = lot._count.items;
+            created = await tx.product.create({ data: {
+              ...data, costCents: pieceCost(lot, position), costPending: false,
+              baleItem: { create: { baleId, position } },
+            } });
+          } else created = await tx.product.create({ data });
+          await tx.productRequest.create({ data: { businessId: user.businessId, requestKey, fingerprint, productId: created.id } });
+          return created;
+        });
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002" || attempt === 4) throw error;
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+        // Un envío simultáneo con la misma clave ganó: se devuelve su pieza y se descarta esta foto.
+        const winner = await db.productRequest.findUnique({ where });
+        if (winner) {
+          await photoStorage.remove().catch(() => undefined);
+          removeSavedPhoto = null;
+          return replayProductRequest(winner, fingerprint);
+        }
+        if (attempt === 4) throw error;
       }
     }
     if (!product) throw new Error("No se pudo generar una referencia única");

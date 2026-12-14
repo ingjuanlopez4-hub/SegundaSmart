@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { newRequestKey } from "@/lib/request-key";
 import { useRouter } from "next/navigation";
 import { businessSchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
@@ -34,7 +35,7 @@ export function BusinessForm({ businesses, activeId }: { businesses: { id: strin
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving.current) return;
-    requestKey.current ||= crypto.randomUUID();
+    requestKey.current ||= newRequestKey();
     const form = event.currentTarget;
     const input = businessSchema.safeParse({ name: new FormData(form).get("name"), requestKey: requestKey.current });
     if (!input.success) {

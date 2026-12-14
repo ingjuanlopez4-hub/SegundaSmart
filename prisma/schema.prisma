@@ -16,6 +16,7 @@ model Business {
   users     User[]
   owners    BusinessOwnership[]
   products  Product[]
+  productRequests ProductRequest[]
   sales     Sale[]
   createdAt DateTime  @default(now())
 }
@@ -84,6 +85,7 @@ model Product {
   sale           Sale?
   reservation    Reservation?
   entries        ReservationEntry[]
+  request        ProductRequest?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -168,4 +170,18 @@ model SaleMovement {
   createdAt   DateTime @default(now())
 
   @@index([saleId])
+}
+
+/// Clave de reintento de un alta: el mismo envío nunca crea dos piezas.
+/// fingerprint resume datos y foto; otra pieza con la misma clave se rechaza.
+model ProductRequest {
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  requestKey  String
+  fingerprint String
+  productId   String   @unique
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([businessId, requestKey])
 }
