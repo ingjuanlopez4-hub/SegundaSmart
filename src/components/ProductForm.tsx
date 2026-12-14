@@ -6,7 +6,8 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { PHOTO_ACCEPT, moveIntoInput, photoProblem } from "@/lib/photo-choice";
 import { formatMoney } from "@/lib/money";
-import { aiSchema, productSchema } from "@/lib/validation";
+import { newRequestKey } from "@/lib/request-key";
+import { aiSchema, productSchema, requestKey as requestKeySchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
 type Option = { id: string; name: string; cost: string; left: number };
@@ -30,6 +31,8 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const suggestionRequest = useRef<AbortController | null>(null);
   const saving = useRef(false);
+  // Una clave por alta: si la respuesta se pierde, reintentar no duplica la pieza.
+  const requestKey = useRef("");
   // Foto de la cámara que el navegador no permitió pasar al campo principal.
   const cameraPhoto = useRef<File | null>(null);
   const [condition, setCondition] = useState(product?.condition ?? "Buen estado");
@@ -175,8 +178,11 @@ export function ProductForm({ lots = [], initial, product }: { lots?: Option[]; 
     setPending(true); setError(""); setNotice("");
     try {
       if (product) body.set("version", product.version);
+      else body.set("requestKey", requestKeySchema.parse(requestKey.current ||= newRequestKey()));
       const response = await fetch(product ? `/api/productos/${product.id}` : "/api/productos", { method: product ? "PATCH" : "POST", body });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string; reused?: boolean };
+      // La clave ya creó otra pieza: el siguiente guardado será un alta nueva.
+      if (data.reused) requestKey.current = "";
       if (!response.ok) throw new Error(data.error ?? (product ? "No se pudieron guardar los cambios" : "No se pudo guardar el producto"));
       if (product) {
         router.push(`/app/inventario?editado=1#producto-${product.id}`); router.refresh();

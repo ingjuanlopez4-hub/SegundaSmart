@@ -5,9 +5,12 @@ export const money = z.string().trim().min(1, "Escribe un importe").transform(pe
   z.number().int().min(0, "El importe no puede ser negativo").max(100_000_000, "El importe es demasiado alto"),
 );
 
+/** Clave que el navegador genera una vez por envío; un reintento la repite. */
+export const requestKey = z.string().uuid("Solicitud inválida. Recarga e intenta de nuevo.");
+
 export const businessSchema = z.object({
   name: z.string().trim().min(2, "Escribe el nombre del negocio").max(100, "Usa como máximo 100 caracteres"),
-  requestKey: z.string().uuid("Solicitud inválida. Recarga e intenta de nuevo."),
+  requestKey,
 });
 
 export const registerSchema = z.object({

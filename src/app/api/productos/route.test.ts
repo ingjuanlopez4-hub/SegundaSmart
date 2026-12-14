@@ -5,21 +5,34 @@ import { deflateSync } from "node:zlib";
 const mocks = vi.hoisted(() => ({
   requireApiUser: vi.fn(),
   createProduct: vi.fn(),
+  findRequest: vi.fn(),
+  createRequest: vi.fn(),
   storePhoto: vi.fn(),
   removePhoto: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ requireApiUser: mocks.requireApiUser }));
-vi.mock("@/lib/db", () => ({ db: { product: { create: mocks.createProduct } } }));
+vi.mock("@/lib/db", () => {
+  const db = {
+    product: { create: mocks.createProduct },
+    productRequest: { findUnique: mocks.findRequest, create: mocks.createRequest },
+    $transaction: (work: (tx: unknown) => unknown) => work(db),
+  };
+  return { db };
+});
 vi.mock("@/lib/photo-storage", () => ({ storeProductPhoto: mocks.storePhoto }));
 
+import { Prisma } from "@prisma/client";
 import { POST } from "./route";
+import { REQUEST_REUSED } from "@/lib/product-request";
+
+const requestKey = "3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 function productRequest(type: string, bytes: number[] | Uint8Array, overrides: Record<string, string> = {}) {
   const form = new FormData();
   for (const [key, value] of Object.entries({
     name: "Silla", category: "Hogar", condition: "Buen estado", defects: "",
-    description: "Silla usada de madera", cost: "100", price: "180", ...overrides,
+    description: "Silla usada de madera", cost: "100", price: "180", requestKey, ...overrides,
   })) form.set(key, value);
   form.set("photo", new File([new Uint8Array(bytes)], "foto", { type }));
   return new Request("http://localhost/api/productos", { method: "POST", body: form });
@@ -92,6 +105,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.requireApiUser.mockResolvedValue({ businessId: "business-owned" });
   mocks.createProduct.mockResolvedValue({ id: "product-created" });
+  mocks.findRequest.mockResolvedValue(null);
+  mocks.createRequest.mockResolvedValue({});
   mocks.removePhoto.mockResolvedValue(undefined);
   mocks.storePhoto.mockResolvedValue({ url: "/photo.png", remove: mocks.removePhoto });
 });
@@ -286,5 +301,76 @@ describe("validación de fotografías antes de efectos externos", () => {
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+function uniqueViolation() {
+  return new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" });
+}
+
+describe("clave de reintento del alta", () => {
+  it.each([[{ requestKey: "" }], [{ requestKey: "no-es-uuid" }]])("rechaza una clave ausente o inválida sin guardar la foto (%j)", async (overrides) => {
+    const response = await POST(productRequest("image/png", png, overrides));
+    expect(response.status).toBe(422);
+    expect(mocks.findRequest).not.toHaveBeenCalled();
+    expect(mocks.storePhoto).not.toHaveBeenCalled();
+    expect(mocks.createProduct).not.toHaveBeenCalled();
+  });
+
+  it("guarda la clave con el negocio de la sesión, la pieza y un resumen de datos y foto", async () => {
+    const response = await POST(productRequest("image/png", png, { businessId: "ajeno" }));
+    expect(response.status).toBe(201);
+    expect(mocks.findRequest).toHaveBeenCalledWith({ where: { businessId_requestKey: { businessId: "business-owned", requestKey } } });
+    expect(mocks.createRequest).toHaveBeenCalledWith({ data: {
+      businessId: "business-owned", requestKey, productId: "product-created", fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
+    } });
+  });
+
+  it("devuelve la misma pieza al repetir el envío, sin otra foto ni otra pieza", async () => {
+    await POST(productRequest("image/png", png));
+    const { fingerprint } = mocks.createRequest.mock.calls[0][0].data as { fingerprint: string };
+    mocks.storePhoto.mockClear(); mocks.createProduct.mockClear();
+    mocks.findRequest.mockResolvedValue({ productId: "product-created", fingerprint });
+    const retry = await POST(productRequest("image/png", png));
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ id: "product-created", repeated: true });
+    expect(mocks.storePhoto).not.toHaveBeenCalled();
+    expect(mocks.createProduct).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["otros datos", () => productRequest("image/png", png, { price: "190" })],
+    ["otra foto", () => productRequest("image/jpeg", jpeg)],
+  ])("rechaza la clave reutilizada con %s y no devuelve la pieza anterior como propia", async (_label, next) => {
+    await POST(productRequest("image/png", png));
+    const { fingerprint } = mocks.createRequest.mock.calls[0][0].data as { fingerprint: string };
+    mocks.storePhoto.mockClear(); mocks.createProduct.mockClear();
+    mocks.findRequest.mockResolvedValue({ productId: "product-created", fingerprint });
+    const response = await POST(next());
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: REQUEST_REUSED, id: "product-created", reused: true });
+    expect(mocks.storePhoto).not.toHaveBeenCalled();
+    expect(mocks.createProduct).not.toHaveBeenCalled();
+  });
+
+  it("si un envío simultáneo gana con la misma clave, devuelve su pieza y borra la foto sobrante", async () => {
+    mocks.createRequest.mockRejectedValueOnce(uniqueViolation());
+    mocks.findRequest.mockResolvedValueOnce(null).mockImplementationOnce(async () => ({
+      productId: "winner", fingerprint: (mocks.createRequest.mock.calls[0][0].data as { fingerprint: string }).fingerprint,
+    }));
+    const response = await POST(productRequest("image/png", png));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: "winner", repeated: true });
+    expect(mocks.removePhoto).toHaveBeenCalledOnce();
+    expect(mocks.createProduct).toHaveBeenCalledOnce();
+  });
+
+  it("reintenta la referencia repetida sin confundirla con una clave usada", async () => {
+    mocks.createProduct.mockRejectedValueOnce(uniqueViolation());
+    const response = await POST(productRequest("image/png", png));
+    expect(response.status).toBe(201);
+    expect(mocks.createProduct).toHaveBeenCalledTimes(2);
+    expect(mocks.findRequest).toHaveBeenCalledTimes(2);
+    expect(mocks.removePhoto).not.toHaveBeenCalled();
   });
 });

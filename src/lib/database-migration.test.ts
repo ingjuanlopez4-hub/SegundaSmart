@@ -302,6 +302,44 @@ it("instala cobros directos sobre ventas existentes sin inferir pagos", async ()
   expect((await client.execute("SELECT * FROM SaleMovement")).rows).toHaveLength(0);
 });
 
+describe("claves de alta única", () => {
+  const requestSchema = async () => (await client.execute("SELECT name, sql FROM sqlite_master WHERE tbl_name = 'ProductRequest' ORDER BY name")).rows;
+
+  it("el despliegue agrega la tabla a la base publicada sin tocar piezas ni ventas, y es idempotente", async () => {
+    await legacyFixture();
+    await migrateWithClient(client);
+    const expected = await requestSchema();
+    await client.execute("DROP TABLE ProductRequest");
+    const before = [await products(), await sales()];
+    expect(await ensureReservations(client)).toEqual({ changed: true });
+    expect(await ensureReservations(client)).toEqual({ changed: false });
+    expect(await requestSchema()).toEqual(expected);
+    expect([await products(), await sales()]).toEqual(before);
+    expect((await client.execute("SELECT * FROM ProductRequest")).rows).toHaveLength(0);
+  });
+
+  it("la migración local también la agrega y restaura su índice único", async () => {
+    await legacyFixture();
+    await migrateWithClient(client);
+    const expected = await requestSchema();
+    await client.execute("DROP TABLE ProductRequest");
+    expect(await migrateWithClient(client)).toEqual({ changed: true });
+    expect(await requestSchema()).toEqual(expected);
+    await client.execute('DROP INDEX "ProductRequest_productId_key"');
+    expect(await migrateWithClient(client)).toEqual({ changed: true });
+    expect(await requestSchema()).toEqual(expected);
+  });
+
+  it("rechaza una variante incompatible en lugar de aceptarla o borrarla", async () => {
+    await legacyFixture();
+    await migrateWithClient(client);
+    await client.executeMultiple('DROP TABLE ProductRequest; CREATE TABLE "ProductRequest" ("businessId" TEXT NOT NULL, "requestKey" TEXT NOT NULL);');
+    await expect(migrateWithClient(client)).rejects.toThrow(/incompatible en ProductRequest/);
+    await expect(ensureReservations(client)).rejects.toThrow(/incompatible en ProductRequest/);
+    expect((await client.execute("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'ProductRequest'")).rows[0].n).toBe(1);
+  });
+});
+
 describe("medio de pago en ventas y cobros", () => {
   const initialSql = () => readFile(initialUrl, "utf8");
   const movementsUrl = new URL("../../prisma/migrations/20261213020000_sale_movements/migration.sql", import.meta.url);
