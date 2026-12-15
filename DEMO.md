@@ -3,14 +3,14 @@
 | Requisito | Estado antes del cambio | Evidencia en src/ |
 |---|---|---|
 | Etiquetas, identidad verde, Entrar y crear cuenta | Existente | components/AuthForm.tsx, Brand.tsx, app/globals.css |
-| Encabezado, beneficio y foto ligera | Pendiente | app/(auth)/login/page.tsx |
+| Encabezado, beneficio y foto ligera | Pendiente (implementado después, desde deacb56: título «Entra a tu tienda», beneficio y foto WebP de 20 KB; verificado a 360 y 390 px sin desbordamiento y con «Entrar» visible) | app/(auth)/login/page.tsx |
 | Ayuda de ocho caracteres y nombre público | Parcial (completado después: AuthForm indica «Mínimo 8 caracteres» y que el nombre aparece en el catálogo público) | components/AuthForm.tsx |
 | Mostrar contraseña conservando foco y valor | Pendiente (implementado después: botón Mostrar/Ocultar en AuthForm) | components/AuthForm.tsx |
 | Recuperación sin revelar cuenta | Pendiente (implementado después: /recuperar y app/api/auth/recuperar con pruebas) | app/api/auth solo tiene login, logout y register |
 | Prueba sin registro, aviso, salida, reinicio y aislamiento | Pendiente (implementado después: /demo; ver README, «Demostración móvil») | app/page.tsx, app/app/layout.tsx, lib/auth.ts exigen sesión en la tienda |
 | Negocio, ventas y ganancia del día | Parcial (completado después: ver README, «Ventas de hoy») | app/app/page.tsx y lib/sale-history.ts usan acumulados |
 | Privacidad en resumen, historial y venta | Pendiente (implementado después: ver README, «Ocultar importes») | app/app/page.tsx, app/app/ventas/page.tsx, components/SaleForm.tsx |
-| Agregar y vender, cuatro destinos | Parcial | components/AppNavigation.tsx incluye alta y deja catálogo fuera de la barra |
+| Agregar y vender, cuatro destinos | Parcial (completado después: barra de cinco destinos con Catálogo y botón Vender en el Resumen; ver README, «Catálogo en la barra y botón Vender») | components/AppNavigation.tsx incluye alta y deja catálogo fuera de la barra |
 | Foto, nombre, precio, estado y búsqueda con filtros | Existente | components/ProductCard.tsx y ProductSearch.tsx, lib/inventory-filters.ts |
 | Editar y apartar | Pendiente (ambos implementados después: ver README, «Apartados y abonos» y «Editar una pieza») | app/api/productos/route.ts, prisma/schema.prisma solo disponible y vendida |
 | Cámara y galería | Parcial (completado después: ver README, «Cámara y galería») | components/ProductForm.tsx fuerza cámara trasera en algunos móviles |

@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="rail-footer"><span className="rail-caption">Tu escaparate digital</span><Link href={`/catalogo/${user.business.slug}`} target="_blank">Ver catálogo público <span aria-hidden="true">↗</span></Link><ThemeToggle /><LogoutButton /></div>
       </aside>
       <div className="app-stage">
-        <header className="app-header"><Brand /><Link className="business-name" href="/app/negocios" title={user.business.name}>{user.business.name}</Link><div className="header-actions"><Link href={`/catalogo/${user.business.slug}`} target="_blank">Catálogo <span aria-hidden="true">↗</span></Link><ThemeToggle /><LogoutButton /></div></header>
+        <header className="app-header"><Brand /><Link className="business-name" href="/app/negocios" title={user.business.name}>{user.business.name}</Link><div className="header-actions"><ThemeToggle /><LogoutButton /></div></header>
         <SaleSync key={user.id + ":" + user.businessId} userId={user.id} businessId={user.businessId}>{children}</SaleSync>
       </div>
     </div>
