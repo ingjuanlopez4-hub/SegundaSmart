@@ -79,3 +79,9 @@ La demo usa ahora la misma confirmación de venta y el mismo inicio de tienda va
 - **Tienda vacía:** con **Probar con tienda vacía**, Inicio muestra **Registra tu primera pieza** con **Tomar foto de mi primera pieza**, por encima de la barra inferior y sin los botones Agregar/Vender repetidos. **Vender** sin piezas ofrece el mismo botón. Si todo está vendido o apartado, Inicio y Vender dicen «No hay piezas disponibles» y ofrecen **Agregar pieza** y **Ver inventario**.
 - La alta única y la corrección de la pieza vendida tras sincronizar no aplican a la demo: guarda en el dispositivo, en una transacción de IndexedDB, sin servidor ni sincronización.
 - **Verificado en Chromium móvil a 360 px** contra `next start` (20 comprobaciones): descuento, total en el botón, confirmación modal, Cancelar y Escape sin vender, importes ocultos, aviso bajo costo, cobro arriba del publicado, venta en el historial, todo vendido, tienda vacía con el botón visible, sin llamadas a `/api`, sin desbordamiento y sin errores de JavaScript. Se repitieron las verificaciones de la app (confirmación de venta 18, tienda vacía 20 y pieza vendida tras sincronizar) después de pasar a componentes compartidos. Evidencia local: `artifacts/verify-demo-sale-empty.mjs` y `artifacts/demo-*.png`.
+
+## Costos y cobros pendientes en /demo
+
+- En Inicio, **Costos pendientes** abre el inventario filtrado. En una tienda de ejemplo nueva, la bolsa #023 está sin costo. Puedes registrar $0 o venderla y completar el costo desde Ventas.
+- **Cobros pendientes** muestra el saldo por confirmar. La chamarra #021 tiene una venta de $420. Prueba registrar $100, confirmar los $320 restantes y revisar los movimientos desde el historial. Un reembolso reduce el cobro neto sin generar otra deuda.
+- Los importes se simulan en IndexedDB. Las sesiones previas conservan sus datos. **Reiniciar** borra los cambios locales de la demo y restaura los ejemplos. Ningún movimiento modifica el negocio real.

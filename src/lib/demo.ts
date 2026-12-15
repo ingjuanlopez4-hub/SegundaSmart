@@ -7,7 +7,7 @@ import {
 } from "./reservation";
 import { z } from "zod";
 import { pesosToCents } from "./money";
-import { COST_CONFLICT, COST_REQUIRED } from "./validation";
+import { costCompletion, COST_CONFLICT, COST_REQUIRED } from "./validation";
 import { todayRange } from "./report-day";
 
 const money = z
@@ -44,6 +44,7 @@ export type Piece = z.output<typeof draftSchema> & {
   entries?: Entry[];
   revision: number;
   sale?: Deal;
+  movements?: Entry[];
 };
 export type Shop = { session: string; pieces: Piece[] };
 
@@ -54,7 +55,7 @@ export function example(empty = false): Shop {
     photo: string,
     size: string,
     price: number,
-    cost: number,
+    cost: number | null,
     description: string,
   ): Piece => ({
     code,
@@ -88,7 +89,7 @@ export function example(empty = false): Shop {
             "bolsa",
             "Única",
             28000,
-            12000,
+            null,
             "Bolsa acolchada con cadena dorada.",
           ),
           {
@@ -154,7 +155,25 @@ export function totals(pieces: Piece[], now = new Date()) {
   }
   return { label, count, revenue, profit, pending, incomplete: pending > 0 };
 }
+export const movementSchema = dealSchema.extend({
+  kind: z.enum(["payment", "refund"]),
+});
+
+// Un apartado cancelado se compensa con su devolución. Un reembolso de venta
+// reduce lo recibido, pero no vuelve a poner la venta en cobros pendientes.
+export function demoBalance(piece: Piece) {
+  const deposits = (piece.entries ?? []).reduce((sum, e) => sum + e.amountCents, 0);
+  let net = deposits, paid = deposits;
+  for (const movement of piece.movements ?? []) {
+    net += movement.amountCents;
+    paid += Math.max(0, movement.amountCents);
+  }
+  return { net, due: piece.sale ? Math.max(0, piece.sale.amount - paid) : 0 };
+}
+
 export type Change =
+  | { type: "cost"; piece: Piece; cost: string }
+  | { type: "movement"; piece: Piece; movement: z.input<typeof movementSchema> }
   | { type: "sell"; piece: Piece; deal: z.input<typeof dealSchema> }
   | { type: "reserve"; piece: Piece; operation: Operation }
   | { type: "save"; piece?: Piece; draft: z.input<typeof draftSchema> };
@@ -162,7 +181,8 @@ export function changeShop(shop: Shop, change: Change): Shop {
   const current = shop.pieces.find((p) => p.code === change.piece?.code);
   if (
     change.piece &&
-    (!current || current.sale || current.revision !== change.piece.revision)
+    (!current || current.revision !== change.piece.revision ||
+      (current.sale && change.type !== "cost" && change.type !== "movement"))
   ) {
     throw new Error("La pieza cambió o ya se vendió. Revisa el inventario.");
   }
@@ -182,7 +202,21 @@ export function changeShop(shop: Shop, change: Change): Shop {
     if (current.held) throw new Error("No se puede editar una pieza apartada.");
     Object.assign(current, data);
   } else if (!current) throw new Error("Pieza no disponible.");
-  else if (change.type === "reserve") {
+  else if (change.type === "cost") {
+    if (current.cost !== null) throw new Error("El costo ya está registrado.");
+    current.cost = costCompletion.parse({ cost: change.cost }).cost;
+  } else if (change.type === "movement") {
+    if (!current.sale) throw new Error("La pieza aún no se ha vendido.");
+    const { amount, method, kind } = movementSchema.parse(change.movement);
+    const { net } = demoBalance(current);
+    const amountCents = kind === "payment" ? amount : -amount;
+    if (net + amountCents < 0 || net + amountCents > current.sale.amount)
+      throw new Error("Revisa el importe y el saldo disponible.");
+    current.movements = [
+      { action: kind, method, amountCents, createdAt: Date.now() },
+      ...(current.movements ?? []),
+    ];
+  } else if (change.type === "reserve") {
     const op = operationSchema.parse(change.operation);
     const result = calculateReservation(
       current.price,

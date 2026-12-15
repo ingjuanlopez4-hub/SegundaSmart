@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { catalog, changeShop, example, totals, status } from "./demo";
+import { catalog, changeShop, demoBalance, example, totals, status } from "./demo";
 it("negocia #024 sin tocar el precio publicado ni duplicar la venta", () => {
   const shop = example();
   const piece = structuredClone(shop.pieces[0]);
@@ -101,6 +101,7 @@ it("conserva el saldo en la demo y registra solo la liquidación", () => {
     },
   });
   expect(piece.sale?.amount).toBe(35000);
+  expect(demoBalance(piece)).toEqual({ net: 35000, due: 0 });
   expect(status(piece)).toBe("Vendida");
   expect(totals(shop.pieces).profit - before.profit).toBe(20000);
 });
@@ -127,4 +128,37 @@ it("cuenta las ventas del día con el corte de Ciudad de México", () => {
     profit: 21000,
   });
   expect(totals(shop.pieces, new Date("2026-12-02T06:30:00Z")).count).toBe(0);
+});
+
+it("completa a cero el costo pendiente tras vender sin alterar la venta", () => {
+  const shop = example();
+  const piece = shop.pieces[1];
+  const before = totals(shop.pieces);
+  changeShop(shop, { type: "sell", piece, deal: { amount: "280", method: "Efectivo" } });
+  expect(totals(shop.pieces).pending).toBe(1);
+  changeShop(shop, { type: "cost", piece, cost: "0" });
+  expect(totals(shop.pieces)).toMatchObject({ pending: 0, profit: before.profit + 28000 });
+  expect(() => changeShop(shop, { type: "cost", piece, cost: "1" })).toThrow();
+  expect(catalog(shop).some(p => p.code === piece.code)).toBe(false);
+});
+
+it("simula cobros parciales y reembolsos sin duplicar ventas ni reabrir deuda", () => {
+  const shop = example();
+  const piece = shop.pieces[3];
+  const before = totals(shop.pieces);
+  const action = (amount: string, kind: "payment" | "refund" = "payment") =>
+    ({ type: "movement", piece, movement: { kind, amount, method: "Transferencia" } } as const);
+  expect(demoBalance(piece)).toEqual({ net: 0, due: 42000 });
+  const stale = structuredClone(action("100"));
+  changeShop(shop, action("100"));
+  expect(() => changeShop(shop, stale)).toThrow();
+  expect(demoBalance(piece)).toEqual({ net: 10000, due: 32000 });
+  expect(() => changeShop(shop, action("320.01"))).toThrow();
+  expect(() => changeShop(shop, action("101", "refund"))).toThrow();
+  expect(() => changeShop(shop, action("0"))).toThrow();
+  expect(() => changeShop(shop, { ...action("10"), piece: shop.pieces[0] })).toThrow();
+  changeShop(shop, action("320"));
+  changeShop(shop, action("50", "refund"));
+  expect(demoBalance(piece)).toEqual({ net: 37000, due: 0 });
+  expect(totals(shop.pieces)).toEqual(before);
 });

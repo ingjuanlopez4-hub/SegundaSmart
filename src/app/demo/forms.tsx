@@ -1,6 +1,7 @@
+import { costCompletion, PAYMENT_METHODS } from "@/lib/validation";
 import { Suggestion } from "./Suggestion";
 import { useId, useRef, useState } from "react";
-import { type Piece, type Change, dealSchema, demoCostProblem, draftSchema } from "@/lib/demo";
+import { type Piece, type Change, demoBalance, movementSchema, dealSchema, demoCostProblem, draftSchema } from "@/lib/demo";
 import { formatMoney, pesosToCents } from "@/lib/money";
 import { ProductPhoto } from "@/components/ProductPhoto";
 import { SaleReviewDialog } from "@/components/SaleReviewDialog";
@@ -399,4 +400,66 @@ export function Intake({
       </button>
     </form>
   );
+}
+
+type ReviewProps = Pick<Props, "busy" | "commit"> & { piece: Piece; hidden: boolean };
+
+export function DemoCost({ piece, hidden, busy, commit }: ReviewProps) {
+  if (piece.cost !== null || hidden) return null;
+  return <form className="cost-completion" onSubmit={e => {
+    e.preventDefault();
+    const cost = String(new FormData(e.currentTarget).get("cost"));
+    const parsed = costCompletion.safeParse({ cost });
+    if (!parsed.success) return;
+    if (confirm(`¿Registrar ${mx(parsed.data.cost)} como costo de “${piece.name}” en la demo?`))
+      void commit({ type: "cost", piece, cost });
+  }}>
+    <label>Completa el costo (MXN)
+      <input name="cost" type="number" min="0" max="1000000" step="0.01" inputMode="decimal" required disabled={busy} />
+    </label>
+    <button className="button secondary" disabled={busy}>Guardar costo</button>
+  </form>;
+}
+
+export function DemoReceipts({ piece, hidden, busy, commit }: ReviewProps) {
+  const { net, due } = demoBalance(piece);
+  const remaining = piece.sale!.amount - net;
+  const [refund, setRefund] = useState(!remaining);
+  const limit = refund ? net : remaining;
+  if (hidden) return null;
+  const records = [...(piece.movements ?? []), ...(piece.entries ?? [])].filter(m => m.amountCents);
+  return <details className="sale-receipts">
+    <summary>Cobrado neto · {mx(net)} · Ver movimientos</summary>
+    <form onSubmit={e => {
+      e.preventDefault();
+      const result = movementSchema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
+      if (!result.success || result.data.amount > limit) return;
+      const { amount, method, kind } = result.data;
+      if (confirm(`¿Simular un ${refund ? "reembolso" : "cobro"} de ${mx(amount)} por ${method.toLowerCase()}?`))
+        void commit({ type: "movement", piece, movement: { amount: (amount / 100).toFixed(2), method, kind } });
+    }}>
+      <fieldset className="stack" disabled={busy}>
+        <label className="field">Movimiento de prueba
+          <select name="kind" value={refund ? "refund" : "payment"} onChange={e => setRefund(e.target.value === "refund")}>
+            {remaining > 0 && <option value="payment">Registrar cobro</option>}
+            {net > 0 && <option value="refund">Registrar reembolso</option>}
+          </select>
+        </label>
+        <label className="field">Importe (MXN) · máximo {mx(limit)}
+          <input key={String(refund)} name="amount" type="number" inputMode="decimal" min="0.01" max={limit / 100}
+            step="0.01" required defaultValue={refund || !due ? "" : (due / 100).toFixed(2)} />
+        </label>
+        <label className="field">Medio de pago
+          <select name="method" required defaultValue="">
+            <option value="" disabled>Elige el medio</option>
+            {PAYMENT_METHODS.map(method => <option key={method}>{method}</option>)}
+          </select>
+        </label>
+        <button className="button" disabled={busy}>Confirmar movimiento</button>
+      </fieldset>
+    </form>
+    {records.map((m, i) => <p key={i}>
+      {new Date(m.createdAt).toLocaleDateString("es-MX")} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {mx(Math.abs(m.amountCents))} {m.method}
+    </p>)}
+  </details>;
 }
