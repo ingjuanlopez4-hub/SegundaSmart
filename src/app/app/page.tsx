@@ -40,7 +40,7 @@ export default async function DashboardPage() {
         <div><dt>Importe</dt><dd><PrivateAmount>{formatMoney(daily.revenue)}</PrivateAmount></dd></div>
         <div><dt>Ganancia</dt><dd><PrivateAmount>{formatMoney(daily.profit)}</PrivateAmount></dd>{daily.pendingCost.count > 0 && <small className="cost-pending">Incompleta · {daily.pendingCost.count} {daily.pendingCost.count === 1 ? "venta" : "ventas"} sin costo</small>}</div>
       </dl> : <p className="muted">Aún no hay ventas hoy. <Link href="/app/ventas">Registrar una venta</Link></p>}
-      <small className="muted">Ventas confirmadas hoy, hora de Ciudad de México. Las pendientes sin conexión se suman al sincronizarse.</small>
+      <small className="muted">Ventas confirmadas hoy, hora de Hermosillo. Las pendientes sin conexión se suman al sincronizarse.</small>
     </section>
     <section className="ledger" aria-label="Estado del negocio · totales acumulados">
       <div><span>Piezas disponibles</span><strong>{available}</strong><Link href="/app/inventario?estado=disponibles">Ver inventario <span aria-hidden="true">↗</span></Link></div>

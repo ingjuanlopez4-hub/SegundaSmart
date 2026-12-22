@@ -23,7 +23,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     <header>
       <p className="kicker">{user.business.name} · MXN</p>
       <h1>Reporte mensual</h1>
-      <small>Hora de Ciudad de México · {active ? "Mes en curso" : "Mes finalizado"}</small>
+      <small>Hora de Hermosillo · {active ? "Mes en curso" : "Mes finalizado"}</small>
     </header>
     <form method="get" action="/app/reporte">
       <label className="field">Mes del reporte

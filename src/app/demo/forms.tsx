@@ -1,3 +1,4 @@
+import { reportZone } from "@/lib/report-day";
 import { costCompletion, PAYMENT_METHODS } from "@/lib/validation";
 import { Suggestion } from "./Suggestion";
 import { useId, useRef, useState } from "react";
@@ -459,7 +460,7 @@ export function DemoReceipts({ piece, hidden, busy, commit }: ReviewProps) {
       </fieldset>
     </form>
     {records.map((m, i) => <p key={i}>
-      {new Date(m.createdAt).toLocaleDateString("es-MX")} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {mx(Math.abs(m.amountCents))} {m.method}
+      {new Date(m.createdAt).toLocaleDateString("es-MX", { timeZone: reportZone })} · {m.amountCents < 0 ? "Reembolso" : "Cobro"} {mx(Math.abs(m.amountCents))} {m.method}
     </p>)}
   </details>;
 }

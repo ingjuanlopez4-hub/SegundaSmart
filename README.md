@@ -238,7 +238,7 @@ La operación PATCH /api/productos/precio requiere conexión y una sesión del n
 
 ### Reporte financiero mensual
 
-En **Resumen** o **Ventas**, abre **Reporte mensual** (`/app/reporte?mes=2026-12`). La consulta privada usa el negocio de la sesión y meses de calendario en la zona America/Mexico_City. Permite consultar desde enero de 2020 hasta el mes en curso. El mes actual se usa si se omite el parámetro o el valor es inválido. Los importes están en MXN.
+En **Resumen** o **Ventas**, abre **Reporte mensual** (`/app/reporte?mes=2026-12`). La consulta privada usa el negocio de la sesión y meses de calendario en la zona America/Hermosillo. Permite consultar desde enero de 2020 hasta el mes en curso. El mes actual se usa si se omite el parámetro o el valor es inválido. Los importes están en MXN.
 
 - **Ventas y ganancia bruta** usan el precio negociado y el costo de las piezas vendidas en el mes. Se toma la fecha de registro en el servidor, incluida la sincronización de ventas pendientes. No se descuentan gastos del negocio.
 - **Cobros netos** suman los cobros directos, los de pacas y los abonos recibidos en ese mes, menos los reembolsos y devoluciones de apartados registrados en el mismo periodo. Liquidar un apartado no añade otro cobro. Los movimientos son registros contables internos y no transfieren dinero, anulan ventas ni devuelven prendas al inventario.
@@ -283,13 +283,13 @@ No requiere migraciones ni variables de entorno.
 
 El **Resumen** muestra, además de los totales acumulados, un panel **Hoy** con la fecha, el número de ventas, el importe y la ganancia del día.
 
-- **Qué cuenta como «hoy»:** el día en hora de Ciudad de México, con la fecha de confirmación del servidor. Una venta guardada sin conexión se suma al sincronizarse, igual que en el reporte mensual. Se aceptan fechas guardadas como número o como texto (libSQL).
+- **Qué cuenta como «hoy»:** el día en hora de Hermosillo, con la fecha de confirmación del servidor. Una venta guardada sin conexión se suma al sincronizarse, igual que en el reporte mensual. Se aceptan fechas guardadas como número o como texto (libSQL).
 - **Ganancia incompleta:** las ventas sin costo suman al importe pero no a la ganancia. Se indica «Incompleta · N ventas sin costo».
 - **Estados:** sin ventas aparece «Aún no hay ventas hoy» con un enlace a Ventas. El botón **Ocultar importes** también oculta el importe y la ganancia del día.
 - **Sin migraciones ni cambios en la API.** Código en `todaySales` de `src/lib/monthly-report.ts` y en `todayRange` de `src/lib/report-day.ts`, que no depende del servidor.
-- **Modo demo:** el inicio de `/demo` muestra el mismo panel **Hoy**, con las mismas reglas: corte en hora de Ciudad de México, ganancia incompleta sin costo, estado vacío con «Registrar una venta» y ocultar importes. Lo calcula `totals` de `src/lib/demo.ts` con las ventas guardadas en el navegador.
+- **Modo demo:** el inicio de `/demo` muestra el mismo panel **Hoy**, con las mismas reglas: corte en hora de Hermosillo, ganancia incompleta sin costo, estado vacío con «Registrar una venta» y ocultar importes. Lo calcula `totals` de `src/lib/demo.ts` con las ventas guardadas en el navegador.
 - **Pruebas:**
-  - corte a la medianoche de Ciudad de México;
+  - corte a la medianoche de Hermosillo;
   - exclusión de ventas de otros días y de otros negocios;
   - fechas en texto y ventas sin costo.
 - **Verificado en Chromium móvil** (Pixel 5, y 360 px en oscuro) contra la compilación de producción:

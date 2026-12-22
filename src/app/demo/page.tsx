@@ -1,4 +1,5 @@
 "use client";
+import { reportZone } from "@/lib/report-day";
 import { ProductShare } from "@/components/ProductShare";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { listingText } from "@/lib/product-share";
@@ -284,7 +285,7 @@ export default function Demo() {
               </p>
             )}
             <small className="muted">
-              Ventas confirmadas hoy, hora de Ciudad de México.
+              Ventas confirmadas hoy, hora de Hermosillo.
             </small>
           </section>
         )}
@@ -499,7 +500,7 @@ export default function Demo() {
                     <strong>{hidden ? "••••" : mx(p.sale!.amount)}</strong>
                   </div>
                   <small>
-                    {new Date(p.sale!.date).toLocaleDateString("es-MX")} ·{" "}
+                    {new Date(p.sale!.date).toLocaleDateString("es-MX", { timeZone: reportZone })} ·{" "}
                     {p.entries?.[0]?.action === "pay"
                       ? "Apartado · Último abono en "
                       : ""}
