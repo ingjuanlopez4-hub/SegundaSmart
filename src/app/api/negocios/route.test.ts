@@ -58,6 +58,35 @@ describe("creación autenticada de negocio con SQLite y sesiones reales", () => 
     expect(await db.business.count()).toBe(2);
   });
 
+  it("solo sincroniza la venta pendiente al volver a la cuenta y negocio originales", async () => {
+    const piece = await db.product.create({ data: {
+      businessId: originalId, reference: "PZ-PENDIENTE", name: "Chamarra", category: "Ropa",
+      condition: "Buen estado", description: "Chamarra negra M", photoPath: "/test.jpg",
+      costCents: 20000, priceCents: 35000,
+    } });
+    const pending = {
+      productId: piece.id, amount: "350", method: "Efectivo",
+      sync: { userId: ownerId, businessId: originalId, operationId: crypto.randomUUID() },
+    };
+    expect((await create(request({ name: "Sucursal", requestKey: crypto.randomUUID() }))).status).toBe(201);
+    expect((await sell(request(pending))).status).toBe(403);
+    expect((await register(request({ ...account, email: "segunda@example.test" }))).status).toBe(201);
+    expect((await sell(request(pending))).status).toBe(403);
+    cookie.token = "";
+    expect((await sell(request(pending))).status).toBe(401);
+    expect(await db.sale.count()).toBe(0);
+
+    cookie.token = ownerToken;
+    expect((await select(request({}), context(originalId))).status).toBe(200);
+    const first = await sell(request(pending));
+    expect(first.status).toBe(201);
+    const receipt = await first.json();
+    expect(await (await sell(request(pending))).json()).toEqual(receipt);
+    expect(await db.sale.findMany()).toMatchObject([{
+      id: receipt.id, businessId: originalId, productId: piece.id, amountCents: 35000, method: "Efectivo",
+    }]);
+  });
+
   it("rechaza consulta y selección por un usuario ajeno que conoce el ID; mantiene aisladas las piezas", async () => {
     const { id } = await (await create(request({ name: "Privado", requestKey: crypto.randomUUID() }))).json();
     const piece = await db.product.create({ data: { businessId: id, reference: "PZ-PRIVATE", name: "Mesa", category: "Hogar", condition: "Buen estado", description: "Mesa de segunda mano", photoPath: "/test.jpg", costCents: 100, priceCents: 200 } });

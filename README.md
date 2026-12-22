@@ -203,9 +203,18 @@ Desde una pantalla de ventas ya cargada, cada confirmación se guarda primero en
 
 Al abrir la app con la misma cuenta y negocio, recuperar el foco o la conexión, o cada 30 segundos con la app visible, se reintenta la sincronización. También se puede pulsar «Reintentar ahora». Si cerraste la app, vuelve a abrirla con conexión. No se descargan pantallas para uso sin red. Los apartados, abonos y altas de inventario requieren conexión.
 
-La fecha de venta es la de confirmación del servidor. Hasta entonces, el historial, el catálogo y otros dispositivos no reflejan el pendiente. La API verifica la sesión y deriva el ID de la venta del negocio y del UUID de operación. Un reintento con la misma pieza e importe recupera el comprobante. Una pieza ya vendida o apartada genera un aviso persistente que requiere revisión. No se necesitan migraciones.
+La fecha de venta es la de confirmación del servidor. Hasta entonces, el historial, el catálogo y otros dispositivos no reflejan el pendiente. La API verifica la sesión y deriva el ID de la venta del negocio y del UUID de operación. La bandeja solo elimina una venta confirmada cuando recibe el ID de comprobante que corresponde al negocio y a la operación. Si falta o es distinto, conserva el pendiente. Usa «Reintentar ahora» con la misma cuenta y negocio. El reintento conserva la pieza, el importe y el medio de pago para recuperar el mismo comprobante. Una pieza ya vendida o apartada genera un aviso persistente que requiere revisión. No se necesitan migraciones.
 
 Para verificar en una tienda de prueba, carga Ventas, desconecta la red, registra una pieza y cierra la pestaña. Al volver con red debe aparecer una sola venta. Repite con otra pieza y véndela desde otro dispositivo antes de reconectar. Comprueba que se conserva el importe de la primera venta confirmada y que aparece el aviso de conflicto.
+
+**Si cambia la sesión durante la sincronización**, la app oculta el contenido de la página al recibir un rechazo de sesión (401 o 403), detiene los reintentos de esa bandeja y consulta la sesión actual. La venta sigue en el dispositivo. Vuelve a la cuenta y tienda originales para completarla. Si la vista no cambia, pulsa «Actualizar sesión». En dispositivos compartidos, cierra todas las pestañas de la tienda antes de entregar el teléfono. Mientras no haya conexión, una pestaña abierta puede seguir mostrando lo que ya tenía cargado.
+
+#### Prueba de recuperación con dos cuentas ficticias
+
+1. En un perfil normal de prueba con restauración de pestañas, registra una pieza de $350 en A y otra en B. Abre Ventas en A, desconecta y confirma en efectivo. Espera «Ventas pendientes (1)».
+2. Cierra el navegador sin cerrar la pestaña. Con la misma sesión, reabre con conexión. Debe registrarse una venta y desaparecer el pendiente. Recargar no debe generar otra venta.
+3. Repite con una pieza nueva y B como sesión activa al restaurar. B debe ver solo su inventario. Al volver a A se debe registrar una única venta.
+4. Para probar una pestaña desactualizada, deja Ventas de A abierta sin red, inicia sesión en B en otra pestaña del mismo perfil y reconecta la primera. Usa desconexión por pestaña en las herramientas de desarrollo. Comprueba que el rechazo 403 retira la vista de A y conserva el pendiente. Repite cerrando sesión en lugar de abrir B. El rechazo 401 debe llevar al inicio de sesión.
 
 ### Control de pacas
 

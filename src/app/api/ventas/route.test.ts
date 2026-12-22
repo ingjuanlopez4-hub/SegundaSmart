@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ requireApiUser: vi.fn() }));
@@ -89,7 +90,10 @@ describe("sincronización de ventas", () => {
     const sync = session();
     const first = await POST(request({ sync }));
     expect(first.status).toBe(201);
-    expect(await (await POST(request({ sync }))).json()).toEqual(await first.json());
+    const receipt = await first.json();
+    const legacyId = "sync_" + createHash("sha256").update(businessId + ":" + sync.operationId).digest("hex");
+    expect(receipt).toEqual({ id: legacyId });
+    expect(await (await POST(request({ sync }))).json()).toEqual(receipt);
     expect((await POST(request({ sync, amount: "1" }))).status).toBe(409);
     expect((await POST(request({ sync, method: "Transferencia" }))).status).toBe(409);
     expect((await POST(request({ sync: session() }))).status).toBe(409);

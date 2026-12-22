@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { saleReceiptId } from "./sale-receipt";
 import { Prisma, PrismaClient } from "@prisma/client";
 
 type TransactionClient = Prisma.TransactionClient;
@@ -11,7 +11,7 @@ export async function registerSale(
 ) {
   // La clave primaria conserva el comprobante aunque se pierda la respuesta HTTP.
   const id = input.operationId
-    ? "sync_" + createHash("sha256").update(input.businessId + ":" + input.operationId).digest("hex")
+    ? await saleReceiptId(input.businessId, input.operationId)
     : undefined;
   return prisma.$transaction(async (tx) => {
     if (id) {

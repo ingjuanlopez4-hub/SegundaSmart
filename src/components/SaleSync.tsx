@@ -25,6 +25,7 @@ export function SaleSync({ userId, businessId, children }: {
   const [delivered, setDelivered] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sessionChanged, setSessionChanged] = useState(false);
   const running = useRef(false);
   const repeat = useRef(false);
   const reload = useCallback(async () => {
@@ -48,8 +49,10 @@ export function SaleSync({ userId, businessId, children }: {
           try {
             const result = await deliverSale(sale);
             if (result === "session") {
-              setNotice("Para sincronizar, vuelve a entrar con la misma cuenta y negocio.");
-              break;
+              // El layout vuelve a validar la sesión y monta otra bandeja si cambió la cuenta.
+              setSessionChanged(true);
+              router.refresh();
+              return;
             }
             refresh = true;
             // Al salir de la bandeja, la pieza no debe volver a ofrecerse mientras llega router.refresh().
@@ -72,6 +75,7 @@ export function SaleSync({ userId, businessId, children }: {
   }, [reload, router]);
 
   useEffect(() => {
+    if (sessionChanged) return;
     void sync();
     window.addEventListener("online", sync);
     window.addEventListener("focus", sync);
@@ -83,13 +87,19 @@ export function SaleSync({ userId, businessId, children }: {
       window.removeEventListener("focus", sync);
       window.clearInterval(timer);
     };
-  }, [sync]);
+  }, [sessionChanged, sync]);
 
   async function save(draft: SaleDraft) {
     await enqueue({ ...draft, sync: { userId, businessId, operationId: crypto.randomUUID() } });
     setNotice("");
     void sync();
   }
+
+  if (sessionChanged) return <section className="panel stack" role="status">
+    <strong>La sesión cambió</strong>
+    <p>Vuelve a entrar con la cuenta y el negocio originales para sincronizar las ventas pendientes.</p>
+    <button className="button secondary" onClick={() => window.location.reload()}>Actualizar sesión</button>
+  </section>;
 
   const pending = rows.filter(row => !row.issue);
   return <Sales.Provider value={{ rows, delivered, save }}>
