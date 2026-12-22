@@ -6,7 +6,7 @@ La [hoja de ruta](SegundaSmart_AI_Partner_Codex.md) conserva el calendario y los
 |---|---|---|---|
 | F0-01 | Verificada en Linux | Copia limpia | Instalación con npm y diez migraciones. Repetir en el siguiente ciclo de CI con Node 22.22.2. |
 | F0-02 | Verificada localmente | F0-01 | Aislamiento, reintentos, venta única, abonos, cancelación y catálogo cubiertos abajo. Repetir ante cambios de persistencia. |
-| F0-03 | Parcial | F0-02 | Respaldo SQLite ensayado. Probar primero una venta sin red, cierre y reapertura. Después restaurar también las fotos, comprobar dominio, HTTPS y Android físico. |
+| F0-03 | Parcial | F0-02 | Venta sin red y reintento verificados en Chromium. Restauración local de SQLite y fotos comprobada. Conflicto entre clientes simulado. Restauración automática A y B, sesiones 401/403 y QR con HTTPS local probados. Faltan HTTPS externo, Android físico y almacenamiento remoto. |
 | F0-04 | Parcial | F0-01 | Existen /demo y .github/workflows/ci.yml. Revisar recursos y requisitos actuales de Meta sin abrir cuentas. |
 | F1-01 a F7-04 | Pendientes | Cierre de la fase anterior | Seguir la hoja de ruta por orden. Empezar por el modelo de clientes y oportunidades. |
 
@@ -17,7 +17,7 @@ Verificado indica pruebas locales con datos sintéticos. Las rutas de código so
 | Flujo | Estado | Ruta y evidencia |
 |---|---|---|
 | Inventario | Verificado | /app/inventario y /app/productos/nuevo. `app/api/productos/request-key.test.ts` comprueba reintentos, separación por negocio y reversión con limpieza de foto. `lib/inventory-page.test.ts` cubre consultas. |
-| Ventas | Verificado en línea | /app/ventas, /api/ventas y `lib/sales.test.ts`. Dos escrituras simultáneas dejan una venta. La API recupera el comprobante tras perder la respuesta. Falta comprobar IndexedDB al cerrar el navegador sin red. |
+| Ventas | Verificado localmente | /app/ventas, /api/ventas y `lib/sales.test.ts`. Dos escrituras simultáneas dejan una venta. La API recupera el comprobante tras perder la respuesta. En Chromium, IndexedDB conserva el pendiente al cerrar sin red y ante un comprobante equivocado. Ver F0-03 en PROGRESS.md. |
 | Apartados | Verificado | /api/apartados y `lib/reservation.ts`. Exclusión de venta directa, cancelación con devolución y conflicto entre venta y apartado. |
 | Abonos y cobros | Verificado | /api/apartados conserva tres movimientos de $100, $50.25 y $199.75 con una sola liquidación de $350. /api/ventas/cobros valida saldo, tienda y medio. |
 | Pacas | Verificado localmente | /app/pacas, /api/pacas y `lib/bales.test.ts`. Capacidad, distribución del costo y límites de reembolso. Falta probar altas simultáneas en la última posición. |
@@ -28,7 +28,7 @@ Verificado indica pruebas locales con datos sintéticos. Las rutas de código so
 
 ## Prioridades de operación
 
-1. Confirmar que una venta local pendiente sobrevive al cierre, se sincroniza una vez y permanece aislada al cambiar de cuenta.
-2. Ensayar recuperación conjunta de SQLite y archivos. El respaldo de la base solo contiene las rutas de fotos. En servidor revisar por separado Turso y Blob en un entorno autorizado de prueba.
+1. Repetir en Android físico la prueba de recuperación con dos cuentas del README, con restauración de pestañas y cierre de sesión. Verificar una venta y ningún dato de A en la vista actualizada de B.
+2. Repetir la recuperación conjunta en un entorno autorizado de prueba con Turso y Blob. La copia local de SQLite requiere también public/uploads.
 3. Probar la última plaza de una paca con reintentos simultáneos y verificar costo, posición, foto y respuesta al vendedor.
 4. Validar `APP_URL` por HTTPS desde un teléfono externo y cotejar el QR. `lib/product-reference.ts` requiere ese origen en producción.

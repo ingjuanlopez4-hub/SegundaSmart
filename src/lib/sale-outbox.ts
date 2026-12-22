@@ -1,3 +1,4 @@
+import { saleReceiptId } from "./sale-receipt";
 import type { PaymentMethod } from "./validation";
 
 // method es opcional solo para ventas guardadas en el dispositivo antes de existir el dato.
@@ -47,7 +48,9 @@ export async function deliverSale(sale: QueuedSale) {
     await store(table => table.put({ ...sale, issue }));
     return "conflict";
   }
-  if (!response.ok || !(await response.json()).id) throw new Error("Sin comprobante");
+  if (!response.ok) throw new Error("Sin comprobante");
+  const receipt = await response.json();
+  if (receipt?.id !== await saleReceiptId(sync.businessId, sync.operationId)) throw new Error("Sin comprobante");
   await removeSale(sale);
   return "sent";
 }
