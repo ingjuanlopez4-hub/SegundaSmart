@@ -1,4 +1,5 @@
 "use client";
+import { reportZone } from "@/lib/report-day";
 import { useRef, useState } from "react";
 
 import { formatMoney, pesosToCents } from "@/lib/money";
@@ -274,7 +275,7 @@ export function ReservationPanel({
           <summary>Movimientos de apartado</summary>
           {entries.slice(0, 20).map((entry, i) => (
             <small key={i}>
-              {new Date(entry.createdAt).toLocaleString("es-MX")} ·{" "}
+              {new Date(entry.createdAt).toLocaleString("es-MX", { timeZone: reportZone })} ·{" "}
               {entry.action === "open"
                 ? "Apartado"
                 : entry.action === "pay"

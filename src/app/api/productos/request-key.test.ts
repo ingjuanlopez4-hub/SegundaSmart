@@ -56,7 +56,7 @@ describe("alta única con SQLite", () => {
     expect(photos.stored).toBe(1);
   });
 
-  it("dos envíos simultáneos con la misma clave crean una sola pieza y descartan la foto sobrante", async () => {
+  it("tres envíos simultáneos con la misma clave crean una sola pieza y descartan la foto sobrante", async () => {
     const key = crypto.randomUUID();
     const responses = await Promise.all([save(key), save(key), save(key)]);
     const bodies = await Promise.all(responses.map(response => response.json() as Promise<{ id: string }>));

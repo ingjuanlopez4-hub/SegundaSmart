@@ -46,25 +46,25 @@ export async function POST(request: Request) {
           description: input.description, costCents: input.cost, costPending: input.costPending, priceCents: input.price,
           suggestedCents: typeof input.suggestedPrice === "number" ? input.suggestedPrice : null,
           photoPath: photoStorage.url,
+          request: { create: { businessId: user.businessId, requestKey, fingerprint } },
         };
-        // La pieza y su clave se confirman juntas: o ambas o ninguna.
+        // Prisma confirma pieza y clave juntas. Solo la paca requiere leer antes de escribir.
+        if (!baleId) {
+          product = await db.product.create({ data });
+          break;
+        }
         product = await db.$transaction(async tx => {
-          let created;
-          if (baleId) {
-            const lot = await tx.bale.findFirst({
-              where: { id: baleId, businessId: user.businessId },
-              include: { _count: { select: { items: true } } },
-            });
-            if (!lot || lot._count.items >= lot.quantity)
-              throw new BaleConflict("Paca completa o no disponible. Elige otra paca.");
-            const position = lot._count.items;
-            created = await tx.product.create({ data: {
-              ...data, costCents: pieceCost(lot, position), costPending: false,
-              baleItem: { create: { baleId, position } },
-            } });
-          } else created = await tx.product.create({ data });
-          await tx.productRequest.create({ data: { businessId: user.businessId, requestKey, fingerprint, productId: created.id } });
-          return created;
+          const lot = await tx.bale.findFirst({
+            where: { id: baleId, businessId: user.businessId },
+            include: { _count: { select: { items: true } } },
+          });
+          if (!lot || lot._count.items >= lot.quantity)
+            throw new BaleConflict("Paca completa o no disponible. Elige otra paca.");
+          const position = lot._count.items;
+          return tx.product.create({ data: {
+            ...data, costCents: pieceCost(lot, position), costPending: false,
+            baleItem: { create: { baleId, position } },
+          } });
         });
       } catch (error) {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;

@@ -15,8 +15,8 @@ async function product(businessId: string) {
   } });
 }
 
-it("corta meses en Ciudad de México, normaliza entradas y respeta años bisiestos", () => {
-  expect(new Date(dec.start).toISOString()).toBe("2026-12-01T06:00:00.000Z");
+it("corta meses en Hermosillo, normaliza entradas y respeta años bisiestos", () => {
+  expect(new Date(dec.start).toISOString()).toBe("2026-12-01T07:00:00.000Z");
   expect(reportPeriod(undefined, new Date(dec.start - 1)).month).toBe(nov.month);
   expect(dec.next).toBe("2027-01");
   expect(jan.previous).toBe("2026-12");
@@ -65,7 +65,7 @@ it("incluye cobros parciales de pacas, fechas en texto y devoluciones", async ()
   const lot = await db.bale.create({ data: { businessId: shop.id, quantity: 1, investment: 15000, name: "Lote" } });
   await db.baleItem.create({ data: { productId: item.id, baleId: lot.id, position: 0 } });
   await db.sale.create({ data: { businessId: shop.id, productId: item.id, amountCents: 32000, soldAt: new Date(dec.start) } });
-  await db.$executeRaw`INSERT INTO BaleMovement (id,productId,amountCents,createdAt) VALUES (${crypto.randomUUID()},${item.id},12000,'2026-12-01 06:00:00')`;
+  await db.$executeRaw`INSERT INTO BaleMovement (id,productId,amountCents,createdAt) VALUES (${crypto.randomUUID()},${item.id},12000,'2026-12-01 07:00:00')`;
   await db.baleMovement.create({ data: { id: crypto.randomUUID(), productId: item.id, amountCents: -2000, createdAt: new Date(dec.end - 1) } });
   expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ gross: 17000, receipts: 12000, refunds: 2000, net: 10000, due: 20000, reimbursed: 2000 });
 });
@@ -113,13 +113,13 @@ it("excluye de la ganancia las ventas con costo pendiente y las informa aparte",
   expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ costs: 23000, gross: 27000, pendingCost: { quantity: 0, sales: 0 } });
 });
 
-it("calcula el día en Ciudad de México", () => {
-  // 05:59 UTC del 2 de diciembre todavía es 1 de diciembre en Ciudad de México (UTC−6).
-  const late = todayRange(new Date("2026-12-02T05:59:00Z"));
-  expect(new Date(late.start).toISOString()).toBe("2026-12-01T06:00:00.000Z");
-  expect(new Date(late.end).toISOString()).toBe("2026-12-02T06:00:00.000Z");
+it("calcula el día en Hermosillo", () => {
+  // 06:59 UTC del 2 de diciembre todavía es 1 de diciembre en Hermosillo (UTC−7).
+  const late = todayRange(new Date("2026-12-02T06:59:00Z"));
+  expect(new Date(late.start).toISOString()).toBe("2026-12-01T07:00:00.000Z");
+  expect(new Date(late.end).toISOString()).toBe("2026-12-02T07:00:00.000Z");
   expect(late.label).toBe("martes, 1 de diciembre");
-  expect(todayRange(new Date("2026-12-02T06:00:00Z")).start).toBe(late.end);
+  expect(todayRange(new Date("2026-12-02T07:00:00Z")).start).toBe(late.end);
 });
 
 it("suma las ventas de hoy, excluye otros días y negocios, y separa las ventas sin costo", async () => {
@@ -142,4 +142,24 @@ it("suma las ventas de hoy, excluye otros días y negocios, y separa las ventas 
     count: 3, revenue: 75000, profit: 15000 + 10000, pendingCost: { count: 1, revenue: 20000 },
   });
   expect(await todaySales(db, (await business()).id, range)).toEqual({ count: 0, revenue: 0, profit: 0, pendingCost: { count: 0, revenue: 0 } });
+});
+
+it("conserva en diciembre la venta y el cobro de las 23:30 del 31 en Caborca", async () => {
+  const shop = await business();
+  const item = await product(shop.id);
+  const soldAt = new Date("2027-01-01T06:30:00Z");
+  await db.product.update({
+    where: { id: item.id },
+    data: { status: "SOLD", costCents: 20000 },
+  });
+  await db.sale.create({ data: {
+    businessId: shop.id, productId: item.id, amountCents: 35000, soldAt,
+    movements: { create: { id: crypto.randomUUID(), amountCents: 35000, createdAt: soldAt, method: "Efectivo" } },
+  } });
+
+  expect(await monthlyReport(db, shop.id, dec)).toMatchObject({ quantity: 1, sales: 35000, gross: 15000, net: 35000 });
+  expect(await monthlyReport(db, shop.id, jan)).toMatchObject({ quantity: 0, sales: 0, gross: 0, net: 0 });
+  expect(reportPeriod(undefined, soldAt).month).toBe(dec.month);
+  const lastDay = todayRange(new Date("2026-12-31T12:00:00Z"));
+  expect(await todaySales(db, shop.id, lastDay)).toMatchObject({ count: 1, revenue: 35000, profit: 15000 });
 });

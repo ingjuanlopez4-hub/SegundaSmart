@@ -115,19 +115,19 @@ it("la demo exige el costo o la casilla «Aún no sé el costo», como la app", 
   expect(demoCostProblem("  ", false)).toBe(COST_REQUIRED);
   expect(demoCostProblem("120", true)).toBe(COST_CONFLICT);
 });
-it("cuenta las ventas del día con el corte de Ciudad de México", () => {
+it("cuenta las ventas del día con el corte de Hermosillo", () => {
   const shop = example();
   const sold = shop.pieces.find((p) => p.sale)!;
-  // 23:30 del 1 de diciembre en CDMX (UTC-6) ya es 2 de diciembre en UTC.
-  sold.sale!.date = Date.parse("2026-12-02T05:30:00Z");
-  const night = new Date("2026-12-02T05:45:00Z");
+  // 23:30 del 1 de diciembre en Hermosillo (UTC-7) ya es 2 de diciembre en UTC.
+  sold.sale!.date = Date.parse("2026-12-02T06:30:00Z");
+  const night = new Date("2026-12-02T06:45:00Z");
   expect(totals(shop.pieces, night)).toMatchObject({
     label: "martes, 1 de diciembre",
     count: 1,
     revenue: 42000,
     profit: 21000,
   });
-  expect(totals(shop.pieces, new Date("2026-12-02T06:30:00Z")).count).toBe(0);
+  expect(totals(shop.pieces, new Date("2026-12-02T07:30:00Z")).count).toBe(0);
 });
 
 it("completa a cero el costo pendiente tras vender sin alterar la venta", () => {

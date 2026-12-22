@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "pretest": "touch prisma/test.db",
     "test": "DATABASE_URL=file:./test.db prisma migrate reset --force --skip-seed --skip-generate && DATABASE_URL=file:./test.db vitest run",
     "db:push": "node --env-file=.env scripts/migrate-database.mjs",
     "db:generate": "prisma generate",

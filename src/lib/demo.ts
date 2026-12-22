@@ -139,7 +139,7 @@ export function catalog(shop: Shop) {
       code,
     }));
 }
-/** Ventas del día en Ciudad de México, igual que el panel «Hoy» de la app. */
+/** Ventas del día en Hermosillo, igual que el panel «Hoy» de la app. */
 export function totals(pieces: Piece[], now = new Date()) {
   const { start, end, label } = todayRange(now);
   let count = 0,

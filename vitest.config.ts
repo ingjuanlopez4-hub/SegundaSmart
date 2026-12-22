@@ -3,5 +3,16 @@ import path from "node:path";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
-  test: { environment: "node", fileParallelism: false },
+  test: {
+    environment: "node",
+    fileParallelism: false,
+    // Las pruebas de integración eliminan filas. Aislar también las ejecuciones directas de Vitest.
+    env: {
+      DATABASE_URL: "file:./test.db",
+      TURSO_DATABASE_URL: "",
+      TURSO_AUTH_TOKEN: "",
+      OPENAI_API_KEY: "",
+      BLOB_READ_WRITE_TOKEN: "",
+    },
+  },
 });

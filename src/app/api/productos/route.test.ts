@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   requireApiUser: vi.fn(),
   createProduct: vi.fn(),
   findRequest: vi.fn(),
-  createRequest: vi.fn(),
   storePhoto: vi.fn(),
   removePhoto: vi.fn(),
 }));
@@ -15,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ requireApiUser: mocks.requireApiUser }));
 vi.mock("@/lib/db", () => {
   const db = {
     product: { create: mocks.createProduct },
-    productRequest: { findUnique: mocks.findRequest, create: mocks.createRequest },
+    productRequest: { findUnique: mocks.findRequest },
     $transaction: (work: (tx: unknown) => unknown) => work(db),
   };
   return { db };
@@ -106,7 +105,6 @@ beforeEach(() => {
   mocks.requireApiUser.mockResolvedValue({ businessId: "business-owned" });
   mocks.createProduct.mockResolvedValue({ id: "product-created" });
   mocks.findRequest.mockResolvedValue(null);
-  mocks.createRequest.mockResolvedValue({});
   mocks.removePhoto.mockResolvedValue(undefined);
   mocks.storePhoto.mockResolvedValue({ url: "/photo.png", remove: mocks.removePhoto });
 });
@@ -321,14 +319,15 @@ describe("clave de reintento del alta", () => {
     const response = await POST(productRequest("image/png", png, { businessId: "ajeno" }));
     expect(response.status).toBe(201);
     expect(mocks.findRequest).toHaveBeenCalledWith({ where: { businessId_requestKey: { businessId: "business-owned", requestKey } } });
-    expect(mocks.createRequest).toHaveBeenCalledWith({ data: {
-      businessId: "business-owned", requestKey, productId: "product-created", fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
-    } });
+    expect(mocks.createProduct).toHaveBeenCalledWith({ data: expect.objectContaining({
+      businessId: "business-owned",
+      request: { create: { businessId: "business-owned", requestKey, fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) } },
+    }) });
   });
 
   it("devuelve la misma pieza al repetir el envío, sin otra foto ni otra pieza", async () => {
     await POST(productRequest("image/png", png));
-    const { fingerprint } = mocks.createRequest.mock.calls[0][0].data as { fingerprint: string };
+    const { fingerprint } = mocks.createProduct.mock.calls[0][0].data.request.create as { fingerprint: string };
     mocks.storePhoto.mockClear(); mocks.createProduct.mockClear();
     mocks.findRequest.mockResolvedValue({ productId: "product-created", fingerprint });
     const retry = await POST(productRequest("image/png", png));
@@ -343,7 +342,7 @@ describe("clave de reintento del alta", () => {
     ["otra foto", () => productRequest("image/jpeg", jpeg)],
   ])("rechaza la clave reutilizada con %s y no devuelve la pieza anterior como propia", async (_label, next) => {
     await POST(productRequest("image/png", png));
-    const { fingerprint } = mocks.createRequest.mock.calls[0][0].data as { fingerprint: string };
+    const { fingerprint } = mocks.createProduct.mock.calls[0][0].data.request.create as { fingerprint: string };
     mocks.storePhoto.mockClear(); mocks.createProduct.mockClear();
     mocks.findRequest.mockResolvedValue({ productId: "product-created", fingerprint });
     const response = await POST(next());
@@ -354,9 +353,9 @@ describe("clave de reintento del alta", () => {
   });
 
   it("si un envío simultáneo gana con la misma clave, devuelve su pieza y borra la foto sobrante", async () => {
-    mocks.createRequest.mockRejectedValueOnce(uniqueViolation());
+    mocks.createProduct.mockRejectedValueOnce(uniqueViolation());
     mocks.findRequest.mockResolvedValueOnce(null).mockImplementationOnce(async () => ({
-      productId: "winner", fingerprint: (mocks.createRequest.mock.calls[0][0].data as { fingerprint: string }).fingerprint,
+      productId: "winner", fingerprint: (mocks.createProduct.mock.calls[0][0].data.request.create as { fingerprint: string }).fingerprint,
     }));
     const response = await POST(productRequest("image/png", png));
     expect(response.status).toBe(200);

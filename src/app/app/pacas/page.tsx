@@ -1,3 +1,4 @@
+import { reportZone } from "@/lib/report-day";
 import Link from "next/link";
 import { BaleForm } from "@/components/BaleForm";
 import { requireUser } from "@/lib/auth";
@@ -80,7 +81,7 @@ export default async function Bales({ searchParams }: { searchParams: Promise<{ 
           return <details id={"mov-" + productId} open={pieza === productId} key={productId}>
             <summary>{title}<br />Vendida · {mx(balance)} de {mx(product.sale.amountCents)} cobrados</summary>
             <BaleForm key={balance} payment={{ baleId: lot.id, productId, balance, total: product.sale.amountCents }} />
-            {movements.map((entry, index) => <p key={index}>{entry.createdAt.toLocaleDateString("es-MX")} · {entry.amountCents < 0 ? "Reembolso" : "Cobro"} {mx(Math.abs(entry.amountCents))}</p>)}
+            {movements.map((entry, index) => <p key={index}>{entry.createdAt.toLocaleDateString("es-MX", { timeZone: reportZone })} · {entry.amountCents < 0 ? "Reembolso" : "Cobro"} {mx(Math.abs(entry.amountCents))}</p>)}
           </details>;
         })}
       </section>
