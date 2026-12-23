@@ -20,7 +20,7 @@ Verificado indica pruebas locales con datos sintéticos. Las rutas de código so
 | Ventas | Verificado localmente | /app/ventas, /api/ventas y `lib/sales.test.ts`. Dos escrituras simultáneas dejan una venta. La API recupera el comprobante tras perder la respuesta. En Chromium, IndexedDB conserva el pendiente al cerrar sin red y ante un comprobante equivocado. Ver F0-03 en PROGRESS.md. |
 | Apartados | Verificado | /api/apartados y `lib/reservation.ts`. Exclusión de venta directa, cancelación con devolución y conflicto entre venta y apartado. |
 | Abonos y cobros | Verificado | /api/apartados conserva tres movimientos de $100, $50.25 y $199.75 con una sola liquidación de $350. /api/ventas/cobros valida saldo, tienda y medio. |
-| Pacas | Verificado localmente | /app/pacas, /api/pacas y `lib/bales.test.ts`. Capacidad, distribución del costo y límites de reembolso. Falta probar altas simultáneas en la última posición. |
+| Pacas | Verificado localmente | /app/pacas, /api/pacas y `lib/bales.test.ts`. Capacidad, distribución del costo y límites de reembolso. `request-key.test.ts` cubre el último lugar con altas simultáneas y reintentos con claves iguales y distintas. |
 | Publicaciones | Parcial | /api/ai/publicacion, `lib/product-share.test.ts`. Proveedor simulado, texto alternativo y enlace para compartir. Mensajería entrante de WhatsApp ausente. |
 | Catálogo | Verificado localmente | /catalogo/[slug] y /catalogo/[slug]/productos/[id]. `lib/public-products.test.ts` y pruebas de apartados excluyen ventas, apartados y otra tienda. Origen externo pendiente. |
 | Autenticación | Parcial | /registro, /login, /recuperar, /api/auth/register y `lib/auth.ts`. Dos sesiones independientes y pruebas de /api/negocios y /api/auth/recuperar. Falta recorrido móvil de recuperación. |
@@ -30,5 +30,4 @@ Verificado indica pruebas locales con datos sintéticos. Las rutas de código so
 
 1. Repetir en Android físico la prueba de recuperación con dos cuentas del README, con restauración de pestañas y cierre de sesión. Verificar una venta y ningún dato de A en la vista actualizada de B.
 2. Repetir la recuperación conjunta en un entorno autorizado de prueba con Turso y Blob. La copia local de SQLite requiere también public/uploads.
-3. Probar la última plaza de una paca con reintentos simultáneos y verificar costo, posición, foto y respuesta al vendedor.
-4. Validar `APP_URL` por HTTPS desde un teléfono externo y cotejar el QR. `lib/product-reference.ts` requiere ese origen en producción.
+3. Validar `APP_URL` por HTTPS desde un teléfono externo y cotejar el QR. `lib/product-reference.ts` requiere ese origen en producción.

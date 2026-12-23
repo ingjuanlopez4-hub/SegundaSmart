@@ -2,9 +2,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 
 const session = vi.hoisted(() => ({ businessId: "" }));
-const photos = vi.hoisted(() => ({ stored: 0, removed: 0 }));
+const photos = vi.hoisted(() => ({ stored: 0, removed: 0, ready: undefined as (() => Promise<void>) | undefined }));
 vi.mock("@/lib/auth", () => ({ requireApiUser: async () => session.businessId ? { businessId: session.businessId } : null }));
 vi.mock("@/lib/photo-storage", () => ({ storeProductPhoto: async () => {
+  await photos.ready?.();
   photos.stored += 1;
   return { url: `/uploads/test/${photos.stored}.png`, remove: async () => { photos.removed += 1; } };
 } }));
@@ -32,6 +33,7 @@ function save(key: string, overrides: Record<string, string> = {}) {
 
 beforeEach(async () => {
   png ??= await sharp({ create: { width: 3, height: 2, channels: 3, background: "#369" } }).png().toBuffer();
+  photos.ready = undefined;
   photos.stored = 0; photos.removed = 0;
   await db.sale.deleteMany();
   await db.product.deleteMany();
@@ -108,6 +110,40 @@ describe("alta única con SQLite", () => {
     }
     expect((await save(key)).status).toBe(201);
     expect(await db.product.count()).toBe(1);
+  });
+
+  it.each([true, false])("última posición de paca con dos altas simultáneas (misma clave: %s)", async sameKey => {
+    const { id: baleId } = await db.bale.create({
+      data: { businessId: first, name: "Única", quantity: 1, investment: 12_345 },
+    });
+    const key = crypto.randomUUID();
+    const keys = [key, sameKey ? key : crypto.randomUUID()];
+    // Ambas solicitudes deben superar la consulta inicial antes de guardar la primera pieza.
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let arrived = 0;
+    photos.ready = async () => {
+      if (++arrived === 2) release();
+      await gate;
+    };
+    const submit = () => Promise.all(keys.map(k => save(k, { baleId })));
+    const responses = await submit();
+    const winner = responses.findIndex(response => response.status === 201);
+    expect(winner).toBeGreaterThanOrEqual(0);
+    const { id } = await responses[winner].json();
+    const retries = await submit();
+    expect(retries[winner].status).toBe(200);
+    expect(await retries[winner].json()).toEqual({ id, repeated: true });
+    for (const response of [responses[1 - winner], retries[1 - winner]]) {
+      expect(response.status).toBe(sameKey ? 200 : 409);
+      expect(await response.json()).toEqual(sameKey
+        ? { id, repeated: true }
+        : { error: "Paca completa o no disponible. Elige otra paca." });
+    }
+    expect(await db.product.findMany({ include: { baleItem: true, request: true } })).toMatchObject([{
+      id, costCents: 12_345, costPending: false, baleItem: { baleId, position: 0 }, request: { requestKey: keys[winner] },
+    }]);
+    expect(photos.stored - photos.removed).toBe(1);
   });
 
   it("una paca llena no consume la clave: el reintento con otra paca sí guarda", async () => {
