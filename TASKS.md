@@ -23,7 +23,7 @@ Verificado indica pruebas locales con datos sintéticos. Las rutas de código so
 | Pacas | Verificado localmente | /app/pacas, /api/pacas y `lib/bales.test.ts`. Capacidad, distribución del costo y límites de reembolso. `request-key.test.ts` cubre el último lugar con altas simultáneas y reintentos con claves iguales y distintas. |
 | Publicaciones | Parcial | /api/ai/publicacion, `lib/product-share.test.ts`. Proveedor simulado, texto alternativo y enlace para compartir. Mensajería entrante de WhatsApp ausente. |
 | Catálogo | Verificado localmente | /catalogo/[slug] y /catalogo/[slug]/productos/[id]. `lib/public-products.test.ts` y pruebas de apartados excluyen ventas, apartados y otra tienda. Origen externo pendiente. |
-| Autenticación | Parcial | /registro, /login, /recuperar, /api/auth/register y `lib/auth.ts`. Dos sesiones independientes y pruebas de /api/negocios y /api/auth/recuperar. Falta recorrido móvil de recuperación. |
+| Autenticación | Verificada localmente | /registro, /login, /recuperar, /api/auth/register y `lib/auth.ts`. Dos sesiones independientes y pruebas de /api/negocios y /api/auth/recuperar. Recuperación móvil en Chromium con dos sesiones y correo simulado. Falta entrega real y Android físico. |
 | Reportes | Verificado | /app y /app/reporte. `lib/monthly-report.test.ts` cubre cambio de año, costos pendientes, cobros y devoluciones. `lib/demo.test.ts` comprueba el mismo corte diario. |
 
 ## Prioridades de operación

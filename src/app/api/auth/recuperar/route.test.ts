@@ -34,10 +34,10 @@ it("responde igual para cualquier correo, rechaza alteraciones y revoca sesiones
       passwordHash: "old",
       business: { create: { name: "Test", slug: crypto.randomUUID() } },
       sessions: {
-        create: {
+        create: Array.from({ length: 2 }, () => ({
           tokenHash: crypto.randomUUID(),
           expiresAt: new Date(Date.now() + 60000),
-        },
+        })),
       },
     },
   });
@@ -51,6 +51,7 @@ it("responde igual para cualquier correo, rechaza alteraciones y revoca sesiones
   const token = JSON.parse(mail.mock.calls[0][1].body).text.split("#")[1];
   const password = "clave-de-prueba";
   expect((await send({ token: token + "a", password })).status).toBe(400);
+  expect(await db.session.count({ where: { userId: user.id } })).toBe(2);
   expect((await send({ token, password })).status).toBe(200);
   expect((await send({ token, password })).status).toBe(400);
   expect(await db.session.count({ where: { userId: user.id } })).toBe(0);

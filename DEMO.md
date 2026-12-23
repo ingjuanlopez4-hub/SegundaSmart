@@ -85,3 +85,11 @@ La demo usa ahora la misma confirmación de venta y el mismo inicio de tienda va
 - En Inicio, **Costos pendientes** abre el inventario filtrado. En una tienda de ejemplo nueva, la bolsa #023 está sin costo. Puedes registrar $0 o venderla y completar el costo desde Ventas.
 - **Cobros pendientes** muestra el saldo por confirmar. La chamarra #021 tiene una venta de $420. Prueba registrar $100, confirmar los $320 restantes y revisar los movimientos desde el historial. Un reembolso reduce el cobro neto sin generar otra deuda.
 - Los importes se simulan en IndexedDB. Las sesiones previas conservan sus datos. **Reiniciar** borra los cambios locales de la demo y restaura los ejemplos. Ningún movimiento modifica el negocio real.
+
+### Prueba móvil de recuperación
+
+1. En un entorno de prueba con correo de prueba, inicia sesión con la misma cuenta ficticia en dos perfiles separados. Abre el panel en ambos.
+2. En un tercer perfil, abre /recuperar, solicita el correo y pega el enlace completo en la barra de la misma pestaña. Debe aparecer «Nueva contraseña» sin recargar manualmente.
+3. Guarda una contraseña nueva. La dirección debe quedar sin el fragmento del enlace. Recarga los dos paneles y verifica que ambos vuelvan al inicio de sesión.
+4. Comprueba que la contraseña anterior se rechace y la nueva permita abrir el panel.
+5. Vuelve a abrir el mismo enlace en la pestaña de recuperación. Al guardar debe aparecer «Enlace vencido o inválido». Pulsa «Solicitar otro enlace» y verifica que el campo de correo esté vacío. No guardes enlaces ni contraseñas en el registro de pruebas.
