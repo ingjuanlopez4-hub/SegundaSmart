@@ -3,13 +3,40 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 export default function Recovery() {
-  const [token, setToken] = useState<string>();
+  const [link, setLink] = useState({ token: "", revision: 0 });
+  useEffect(() => {
+    const readToken = () => {
+      const token = location.hash.slice(1);
+      setLink(previous => ({ token, revision: previous.revision + 1 }));
+    };
+    readToken();
+    window.addEventListener("hashchange", readToken);
+    return () => window.removeEventListener("hashchange", readToken);
+  }, []);
+
+  // Un enlace nuevo en la misma pestaña debe abrir un formulario limpio.
+  return (
+    <RecoveryForm
+      key={link.revision}
+      token={link.revision ? link.token : undefined}
+      requestAnother={() => {
+        history.replaceState(history.state, "", "/recuperar");
+        setLink(previous => ({ token: "", revision: previous.revision + 1 }));
+      }}
+    />
+  );
+}
+
+function RecoveryForm({
+  token,
+  requestAnother,
+}: {
+  token: string | undefined;
+  requestAnother: () => void;
+}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  useEffect(() => {
-    setToken(location.hash.slice(1));
-  }, []);
   return (
     <div className="auth-card stack">
       <Brand href="/login" />
@@ -39,7 +66,8 @@ export default function Recovery() {
                 if (!response.ok) setError(result.error);
                 else {
                   setDone(true);
-                  history.replaceState(null, "", "/recuperar");
+                  if (token && location.hash.slice(1) === token)
+                    history.replaceState(history.state, "", "/recuperar");
                 }
               } catch {
                 setError("Revisa tu conexión e inténtalo de nuevo.");
@@ -81,11 +109,7 @@ export default function Recovery() {
               <button
                 className="link-button"
                 type="button"
-                onClick={() => {
-                  setToken("");
-                  setError("");
-                  history.replaceState(null, "", "/recuperar");
-                }}
+                onClick={requestAnother}
               >
                 Solicitar otro enlace
               </button>

@@ -44,3 +44,12 @@
 - **Flujo móvil.** Pasó npm run build. Chromium a 360 × 800 con dos formularios abiertos antes de guardar, datos ficticios y SQLite independiente. La primera pestaña obtuvo 201. La segunda mostró el aviso al guardar y reintentar (409 en ambos casos), conservó el nombre y no tuvo desbordamiento horizontal. Se verificó la posición cero, el costo de $123.45 y una única foto en disco.
 - **Riesgos y recuperación.** Sin migraciones ni despliegue. Se puede revertir route.ts y recompilar. La eliminación de fotos en Blob sigue pendiente de prueba remota.
 - **Tiempo y siguiente tarea.** Aproximadamente cinco minutos. Reservar dos horas para probar la recuperación de contraseña en móvil con dos sesiones y comprobar que ambas se revocan, que la contraseña anterior falla y que la nueva permite entrar. F0-03 sigue pendiente en Android físico, HTTPS externo y almacenamiento remoto.
+
+### 23 de diciembre de 2026 · Fase 0 · Recuperación de contraseña
+
+- **F0-02 y F0-03.** Sobre main 73aac69, al abrir el enlace en la misma pestaña seguía visible el aviso de correo enviado. La página ahora detecta los cambios del fragmento de la dirección y abre un formulario limpio, incluso al volver a abrir un enlace usado.
+- **Archivos.** src/app/(auth)/recuperar/page.tsx, src/app/api/auth/recuperar/route.test.ts, DEMO.md, TASKS.md y PROGRESS.md.
+- **Verificación local.** npm run lint, npm run typecheck, npm test (356 pruebas en 36 archivos), npm run build y git diff --check. La prueba de API conserva dos sesiones tras un enlace alterado y verifica cero tras el cambio.
+- **Prueba móvil.** Chromium a 360 × 800 con tres perfiles, SQLite aislado y entrega de Resend simulada. Antes faltaba el campo de contraseña. Después, el enlace abrió la captura y desapareció de la dirección al guardar. Se esperó la redirección a /login tras recargar ambos paneles porque la primera comprobación leía la URL demasiado pronto. Contraseña anterior 401, nueva 200, enlace usado 400 y campo de correo vacío al pedir otro. Sin desbordamiento horizontal en los estados probados.
+- **Límites y recuperación.** No se enviaron correos reales. Pendientes Android físico y entrega real. Sin migraciones. Para revertir la interfaz, restaurar la página anterior y recompilar.
+- **Tiempo y próxima tarea.** Aproximadamente cuatro minutos. Reservar dos horas para F0-04. Revisar /demo y la cobertura de CI, documentar recursos y requisitos de Meta con fuentes oficiales, sin abrir cuentas.
