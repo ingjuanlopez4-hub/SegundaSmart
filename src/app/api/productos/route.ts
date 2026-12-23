@@ -67,7 +67,9 @@ export async function POST(request: Request) {
           } });
         });
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+        const duplicate = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+        // La primera solicitud también pudo ocupar la última posición antes de esta transacción.
+        if (!duplicate && !(error instanceof BaleConflict)) throw error;
         // Un envío simultáneo con la misma clave ganó: se devuelve su pieza y se descarta esta foto.
         const winner = await db.productRequest.findUnique({ where });
         if (winner) {
@@ -75,7 +77,7 @@ export async function POST(request: Request) {
           removeSavedPhoto = null;
           return replayProductRequest(winner, fingerprint);
         }
-        if (attempt === 4) throw error;
+        if (error instanceof BaleConflict || attempt === 4) throw error;
       }
     }
     if (!product) throw new Error("No se pudo generar una referencia única");
