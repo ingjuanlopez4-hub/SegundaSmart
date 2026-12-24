@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { catalog, changeShop, demoBalance, example, totals, status } from "./demo";
+import { dailyReceipts, catalog, changeShop, demoBalance, example, totals, status } from "./demo";
 it("negocia #024 sin tocar el precio publicado ni duplicar la venta", () => {
   const shop = example();
   const piece = structuredClone(shop.pieces[0]);
@@ -161,4 +161,36 @@ it("simula cobros parciales y reembolsos sin duplicar ventas ni reabrir deuda", 
   changeShop(shop, action("50", "refund"));
   expect(demoBalance(piece)).toEqual({ net: 37000, due: 0 });
   expect(totals(shop.pieces)).toEqual(before);
+});
+
+it("separa el dinero recibido de la venta y permite un neto negativo al día siguiente", () => {
+  const shop = example();
+  const piece = shop.pieces[3];
+  const now = new Date("2026-12-02T07:30:00Z");
+  const start = Date.parse("2026-12-02T07:00:00Z");
+  const payment = { action: "payment", method: "Efectivo", amountCents: 42000 };
+  piece.sale!.date = start - 1;
+  piece.movements = [
+    { ...payment, createdAt: start - 1 },
+    { ...payment, action: "refund", amountCents: -2500, createdAt: start },
+    { ...payment, createdAt: start + 86_400_000 },
+  ];
+  expect(dailyReceipts(shop.pieces, now)).toMatchObject({
+    received: 0, returned: 2500, net: -2500, rows: [{ code: "#021", label: "Reembolso" }],
+  });
+});
+
+it("incluye anticipos y devoluciones de apartados sin contar dos veces la liquidación", () => {
+  const shop = example();
+  const now = new Date("2026-12-02T15:00:00Z");
+  expect(dailyReceipts(shop.pieces, now).rows).toHaveLength(0);
+  const entry = { action: "open", method: "Transferencia", amountCents: 10000, createdAt: now };
+  shop.pieces[0].entries = [entry, { ...entry, action: "cancel", method: null, amountCents: -10000 }];
+  shop.pieces[3].entries = [
+    { ...entry, action: "pay", amountCents: 32000, createdAt: now.getTime() + 1 },
+    entry,
+  ];
+  const result = dailyReceipts(shop.pieces, now);
+  expect(result).toMatchObject({ received: 52000, returned: 10000, net: 42000 });
+  expect(result.rows.map(row => row.label)).toEqual(["Abono", "Anticipo", "Devolución", "Anticipo"]);
 });

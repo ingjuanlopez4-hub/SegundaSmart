@@ -63,7 +63,7 @@ Si el tiempo se agota, aplaza el chat analítico abierto, los avisos secundarios
 - [ ] F0-01 — Documentar el estado inicial y reproducir la instalación en un entorno limpio.
 - [ ] F0-02 — Probar alta con reintentos, aislamiento entre dos negocios, venta simultánea de una pieza, cancelaciones, abonos y liquidación. Verificar que el catálogo excluya piezas apartadas y vendidas.
 - [ ] F0-03 — Revisar persistencia de fotos, acceso desde Android, HTTPS, origen público del catálogo, recuperación de ventas sin conexión y restauración de respaldos.
-- [ ] F0-04 — Preparar datos de demostración y verificaciones automáticas en GitHub Actions si faltan. Documentar los requisitos de Meta y revisar qué recursos están disponibles sin crear cuentas externas.
+- [x] F0-04 — Preparar datos de demostración y verificaciones automáticas en GitHub Actions si faltan. Documentar los requisitos de Meta y revisar qué recursos están disponibles sin crear cuentas externas.
 
 **Aceptación.** Dos solicitudes simultáneas sobre una pieza producen una sola venta. Liquidar un apartado conserva los abonos sin duplicar ingresos. Un segundo negocio no puede consultar ni modificar los datos del primero. Registrar aparte cualquier prueba física pendiente.
 

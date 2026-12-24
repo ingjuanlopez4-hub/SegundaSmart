@@ -1,3 +1,4 @@
+import { recordInquiry, type Customer, type Inquiry } from "./demo-leads";
 import {
   calculateReservation,
   operationSchema,
@@ -36,7 +37,7 @@ export const dealSchema = z.object({
   amount: price,
   method: z.enum(["Efectivo", "Transferencia"]),
 });
-type Deal = z.output<typeof dealSchema> & { date: number };
+type Deal = z.output<typeof dealSchema> & { date: number; opportunityId?: string };
 export type Piece = z.output<typeof draftSchema> & {
   code: string;
   held: boolean;
@@ -46,7 +47,7 @@ export type Piece = z.output<typeof draftSchema> & {
   sale?: Deal;
   movements?: Entry[];
 };
-export type Shop = { session: string; pieces: Piece[] };
+export type Shop = { session: string; pieces: Piece[]; customers?: Customer[] };
 
 export function example(empty = false): Shop {
   const item = (
@@ -174,7 +175,8 @@ export function demoBalance(piece: Piece) {
 export type Change =
   | { type: "cost"; piece: Piece; cost: string }
   | { type: "movement"; piece: Piece; movement: z.input<typeof movementSchema> }
-  | { type: "sell"; piece: Piece; deal: z.input<typeof dealSchema> }
+  | { type: "inquiry"; piece: Piece; input: Inquiry }
+  | { type: "sell"; piece: Piece; opportunityId?: string; deal: z.input<typeof dealSchema> }
   | { type: "reserve"; piece: Piece; operation: Operation }
   | { type: "save"; piece?: Piece; draft: z.input<typeof draftSchema> };
 export function changeShop(shop: Shop, change: Change): Shop {
@@ -202,6 +204,7 @@ export function changeShop(shop: Shop, change: Change): Shop {
     if (current.held) throw new Error("No se puede editar una pieza apartada.");
     Object.assign(current, data);
   } else if (!current) throw new Error("Pieza no disponible.");
+  else if (change.type === "inquiry") return recordInquiry(shop, current, change.input);
   else if (change.type === "cost") {
     if (current.cost !== null) throw new Error("El costo ya está registrado.");
     current.cost = costCompletion.parse({ cost: change.cost }).cost;
@@ -242,8 +245,36 @@ export function changeShop(shop: Shop, change: Change): Shop {
       };
   } else {
     if (current.held) throw new Error("Libera el apartado antes de vender.");
-    current.sale = { ...dealSchema.parse(change.deal), date: Date.now() };
+    const { opportunityId } = change;
+    if (opportunityId !== undefined && !shop.customers?.some(customer =>
+      customer.opportunities.some(o => o.id === opportunityId && o.code === current.code)
+    )) throw new Error("La consulta no corresponde a esta pieza.");
+    current.sale = { ...dealSchema.parse(change.deal), date: Date.now(), opportunityId };
   }
   current.revision++;
   return shop;
+}
+
+// El dinero entra al registrar el movimiento, incluso si la venta es de otro día.
+export function dailyReceipts(pieces: Piece[], now = new Date()) {
+  const { start, end } = todayRange(now);
+  let received = 0;
+  let returned = 0;
+  const rows = [];
+  for (const { code, name, entries, movements } of pieces) {
+    for (const entry of [...(entries ?? []), ...(movements ?? [])]) {
+      const time = Number(entry.createdAt);
+      const { amountCents, method, action } = entry;
+      if (!amountCents || time < start || time >= end) continue;
+      if (amountCents > 0) received += amountCents;
+      else returned -= amountCents;
+      const label = action === "open" ? "Anticipo"
+        : action === "pay" ? "Abono"
+        : action === "cancel" ? "Devolución"
+        : action === "refund" ? "Reembolso" : "Cobro";
+      rows.push({ code, name, time, label, amountCents, method });
+    }
+  }
+  rows.sort((a, b) => b.time - a.time);
+  return { received, returned, net: received - returned, rows };
 }

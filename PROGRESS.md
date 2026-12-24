@@ -53,3 +53,18 @@
 - **Prueba móvil.** Chromium a 360 × 800 con tres perfiles, SQLite aislado y entrega de Resend simulada. Antes faltaba el campo de contraseña. Después, el enlace abrió la captura y desapareció de la dirección al guardar. Se esperó la redirección a /login tras recargar ambos paneles porque la primera comprobación leía la URL demasiado pronto. Contraseña anterior 401, nueva 200, enlace usado 400 y campo de correo vacío al pedir otro. Sin desbordamiento horizontal en los estados probados.
 - **Límites y recuperación.** No se enviaron correos reales. Pendientes Android físico y entrega real. Sin migraciones. Para revertir la interfaz, restaurar la página anterior y recompilar.
 - **Tiempo y próxima tarea.** Aproximadamente cuatro minutos. Reservar dos horas para F0-04. Revisar /demo y la cobertura de CI, documentar recursos y requisitos de Meta con fuentes oficiales, sin abrir cuentas.
+
+### 24 de diciembre de 2026 · Fase 0 · F0-04
+
+- Sobre main c633c15 se revisaron las cuatro piezas de ejemplo, sus fotos y el flujo de CI existente. DEMO.md recoge el ejercicio móvil y los requisitos de Meta. Se actualizaron TASKS.md y la hoja de ruta.
+- En /demo, Inicio muestra el cobrado neto del día y su detalle por pieza. Antes había que revisar ventas individuales. src/lib/demo.ts suma movimientos por fecha de Hermosillo, incluidos apartados. src/app/demo/page.tsx y demo.css presentan el desglose y el acceso a cobros pendientes.
+- Verificación local con Node 24.22.3 y SQLite desechable. Pasaron npm run lint, npm run typecheck, npm test (358 pruebas en 36 archivos), npm run build y git diff --check. Dos pruebas nuevas en src/lib/demo.test.ts cubren el corte del día, neto negativo, anticipos, devoluciones y liquidación.
+- Chromium móvil a 360 y 390 × 800. En #021 se registró una transferencia ficticia de $100.25, se recargó, se ocultaron los datos y se reinició la tienda. Sin desbordamiento horizontal. Sin migraciones ni nuevas dependencias. Para revertir el cambio funcional basta restaurar los cuatro archivos de src de esta entrega y recompilar.
+- Sin ejecución remota de Actions, cuentas externas, mensajes ni despliegue. Sigue pendiente F0-03 en Android físico, HTTPS externo y almacenamiento remoto. Próximo paso local independiente de credenciales, revisar el modelo de clientes y oportunidades de F1-01.
+
+### 24 de diciembre de 2026 · Fase 1 · Interesados en /demo
+
+- Prototipo local parcial de F1-01 a F1-04 sobre c633c15 y la entrega de cobrado neto. src/lib/demo-leads.ts y demo.ts agrupan por teléfono mexicano y pieza dentro de la tienda de ejemplo. src/app/demo/Interested.tsx, page.tsx y demo.css permiten registrar, buscar, revisar y vender con atribución explícita. Guía en DEMO.md.
+- Pasaron npm run lint, npm run typecheck, npm test (361 pruebas en 37 archivos), npm run build y git diff --check. demo-leads.test.ts comprueba separación entre dos tiendas en memoria, números equivalentes, historial, exclusión de contactos del catálogo y atribución de la venta.
+- Chromium a 360 y 390 × 800. Dos personas ficticias, tres oportunidades, recarga, búsqueda, segundo contacto, venta de #024, una oportunidad pendiente y reinicio con cero clientes. Sin desbordamiento en los estados comprobados.
+- Sin migraciones, servicios externos ni publicación. Revertir el parche incremental devuelve el código a la entrega de cobrado neto. Reiniciar la demo elimina también sus datos locales. Para continuar, diseñar la persistencia aislada por negocio y las pruebas de autorización antes de admitir datos reales. F0-03 sigue pendiente en dispositivos y servicios externos.
