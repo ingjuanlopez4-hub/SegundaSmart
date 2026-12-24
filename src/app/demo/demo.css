@@ -223,3 +223,34 @@
 .demo-bar .theme-toggle .theme-toggle-text {
   display: none;
 }
+.demo-cash {
+  background: var(--archive-soft);
+  border-radius: .75rem;
+  padding-inline: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+.demo-cash summary {
+  padding-block: .8rem;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--archive-dark);
+}
+.demo-cash[open] { padding-bottom: .65rem; }
+.demo-cash > .spread { padding-block: .2rem; }
+.demo-cash ul {
+  max-height: 16rem;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0;
+  margin: .5rem 0 0;
+}
+.demo-cash li {
+  border-top: 1px solid var(--line);
+  padding-block: .6rem;
+}
+.demo .demo-inquiry fieldset label.field {
+  display: grid;
+  align-items: start;
+  cursor: auto;
+}
+.demo-inquiry select { max-width: 100%; }

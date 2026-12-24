@@ -13,6 +13,7 @@ import { ProductSearch } from "@/components/ProductSearch";
 import {
   catalog,
   demoBalance,
+  dailyReceipts,
   status,
   totals,
   type Piece,
@@ -21,11 +22,14 @@ import {
 } from "@/lib/demo";
 import { Sale, Intake, mx, DemoCost, DemoReceipts } from "./forms";
 import { transact } from "./store";
+import { Interested } from "./Interested";
+import { leadRows } from "@/lib/demo-leads";
 import "./demo.css";
 
 const tabs = ["Inicio", "Inventario", "Ventas", "Catálogo"] as const;
 type View =
   | (typeof tabs)[number]
+  | "Interesados"
   | "Agregar pieza"
   | "Editar pieza"
   | "Vender"
@@ -33,6 +37,7 @@ type View =
 export default function Demo() {
   const [shop, setShop] = useState<Shop>();
   const [view, setView] = useState<View>("Inicio");
+  const [lead, setLead] = useState<{ id: string; name: string }>();
   const [selected, setSelected] = useState<Piece>();
   const [hidden, setHidden] = useState(false);
   const [query, setQuery] = useState("");
@@ -50,6 +55,7 @@ export default function Demo() {
   const session = useRef("");
   function go(next: View, piece?: Piece) {
     setView(next);
+    setLead(undefined);
     setSelected(piece);
     setNotice("");
     setError("");
@@ -109,7 +115,10 @@ export default function Demo() {
         setHidden(false);
         return true;
       }
-      if (change.type === "cost" || change.type === "movement") {
+      if (change.type === "inquiry") {
+        setNotice("Consulta guardada. Seguimiento actualizado.");
+        window.scrollTo(0, 0);
+      } else if (change.type === "cost" || change.type === "movement") {
         setNotice(change.type === "cost" ? "Costo registrado. Ganancia actualizada." : "Movimiento de prueba registrado. Saldo actualizado.");
         window.scrollTo(0, 0);
       } else if (change.type === "sell") {
@@ -168,12 +177,15 @@ export default function Demo() {
       </main>
     );
   const available = catalog(shop);
-  const daily = totals(shop.pieces);
+  const now = new Date();
+  const daily = totals(shop.pieces, now);
+  const receipts = dailyReceipts(shop.pieces, now);
   const search = query.trim().toLowerCase();
   const inventory = view === "Inventario";
   const selling = view === "Vender";
   const home = view === "Inicio";
   const emptyShop = shop.pieces.length === 0;
+  const pendingLeads = home ? leadRows(shop).filter(row => row.state === "Pendiente").length : 0;
   const rows = shop.pieces.filter(
     (p) =>
       (inventory
@@ -284,9 +296,39 @@ export default function Demo() {
                 </button>
               </p>
             )}
-            <small className="muted">
-              Ventas confirmadas hoy, hora de Hermosillo.
-            </small>
+            <details className="demo-cash">
+              <summary>Cobrado neto · {hidden ? "••••" : mx(receipts.net)}</summary>
+              {hidden ? (
+                <p>Activa «Ver importes» para consultar los movimientos.</p>
+              ) : receipts.rows.length === 0 ? (
+                <p>Aún no hay movimientos hoy. Registrar una venta no confirma el cobro.</p>
+              ) : (
+                <>
+                  <div className="spread"><span>Entradas</span><strong>{mx(receipts.received)}</strong></div>
+                  <div className="spread"><span>Devoluciones y reembolsos</span><strong>{mx(receipts.returned)}</strong></div>
+                  <ul aria-label="Movimientos de hoy">
+                    {receipts.rows.map((row, i) => (
+                      <li key={i}>
+                        <div className="spread">
+                          <span>{row.label} · {row.code}</span>
+                          <strong>{mx(row.amountCents)}</strong>
+                        </div>
+                        <small>{row.name} · {new Date(row.time).toLocaleTimeString("es-MX", {
+                          timeZone: reportZone, hour: "2-digit", minute: "2-digit",
+                        })}{row.method && " · " + row.method}</small>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {!hidden && outstanding.length > 0 && (
+                <button className="link-button" onClick={() => {
+                  go("Ventas");
+                  setPendingPayment(true);
+                }}>Revisar cobros pendientes</button>
+              )}
+            </details>
+            <small className="muted">Ventas y movimientos de hoy, hora de Hermosillo.</small>
           </section>
         )}
         {(inventory || (home && !emptyShop)) && (
@@ -315,6 +357,9 @@ export default function Demo() {
                 setPendingPayment(!pendingPayment);
               }}>{pendingPayment ? "Ver todo el historial" : `Cobros pendientes · ${outstanding.length}`}</button>
             </div>
+            {home && <button className="button secondary" onClick={() => go("Interesados")}>
+              Interesados · {pendingLeads} {pendingLeads === 1 ? "pendiente" : "pendientes"}
+            </button>}
             <strong>Saldo por confirmar · {hidden ? "••••" : mx(due)}</strong>
             {pendingPayment && <small>El medio de pago no confirma el cobro. Los reembolsos se contabilizan aparte.</small>}
             {hidden && <small>Activa «Ver importes» para completar costos y registrar movimientos.</small>}
@@ -477,8 +522,21 @@ export default function Demo() {
             )}
           </>
         )}
+        {view === "Interesados" && (
+          <Interested shop={shop} busy={busy} commit={commit}
+            sell={(piece, id, name) => {
+              go("Registrar venta", piece);
+              setLead({ id, name });
+            }} />
+        )}
         {view === "Registrar venta" && selected && (
-          <Sale piece={selected} hidden={hidden} {...forms} />
+          <>
+            {lead && <p className="panel">Venta para <strong>{lead.name}</strong></p>}
+            <Sale piece={selected} hidden={hidden} busy={busy}
+              cancel={() => go(lead ? "Interesados" : "Inventario")}
+              commit={change => commit(change.type === "sell" && lead
+                ? { ...change, opportunityId: lead.id } : change)} />
+          </>
         )}
         {(view === "Agregar pieza" || view === "Editar pieza") && (
           <Intake key={capture} piece={selected} batch={batch} {...forms} />

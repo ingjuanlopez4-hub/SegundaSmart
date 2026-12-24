@@ -93,3 +93,33 @@ La demo usa ahora la misma confirmación de venta y el mismo inicio de tienda va
 3. Guarda una contraseña nueva. La dirección debe quedar sin el fragmento del enlace. Recarga los dos paneles y verifica que ambos vuelvan al inicio de sesión.
 4. Comprueba que la contraseña anterior se rechace y la nueva permita abrir el panel.
 5. Vuelve a abrir el mismo enlace en la pestaña de recuperación. Al guardar debe aparecer «Enlace vencido o inválido». Pulsa «Solicitar otro enlace» y verifica que el campo de correo esté vacío. No guardes enlaces ni contraseñas en el registro de pruebas.
+
+## Dinero recibido hoy en /demo
+
+En Inicio, abre **Cobrado neto**. En la tienda recién reiniciada hay una venta por $420 y $0 cobrados. Pulsa **Revisar cobros pendientes**, abre los movimientos de la chamarra #021 y registra $100.25 por transferencia. Al volver a Inicio, la venta sigue en $420, el neto es $100.25 y faltan $319.75 por confirmar. Recargar conserva el movimiento en este navegador. Reiniciar borra los cambios de prueba.
+
+El desglose usa la hora de Hermosillo de cada movimiento. Suma cobros, anticipos y abonos, incluso antes de liquidar la pieza. Resta devoluciones de apartados y reembolsos el día en que ocurren. Puede dar un neto negativo. El saldo pendiente abarca todas las fechas. Ocultar importes también oculta la lista de movimientos del resumen.
+
+## Preparación de WhatsApp para el piloto
+
+La demo funciona en el navegador. El proyecto tiene enlaces para compartir y fotos de ejemplo en public/demo. En la revisión de src y .env.example no se encontró un receptor de mensajes ni configuración de Cloud API. No se verificó la existencia de recursos en una cuenta de Meta.
+
+Antes de probar el canal real, el responsable del negocio deberá verificar lo siguiente.
+
+1. Confirmar acceso al portafolio empresarial, a la aplicación de Meta con WhatsApp y a una cuenta de WhatsApp Business (WABA). Identificar la WABA y el número de prueba por sus respectivos ID. Usar un destinatario de prueba autorizado. Consultar la [guía de inicio de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started).
+2. Delimitar los permisos del token según las operaciones. Revisar `whatsapp_business_messaging` para mensajes y `whatsapp_business_management` para administración. Mantener credenciales exclusivamente en el servidor. Ver la [referencia de WABA](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/).
+3. Preparar un [webhook HTTPS](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview) para mensajes y estados. Verificar la suscripción, validar la firma y probar eventos duplicados y aislamiento por negocio antes de activar respuestas.
+4. Registrar consentimiento y respetar bajas. La ventana de atención se renueva con cada mensaje del usuario. Fuera de las 24 horas se requieren plantillas aprobadas. Prever atención humana para las respuestas automáticas. Revisar la [política de WhatsApp](https://business.whatsapp.com/policy) antes del piloto.
+
+La CI en .github/workflows/ci.yml ejecuta instalación, generación de Prisma, lint, tipos, pruebas con SQLite y compilación en solicitudes de cambio, actualizaciones de main y ejecuciones manuales. Incluye src/lib/demo.test.ts. La revisión móvil y el canal externo quedan fuera de ese flujo.
+
+## Interesados en la tienda de prueba
+
+En /demo entra en **Inicio → Interesados → Nueva consulta**. Usa solo datos ficticios. Quien abra la demo en el mismo perfil del navegador podrá consultar el historial y el teléfono. Reiniciar elimina las consultas junto con el resto de los cambios de prueba.
+
+1. Registra a Luz con el teléfono ficticio 662 000 0000 para la chamarra #024. Escribe quién dará seguimiento y qué hará después.
+2. Registra otra consulta con +52 (662) 000-0000 y la bolsa #023. La lista mostrará un cliente con dos oportunidades. **Seguimiento** agrega un contacto al historial. Una nueva consulta de la misma persona por la misma pieza también se agrega ahí.
+3. Registra otra persona con otro teléfono para la chamarra. Busca a Luz y pulsa **Vender** en su ficha de la #024. Revisa el nombre y confirma la venta.
+4. Regresa a Interesados. La chamarra mostrará **Venta concretada** para Luz y **Pieza vendida** para la otra persona. La bolsa seguirá pendiente. Una venta desde Inventario deja la pieza vendida sin atribuir la compra a nadie. Un apartado pausa las acciones hasta que se libere o se liquide la pieza.
+
+Se aceptan números mexicanos de diez dígitos con prefijo 52 opcional. La hora corresponde a Hermosillo. El registro es manual y local en IndexedDB. No envía mensajes, programa avisos ni da consentimiento para contactar al cliente. Los datos de contacto se mantienen fuera del catálogo.

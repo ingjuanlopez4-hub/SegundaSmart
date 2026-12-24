@@ -7,8 +7,9 @@ La [hoja de ruta](SegundaSmart_AI_Partner_Codex.md) conserva el calendario y los
 | F0-01 | Verificada en Linux | Copia limpia | Instalación con npm y diez migraciones. Repetir en el siguiente ciclo de CI con Node 22.22.2. |
 | F0-02 | Verificada localmente | F0-01 | Aislamiento, reintentos, venta única, abonos, cancelación y catálogo cubiertos abajo. Repetir ante cambios de persistencia. |
 | F0-03 | Parcial | F0-02 | Venta sin red y reintento verificados en Chromium. Restauración local de SQLite y fotos comprobada. Conflicto entre clientes simulado. Restauración automática A y B, sesiones 401/403 y QR con HTTPS local probados. Faltan HTTPS externo, Android físico y almacenamiento remoto. |
-| F0-04 | Parcial | F0-01 | Existen /demo y .github/workflows/ci.yml. Revisar recursos y requisitos actuales de Meta sin abrir cuentas. |
-| F1-01 a F7-04 | Pendientes | Cierre de la fase anterior | Seguir la hoja de ruta por orden. Empezar por el modelo de clientes y oportunidades. |
+| F0-04 | Revisada localmente | F0-01 | Datos de ejemplo, CI y requisitos de Meta en DEMO.md. Pruebas de cobrado neto en src/lib/demo.test.ts. Canal real pendiente de autorización y configuración. |
+| F1-01 a F1-04 | Prototipo parcial en /demo | F0 | Clientes, consultas, historial y atribución de venta local en demo-leads.ts. Faltan persistencia por negocio en servidor, otros países, consentimiento, eventos, motivo de pérdida y vínculo explícito con apartados. |
+| F2-01 a F7-04 | Pendientes | Cierre de la fase anterior | Seguir la hoja de ruta por orden. |
 
 ## Mapa de la aplicación
 
