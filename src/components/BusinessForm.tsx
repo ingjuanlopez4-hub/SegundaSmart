@@ -2,12 +2,10 @@
 
 import { useRef, useState } from "react";
 import { newRequestKey } from "@/lib/request-key";
-import { useRouter } from "next/navigation";
 import { businessSchema } from "@/lib/validation";
 import { collectFieldErrors, FieldError, fieldErrorProps, focusFirstError, type FieldErrors } from "./form-errors";
 
 export function BusinessForm({ businesses, activeId }: { businesses: { id: string; name: string }[]; activeId: string }) {
-  const router = useRouter();
   const saving = useRef(false);
   const requestKey = useRef("");
   const [pending, setPending] = useState(false);
@@ -23,8 +21,8 @@ export function BusinessForm({ businesses, activeId }: { businesses: { id: strin
       const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No pudimos abrir el negocio");
-      router.push("/app");
-      router.refresh();
+      // Carga completa: con router.refresh() podía seguir a la vista el negocio anterior.
+      window.location.assign("/app");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos continuar. Intenta de nuevo.");
       saving.current = false;

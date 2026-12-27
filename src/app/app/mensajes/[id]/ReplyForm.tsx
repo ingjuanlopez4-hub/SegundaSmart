@@ -1,15 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { replyInput } from "@/lib/messaging/input";
 import { newRequestKey } from "@/lib/request-key";
 
+/** Recarga completa: router.refresh() a veces nunca aplica la respuesta en Next 15.5. */
 export function RefreshMessages() {
-  const router = useRouter();
-  const [busy, start] = useTransition();
-  return <button type="button" className="button secondary" disabled={busy} onClick={() => start(() => router.refresh())}>
-    {busy ? "Actualizando…" : "Actualizar mensajes"}</button>;
+  const [busy, setBusy] = useState(false);
+  return <button type="button" className="button secondary" disabled={busy} onClick={() => {
+    const draft = document.querySelector<HTMLTextAreaElement>("textarea[name=body]")?.value.trim();
+    if (draft && !window.confirm("¿Actualizar los mensajes? Se borrará la respuesta que estás escribiendo.")) return;
+    setBusy(true);
+    window.location.reload();
+  }}>{busy ? "Actualizando…" : "Actualizar mensajes"}</button>;
 }
 
 export function ReplyForm({ businessId, conversationId }: { businessId: string; conversationId: string }) {
@@ -34,7 +37,7 @@ export function ReplyForm({ businessId, conversationId }: { businessId: string; 
       const result = await response.json() as { status?: string; reason?: string; error?: string };
       if (response.ok && result.status !== "rechazado") {
         form.reset();
-        // router.refresh() a veces nunca aplica la respuesta en Next 15.5 y el vendedor podría repetir un mensaje ya enviado.
+        // Sin ver su respuesta, el vendedor podría repetir un mensaje ya enviado.
         return window.location.reload();
       }
       if (response.ok) retry.current = { body: "", key: "" };

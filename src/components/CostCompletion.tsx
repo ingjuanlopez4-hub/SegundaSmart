@@ -1,13 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { costCompletion } from "@/lib/validation";
 
 /** Registra el costo de una pieza guardada sin él; su ganancia deja de estar incompleta. */
 export function CostCompletion({ productId, name }: { productId: string; name: string }) {
-  const router = useRouter();
   const id = useId();
   const [cost, setCost] = useState("");
   const [pending, setPending] = useState(false);
@@ -35,7 +33,8 @@ export function CostCompletion({ productId, name }: { productId: string; name: s
       const data = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No se pudo guardar el costo.");
       setDone(true);
-      router.refresh();
+      // router.refresh() a veces nunca aplica los datos nuevos en Next 15.5.
+      window.location.reload();
     } catch (error) {
       setMessage(error instanceof Error && !(error instanceof TypeError) ? error.message : "Revisa tu conexión e intenta de nuevo.");
       busy.current = false;

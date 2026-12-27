@@ -44,6 +44,10 @@ whatsappAdapter envía texto a Graph API v27.0 dentro de la ventana de 24 horas.
 
 sendingEnabled se cambia en /app/mensajes/canal, nace apagado y se puede apagar siempre. Contratos leídos el 27 de diciembre de 2026 sobre [envío](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages), [errores](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes) y [precios](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 
+## Actualizar la pantalla después de guardar
+
+En Next 15.5 la respuesta de router.refresh() a veces queda lista sin mostrarse hasta que otro render alcanza esa zona. El parche 15.5.31 no lo corrige. Tras una acción del usuario usa window.location.assign o reload. En segundo plano sigue el patrón de SaleSync: renderedAt indica si llegaron datos nuevos, un render cada medio segundo los aplica y a los cinco segundos se ofrece recargar. router.push seguido de refresh se conserva en acceso, salida y alta o edición de piezas, donde no se observó el fallo.
+
 ## Límites previstos
 
 - Extraer OpenAI detrás de un proveedor de texto validado y mantener las reglas de precio y disponibilidad fuera del modelo. photo-storage ya separa disco y Blob.
