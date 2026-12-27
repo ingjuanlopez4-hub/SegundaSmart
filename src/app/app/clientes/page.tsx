@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { listOpportunities } from "@/lib/crm";
 import { db } from "@/lib/db";
+import { dayKey } from "@/lib/report-day";
 import { AmountsToggle } from "@/components/AmountsToggle";
 import { Clients } from "./Clients";
 import "./clientes.css";
@@ -22,6 +23,6 @@ export default async function CustomersPage() {
       <Link href="/app/resultados">Resultados</Link><AmountsToggle />
     </header>
     <LinkedSales businessId={businessId} />
-    <Clients key={businessId} businessId={businessId} rows={rows} products={products} />
+    <Clients key={businessId} businessId={businessId} rows={rows} products={products} today={dayKey()} />
   </main>;
 }

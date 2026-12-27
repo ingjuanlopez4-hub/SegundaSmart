@@ -1,4 +1,4 @@
-import { stopProductFollowUps } from "@/lib/follow-ups";
+import { stopFollowUps } from "@/lib/follow-ups";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/auth";
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
         });
       else await tx.reservation.delete({ where: { productId } });
       if (op.action === "open" || op.action === "cancel")
-        await stopProductFollowUps(tx, businessId, productId);
+        await stopFollowUps(tx, businessId, { productId });
       if (settled)
         await sellAvailable(tx, {
           productId,

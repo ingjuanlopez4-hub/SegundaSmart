@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { db } from "./db";
-import { closed, type purposes, type crmInput } from "./crm-input";
+import { closed, maxFollowUpDays, type purposes, type crmInput } from "./crm-input";
+import { stopFollowUps } from "./follow-ups";
+import { dayKey, formatDay } from "./report-day";
 
 export class CrmConflict extends Error {}
 
@@ -43,10 +45,8 @@ export async function recordContact(user: {id: string; businessId: string; name:
         businessId, customerId, purpose, source, granted, previousId, actorId, owner, requestKey,
       } });
       // Una primera autorización tampoco reactiva pendientes previos a la migración.
-      if (purpose === "Seguimiento" && (!granted || !last)) {
-        await tx.opportunity.updateMany({ where: { businessId, customerId, status: "Seguimiento pendiente" },
-          data: { status: "Contactada", nextAction: null } });
-      }
+      if (purpose === "Seguimiento" && (!granted || !last))
+        await stopFollowUps(tx, businessId, { customerId });
       return customerId;
     }
     if (decision) throw new CrmConflict("La solicitud ya se usó con otros datos.");
@@ -56,7 +56,7 @@ export async function recordContact(user: {id: string; businessId: string; name:
     }
     const now = new Date();
     let opportunity;
-    const note = input.action === "link" ? "Compra vinculada por el responsable" :
+    let note = input.action === "link" ? "Compra vinculada por el responsable" :
       input.action === "linkReservation" ? "Apartado vinculado por el responsable" : input.note;
     if (input.action === "create") {
       const { phone, name, productId, origin } = input;
@@ -95,11 +95,21 @@ export async function recordContact(user: {id: string; businessId: string; name:
       } else {
         if (product.status !== "AVAILABLE" || product.reservation || input.version !== current.updatedAt.toISOString())
           throw new CrmConflict("La pieza o la oportunidad cambió. Actualiza la página.");
-        if (input.status === "Seguimiento pendiente")
+        const { dueOn } = input;
+        if (dueOn) {
           await requireConsent(tx, businessId, current.customerId, "Seguimiento");
+          if (dueOn < dayKey(now) || dueOn > dayKey(now, maxFollowUpDays))
+            throw new CrmConflict("Elige una fecha entre hoy y los próximos 12 meses.");
+        }
         opportunity = await tx.opportunity.update({ where: { id, businessId },
           data: { owner, status: input.status, nextAction: closed(input.status) ? null : note,
             lossReason: closed(input.status) ? note : null } });
+        const key = { businessId, opportunityId: id };
+        if (dueOn) {
+          await tx.followUp.upsert({ where: { businessId_opportunityId: key }, create: { ...key, dueOn }, update: { dueOn } });
+          // La fila vigente se borra al atender. El historial conserva la fecha acordada.
+          note += " · Para el " + formatDay(dueOn);
+        } else await tx.followUp.deleteMany({ where: key });
         await tx.customer.update({ where: { id: current.customerId, businessId }, data: { lastContactAt: now } });
       }
     }
@@ -115,6 +125,7 @@ export function listOpportunities(businessId: string, scope: { customerId: strin
   return db.opportunity.findMany({
     where: { ...filter, businessId }, orderBy: { updatedAt: "desc" },
     include: {
+      followUp: { select: { dueOn: true } },
       customer: { select: { phone: true, name: true,
         consents: { where: { businessId }, orderBy: { id: "desc" },
           select: { id: true, purpose: true, granted: true, source: true, owner: true, createdAt: true } } } },

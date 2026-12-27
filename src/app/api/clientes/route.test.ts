@@ -1,3 +1,5 @@
+import { countDueFollowUps } from "@/lib/follow-ups";
+import { dayKey } from "@/lib/report-day";
 import { POST as reserve } from "../apartados/route";
 import { getDeals, resultRange, summarize } from "@/lib/results";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -115,7 +117,7 @@ it("exige permiso específico, cancela todos los pendientes y no reactiva por re
   const permission = { action: "consent", customerId, purpose: "Seguimiento", granted: true,
     source: "Mostrador", previousId: null, requestKey: crypto.randomUUID() };
   const schedule = (row: typeof rows[number]) => send({ action: "update", id: row.id,
-    version: row.updatedAt.toISOString(), status: "Seguimiento pendiente", note: "Confirmar talla" });
+    version: row.updatedAt.toISOString(), status: "Seguimiento pendiente", note: "Confirmar talla", dueOn: dayKey() });
   expect((await schedule(rows[0])).status).toBe(409);
   expect((await send({ ...permission, purpose: "Promociones", requestKey: crypto.randomUUID() })).status).toBe(200);
   expect((await schedule(rows[0])).status).toBe(409);
@@ -128,7 +130,7 @@ it("exige permiso específico, cancela todos los pendientes y no reactiva por re
   expect(response.status).toBe(200);
   const { rows: changes } = await response.json();
   expect(changes).toHaveLength(2);
-  expect(changes[0]).toMatchObject({ customerId, status: "Contactada", nextAction: null });
+  expect(changes[0]).toMatchObject({ customerId, status: "Contactada", nextAction: null, followUp: null });
   expect((await send(revoke)).status).toBe(200);
   expect((await send(permission)).status).toBe(200);
   expect((await send({ ...permission, requestKey: crypto.randomUUID(), previousId })).status).toBe(409);
@@ -230,7 +232,7 @@ it("retira seguimientos al apartar o vender sin reactivarlos al cancelar", async
     granted: true, source: "Mostrador", previousId: null });
   for (const row of rows) {
     expect((await send({ action: "update", id: row.id, version: row.updatedAt.toISOString(),
-      status: "Seguimiento pendiente", note: "Revisar talla" })).status).toBe(200);
+      status: "Seguimiento pendiente", note: "Revisar talla", dueOn: dayKey() })).status).toBe(200);
   }
   const version = await movement(opening);
   await movement({ action: "cancel", version, refunded: true });
@@ -252,4 +254,80 @@ it("dos confirmaciones simultáneas dejan un vínculo y un evento", async () => 
   const rows = await listOpportunities(a);
   expect(rows[0].product.reservation?.link?.opportunityId).toBe(winner);
   expect(rows.flatMap(r => r.events).filter(e => e.status === "Apartado vinculado")).toHaveLength(1);
+});
+
+async function authorized() {
+  await create();
+  await create({ productId: two });
+  const rows = await listOpportunities(a);
+  expect((await send({ action: "consent", customerId: rows[0].customerId, purpose: "Seguimiento",
+    granted: true, source: "Mostrador", previousId: null })).status).toBe(200);
+  return [rows.find(r => r.productId === one)!, rows.find(r => r.productId === two)!];
+}
+const plan = (row: { id: string; updatedAt: Date }, dueOn?: string, extra: object = {}) => send({ action: "update", id: row.id,
+  version: row.updatedAt.toISOString(), status: "Seguimiento pendiente", note: "Confirmar talla", dueOn, ...extra });
+const find = async (id: string) => (await listOpportunities(a)).find(r => r.id === id)!;
+
+it("programa dos piezas del mismo contacto con fechas propias, reprograma y conserva el historial", async () => {
+  const [first, second] = await authorized();
+  const today = dayKey(), later = dayKey(new Date(), 7);
+  const requestKey = crypto.randomUUID();
+  expect((await plan(first, today, { requestKey })).status).toBe(200);
+  expect((await plan(first, today, { requestKey })).status).toBe(200);
+  expect((await plan(first, later, { requestKey })).status).toBe(409);
+  expect((await plan(second, later)).status).toBe(200);
+  expect((await find(first.id)).followUp).toEqual({ dueOn: today });
+  expect((await find(second.id)).followUp).toEqual({ dueOn: later });
+  expect(await db.followUp.count({ where: { businessId: a } })).toBe(2);
+  expect(await countDueFollowUps(db, a, today)).toBe(1);
+  expect(await countDueFollowUps(db, a, later)).toBe(2);
+  expect((await plan(await find(first.id), later)).status).toBe(200);
+  expect(await countDueFollowUps(db, a, today)).toBe(0);
+  expect((await plan(await find(first.id), undefined, { status: "Interesada", note: "Vendrá el sábado" })).status).toBe(200);
+  const attended = await find(first.id);
+  expect(attended).toMatchObject({ status: "Interesada", followUp: null });
+  expect(attended.events.filter(e => e.note.includes("Para el"))).toHaveLength(2);
+  expect((await find(second.id)).followUp).toEqual({ dueOn: later });
+});
+
+it("rechaza fechas ausentes, inválidas, pasadas o sin seguimiento y a otra tienda", async () => {
+  const [row] = await authorized();
+  for (const dueOn of [undefined, "", "2027-02-30", "27/12/2026"]) expect((await plan(row, dueOn)).status).toBe(422);
+  expect((await plan(row, dayKey(), { status: "Interesada" })).status).toBe(422);
+  expect((await plan(row, dayKey(new Date(), -1))).status).toBe(409);
+  expect((await plan(row, dayKey(new Date(), 366))).status).toBe(409);
+  auth.mockResolvedValue(user(b));
+  expect((await plan(row, dayKey())).status).toBe(403);
+  expect((await plan(row, dayKey(), { businessId: b })).status).toBe(409);
+  expect(await db.followUp.count({ where: { businessId: { in: [a, b] } } })).toBe(0);
+  auth.mockResolvedValue(user(a));
+  expect((await plan(row, dayKey())).status).toBe(200);
+  expect(await countDueFollowUps(db, b, dayKey())).toBe(0);
+});
+
+it("dos programaciones simultáneas dejan una fecha y un evento", async () => {
+  const [row] = await authorized();
+  const days = [dayKey(), dayKey(new Date(), 1)];
+  const responses = await Promise.all(days.map(day => plan(row, day)));
+  expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+  const current = await find(row.id);
+  expect(current.followUp?.dueOn).toBe(days[responses.findIndex(r => r.ok)]);
+  expect(current.events.filter(e => e.status === "Seguimiento pendiente")).toHaveLength(1);
+});
+
+it.each(["baja", "apartado", "venta", "cierre"])("retira la fecha por %s y solo donde corresponde", async reason => {
+  const [first, second] = await authorized();
+  for (const row of [first, second]) expect((await plan(row, dayKey())).status).toBe(200);
+  const row = await find(first.id);
+  if (reason === "baja") expect((await send({ action: "consent", customerId: row.customerId, purpose: "Seguimiento",
+    granted: false, source: "Teléfono", previousId: row.customer.consents[0].id })).status).toBe(200);
+  if (reason === "apartado") {
+    const version = await movement(opening);
+    await movement({ action: "cancel", version, refunded: true });
+  }
+  if (reason === "venta") await registerSale(db, { businessId: a, productId: one, amountCents: 35025 });
+  if (reason === "cierre") expect((await plan(row, undefined, { status: "Perdida", note: "Otra talla" })).status).toBe(200);
+  expect(await find(first.id)).toMatchObject({ followUp: null, nextAction: null });
+  expect((await find(second.id)).followUp).toEqual(reason === "baja" ? null : { dueOn: dayKey() });
+  expect(await countDueFollowUps(db, a, dayKey())).toBe(reason === "baja" ? 0 : 1);
 });

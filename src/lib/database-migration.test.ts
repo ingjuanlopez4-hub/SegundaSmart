@@ -489,7 +489,7 @@ it("agrega el CRM a una tienda con ventas y repite ambos ejecutores sin cambiar 
   await legacyFixture();
   await migrateWithClient(client);
   const before = await sales();
-  await client.executeMultiple("DROP TABLE ReservationLink; DROP TABLE CustomerConsent; DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
+  await client.executeMultiple("DROP TABLE FollowUp; DROP TABLE ReservationLink; DROP TABLE CustomerConsent; DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
   expect(await ensureReservations(client)).toEqual({ changed: true });
   await client.execute("INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz')");
   expect(await ensureReservations(client)).toEqual({ changed: false });
@@ -534,5 +534,28 @@ it("agrega vínculos sin atribuir apartados existentes ni modificar saldos", asy
     { productId: "otra", holder: "Luz", paidCents: 200, version: "v" },
   ]);
   expect(await sales()).toEqual(before);
+  expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
+});
+
+it("agrega la agenda sin inventar fechas a pendientes existentes ni cambiar ventas", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  await client.executeMultiple(`
+    DROP TABLE FollowUp;
+    INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz');
+    INSERT INTO Opportunity (id, businessId, customerId, productId, origin, amountCents, status, owner, nextAction, updatedAt)
+      VALUES ('o','b','c','pieza','Mostrador',4567,'Seguimiento pendiente','Ana','Llamar',CURRENT_TIMESTAMP);
+  `);
+  const before = [await sales(), (await client.execute("SELECT * FROM Opportunity")).rows];
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  expect(await ensureReservations(client)).toEqual({ changed: false });
+  expect(await migrateWithClient(client)).toEqual({ changed: false });
+  expect((await client.execute("SELECT * FROM FollowUp")).rows).toEqual([]);
+  expect([await sales(), (await client.execute("SELECT * FROM Opportunity")).rows]).toEqual(before);
+  await expect(client.execute("INSERT INTO FollowUp VALUES ('b','o','mañana')")).rejects.toThrow(/CHECK/);
+  await expect(client.execute("INSERT INTO FollowUp VALUES ('otro','o','2026-12-30')")).rejects.toThrow(/FOREIGN KEY/);
+  await client.execute("INSERT INTO FollowUp VALUES ('b','o','2026-12-30')");
+  await client.execute("DELETE FROM Opportunity WHERE id='o'");
+  expect((await client.execute("SELECT * FROM FollowUp")).rows).toEqual([]);
   expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
 });

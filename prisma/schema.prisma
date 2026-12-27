@@ -234,6 +234,7 @@ model Opportunity {
   updatedAt   DateTime @updatedAt
   events      ContactEvent[]
   reservationLinks ReservationLink[]
+  followUp    FollowUp?
 
   @@unique([businessId, productId, id])
 
@@ -241,6 +242,18 @@ model Opportunity {
   @@unique([businessId, id])
   @@unique([businessId, productId, saleId])
   @@index([businessId, updatedAt])
+}
+
+/// Fecha interna de un seguimiento pendiente. Existe solo mientras está vigente.
+model FollowUp {
+  businessId    String
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [businessId, opportunityId], references: [businessId, id], onDelete: Cascade)
+  /// Día del calendario de Hermosillo, AAAA-MM-DD.
+  dueOn         String
+
+  @@id([businessId, opportunityId])
+  @@index([businessId, dueOn])
 }
 
 model ContactEvent {

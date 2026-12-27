@@ -16,10 +16,18 @@ export const crmInput = z.discriminatedUnion("action", [
     phone: z.string().max(30).transform(mexicoPhone).pipe(z.string().min(1, "Usa un teléfono mexicano de 10 dígitos")),
     origin: z.enum(channels), note }).strict(),
   z.object({ ...common, action: z.literal("update"), id: z.string().cuid(),
-    version: z.string().datetime(), status: z.enum(stages), note }).strict(),
+    version: z.string().datetime(), status: z.enum(stages), note,
+    dueOn: z.string().date("Elige una fecha válida").optional() }).strict(),
   z.object({ ...common, action: z.literal("linkReservation"), id: z.string().cuid(), version: z.string().uuid() }).strict(),
   z.object({ ...common, action: z.literal("link"), id: z.string().cuid(), saleId: z.string().min(1).max(128) }).strict(),
-]);
+]).superRefine((input, context) => {
+  if (input.action !== "update") return;
+  if (input.status === "Seguimiento pendiente" ? !input.dueOn : input.dueOn !== undefined)
+    context.addIssue({ code: "custom", path: ["dueOn"], message: input.dueOn
+      ? "La fecha solo aplica a un seguimiento pendiente" : "Elige la fecha del seguimiento" });
+});
+/** Plazo máximo para programar un seguimiento. */
+export const maxFollowUpDays = 365;
 
 export function closed(status: string) {
   return ["Perdida", "Cancelada", "Ganada"].includes(status);

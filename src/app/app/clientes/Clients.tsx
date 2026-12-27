@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import { createContext, useContext, useRef, useState, type FormEvent } from "react";
 import { PrivateAmount } from "@/components/PrivateAmount";
-import { channels, closed, crmInput, purposes, stages } from "@/lib/crm-input";
+import { groupAgenda, lastContact } from "@/lib/agenda";
+import { channels, closed, crmInput, maxFollowUpDays, purposes, stages } from "@/lib/crm-input";
 import type { listOpportunities } from "@/lib/crm";
 import { formatMoney } from "@/lib/money";
-import { reportZone } from "@/lib/report-day";
+import { dayKey, formatDay, reportZone } from "@/lib/report-day";
 import { newRequestKey } from "@/lib/request-key";
 
 type Row = Awaited<ReturnType<typeof listOpportunities>>[number];
@@ -118,6 +120,24 @@ function Permissions({ row }: { row: Row }) {
   </details>;
 }
 
+function Agenda({ rows, today, onOpen }: { rows: Row[]; today: string; onOpen: (id: string) => void }) {
+  const groups = groupAgenda(rows.filter(row => state(row) === "Seguimiento pendiente"), today);
+  return <section id="agenda" className="panel stack" aria-labelledby="titulo-agenda">
+    <h2 id="titulo-agenda">Agenda</h2>
+    {groups.length ? groups.map(({ title, rows }) => <div key={title}>
+      <h3>{title} ({rows.length})</h3>
+      <ul className="crm-agenda">{rows.map(row => <li key={row.id}>
+        <div><strong>{row.customer.name}</strong> · {row.product.name}
+          <p>{row.nextAction}</p>
+          {row.followUp && <small>{formatDay(row.followUp.dueOn)}</small>}</div>
+        <button type="button" className="button secondary" onClick={() => onOpen(row.id)}
+          aria-label={"Atender a " + row.customer.name + ", " + row.product.name}>Atender</button>
+      </li>)}</ul>
+    </div>) : <p className="muted">Sin seguimientos programados. Con el permiso del cliente, elige Seguimiento pendiente en Contacto e historial.</p>}
+    <small>Recordatorio interno. No se envían mensajes.</small>
+  </section>;
+}
+
 function ContactForm({ businessId, row, products }: { businessId: string; row?: Row; products?: Piece[] }) {
   const [status, setStatus] = useState(row?.status ?? "Nueva");
   const sale = row?.product.sale;
@@ -147,6 +167,8 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
       </label> : sale ? <label><input type="checkbox" required /> Confirmo que {row.customer.name} compró esta pieza por <PrivateAmount>{formatMoney(sale.amountCents)}</PrivateAmount>. Vincular no genera otro cobro.</label> : <>
         {row && <label className="field">Estado<select name="status" value={status} onChange={e => setStatus(e.target.value)}>
           {stages.map(s => <option key={s} disabled={s === "Seguimiento pendiente" && !allowed}>{s}</option>)}</select>{!allowed && <small>Para dar seguimiento, registra el permiso del cliente.</small>}</label>}
+        {status === "Seguimiento pendiente" && <label className="field">Fecha del seguimiento
+          <input name="dueOn" type="date" required min={dayKey()} max={dayKey(new Date(), maxFollowUpDays)} defaultValue={row?.followUp?.dueOn} /></label>}
         <label className="field">{closed(status) ? "Motivo de cierre" : "Próxima acción"}
           <input name="note" required minLength={2} maxLength={160} /></label>
       </>}
@@ -156,7 +178,7 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
   </form>;
 }
 
-export function Clients({ businessId, rows: initialRows, products }: { businessId: string; rows: Row[]; products: Piece[] }) {
+export function Clients({ businessId, rows: initialRows, products, today }: { businessId: string; rows: Row[]; products: Piece[]; today: string }) {
   const [rows, setRows] = useState(initialRows);
   function applyChanges(changed: Row[]) {
     setRows(current => {
@@ -172,6 +194,15 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
   }
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
+  function openContact(id: string) {
+    // Un filtro activo podría ocultar la ficha elegida en la agenda.
+    flushSync(() => { setQuery(""); setFilter(""); });
+    const details = document.getElementById("contacto-" + id) as HTMLDetailsElement | null;
+    if (!details) return;
+    details.open = true;
+    details.querySelector("summary")?.focus({ preventScroll: true });
+    details.scrollIntoView({ block: "start" });
+  }
   const term = query.trim().toLowerCase();
   const matches = rows.filter(row => (!filter || state(row) === filter) &&
     ([row.customer.name, row.product.name, row.product.reference].some(value => value.toLowerCase().includes(term)) ||
@@ -182,6 +213,7 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
       {products.length ? <ContactForm businessId={businessId} products={products} /> :
         <Link className="button" href="/app/productos/nuevo">Agregar una pieza disponible</Link>}
     </details>
+    {rows.length > 0 && <Agenda rows={rows} today={today} onOpen={openContact} />}
     {rows.length > 0 && <div className="crm-fields">
       <label className="field">Buscar<input type="search" placeholder="Nombre, teléfono o pieza" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <label className="field">Filtrar por estado<select value={filter} onChange={e => setFilter(e.target.value)}>
@@ -201,12 +233,12 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
         <div>
           <p>{row.product.name} · {row.product.reference}</p>
           <p>Importe inicial · <PrivateAmount>{formatMoney(row.amountCents)}</PrivateAmount> MXN</p>
-          <p className="muted">{row.origin} · {date.format(row.updatedAt)} · {row.owner}</p>
+          <p className="muted">{row.origin} · Último contacto {date.format(lastContact(row))} · {row.owner}</p>
         </div>
-        {available && row.nextAction && stage !== "Seguimiento bloqueado" && <p><strong>Próxima acción</strong> · {row.nextAction}</p>}
+        {available && row.nextAction && stage !== "Seguimiento bloqueado" && <p><strong>Próxima acción</strong> · {row.nextAction}{row.followUp && <> · {formatDay(row.followUp.dueOn)}</>}</p>}
         {row.lossReason && <p>Motivo · {row.lossReason}</p>}
         <Permissions row={row} />
-        <details>
+        <details id={"contacto-" + row.id}>
           <summary>Contacto e historial ({row.events.length})</summary>
           <p>{row.customer.phone} · Atención humana</p>
           <ol>{row.events.map(e => <li key={e.requestKey}>

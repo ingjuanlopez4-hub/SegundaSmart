@@ -1,4 +1,4 @@
-import { stopProductFollowUps } from "./follow-ups";
+import { stopFollowUps } from "./follow-ups";
 import { saleReceiptId } from "./sale-receipt";
 import { Prisma, PrismaClient } from "@prisma/client";
 
@@ -44,7 +44,7 @@ export async function sellAvailable(
   });
   if (claimed.count !== 1)
     throw new ProductAlreadySoldError("El producto ya fue vendido o no existe");
-  await stopProductFollowUps(tx, input.businessId, input.productId);
+  await stopFollowUps(tx, input.businessId, { productId: input.productId });
   return tx.sale.create({
     data: {
       id,

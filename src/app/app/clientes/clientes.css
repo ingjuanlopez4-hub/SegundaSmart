@@ -12,3 +12,8 @@
 @media (min-width: 640px) {
   .crm-fields { grid-template-columns: 1fr 1fr; }
 }
+.crm-agenda { list-style: none; padding: 0; margin: 0; }
+.crm-agenda li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.crm-agenda p { margin: 0; }
+.crm-agenda .button { flex-shrink: 0; }
+.crm details, #agenda { scroll-margin-top: 6rem; }

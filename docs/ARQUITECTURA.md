@@ -12,11 +12,15 @@ CustomerConsent guarda una fila por decisión con clave compuesta de negocio y c
 
 La baja de Seguimiento cambia los pendientes a Contactada y borra su próxima acción en la misma transacción. Los eventos anteriores se conservan. Los pendientes heredados se muestran bloqueados y se retiran al registrar la primera decisión. Promociones es independiente. El futuro trabajador deberá volver a consultar requireConsent antes de despachar y validar canal, plantilla, oportunidad, disponibilidad y control humano. El CRM actual solo cambia estados manuales.
 
+### Agenda interna
+
+FollowUp guarda la fecha vigente de una oportunidad con clave compuesta de negocio y oportunidad. dueOn es un día de Hermosillo en texto AAAA-MM-DD, sin hora, para no desplazarlo entre zonas. La fila existe solo mientras el seguimiento está vigente. recordContact vuelve a comprobar permiso, versión, disponibilidad y plazo dentro de la transacción. stopFollowUps retira estado y fecha en la misma transacción de la baja, el apartado, la cancelación o la venta. El evento conserva la fecha acordada en su nota. FollowUp no es una cola y ningún proceso la despacha.
+
 ## Límites previstos
 
 - Extraer OpenAI detrás de un proveedor de texto validado y mantener las reglas de precio y disponibilidad fuera del modelo. photo-storage ya separa disco y Blob.
 - Separar la recepción de Meta de la mensajería de salida. WebhookEvent deduplica eventos. Conversation y Message conservan el historial, el canal deberá respetar CustomerConsent. WaitingList representa demanda sin pieza.
-- FollowUp y AutomationRule producen OutboxJob. Un proceso programado reclama por versión y vencimiento, registra AutomationRun y reconcilia resultados inciertos. No usar memoria del proceso serverless como cola.
+- FollowUp, hoy un recordatorio interno, y AutomationRule producirán OutboxJob. Un proceso programado reclama por versión y vencimiento, registra AutomationRun y reconcilia resultados inciertos. No usar memoria del proceso serverless como cola.
 - AIInteraction e Intervention identifican la ayuda prestada. RevenueAttribution reparte una sola venta neta entre intervenciones según BusinessSettings. AuditLog registra decisiones sensibles sin copiar conversaciones completas.
 - El proveedor de pagos informa estados comprobados. Solo el dominio de caja decide si corresponde una venta o un cobro. Ver DECISIONES.md.
 
