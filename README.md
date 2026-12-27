@@ -575,7 +575,7 @@ Antes de aplicar `20261227020000_reservation_link`, respalda base y fotos y ensa
 
 ### Agenda de seguimientos
 
-Con el permiso de Seguimiento vigente, abre **Contacto e historial**, elige **Seguimiento pendiente** e indica la fecha y la próxima acción. La fecha es obligatoria, va de hoy a los siguientes 12 meses y usa el calendario de Hermosillo. **Agenda** agrupa los pendientes en Vencidos, Hoy, Próximos y Sin fecha. Sin fecha reúne los registrados antes de esta versión. **Atender** abre la ficha aunque un filtro la oculte. Para reprogramar guarda otra fecha. Para terminar elige otro estado. El historial conserva las fechas acordadas. El Resumen avisa cuando hay seguimientos para hoy o vencidos.
+Con el permiso de Seguimiento vigente, abre **Contacto e historial**, elige **Seguimiento pendiente** e indica la fecha y la próxima acción. La fecha es obligatoria, va de hoy a los siguientes 12 meses y usa el calendario de Hermosillo. **Agenda** agrupa los pendientes en Vencidos, Hoy, Próximos y Sin fecha. Sin fecha reúne los registrados antes de esta versión. **Atender** abre la ficha aunque un filtro la oculte. Para reprogramar guarda otra fecha. Para terminar elige otro estado. El historial conserva las fechas acordadas. **Clientes** está en el menú principal. El Resumen muestra siempre la agenda, con los tres seguimientos con fecha más urgentes. Al tocar uno se abre la ficha de ese cliente. Los pendientes sin fecha aparecen solo en Clientes.
 
 La baja del permiso retira todas las fechas de ese cliente en la tienda. Apartar, cancelar un apartado, vender o cerrar retira solo la fecha de esa pieza y nunca la restaura. La agenda es un recordatorio interno y no envía mensajes.
 

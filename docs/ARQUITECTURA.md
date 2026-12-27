@@ -14,7 +14,7 @@ La baja de Seguimiento cambia los pendientes a Contactada y borra su próxima ac
 
 ### Agenda interna
 
-FollowUp guarda la fecha vigente de una oportunidad con clave compuesta de negocio y oportunidad. dueOn es un día de Hermosillo en texto AAAA-MM-DD, sin hora, para no desplazarlo entre zonas. La fila existe solo mientras el seguimiento está vigente. recordContact vuelve a comprobar permiso, versión, disponibilidad y plazo dentro de la transacción. stopFollowUps retira estado y fecha en la misma transacción de la baja, el apartado, la cancelación o la venta. El evento conserva la fecha acordada en su nota. FollowUp no es una cola y ningún proceso la despacha.
+FollowUp guarda la fecha vigente de una oportunidad con clave compuesta de negocio y oportunidad. dueOn es un día de Hermosillo en texto AAAA-MM-DD, sin hora, para no desplazarlo entre zonas. La fila existe solo mientras el seguimiento está vigente. recordContact vuelve a comprobar permiso, versión, disponibilidad y plazo dentro de la transacción. stopFollowUps retira estado y fecha en la misma transacción de la baja, el apartado, la cancelación o la venta. El evento conserva la fecha acordada en su nota. FollowUp no es una cola y ningún proceso la despacha. AgendaSummary lee en el Resumen los más próximos con nextFollowUps y enlaza a /app/clientes#contacto-id, que Clients abre al montar.
 
 ### Preferencias
 

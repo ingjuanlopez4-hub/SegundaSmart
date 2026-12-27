@@ -6,8 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { getSalesMetrics } from "@/lib/sale-history";
-import { countDueFollowUps } from "@/lib/follow-ups";
-import { dayKey } from "@/lib/report-day";
+import { AgendaSummary } from "@/components/AgendaSummary";
 import { todayRange, todaySales } from "@/lib/monthly-report";
 import { AmountsToggle } from "@/components/AmountsToggle";
 import { PrivateAmount } from "@/components/PrivateAmount";
@@ -20,7 +19,7 @@ export const metadata = { title: "Resumen" };
 export default async function DashboardPage() {
   const user = await requireUser();
   const today = todayRange();
-  const [total, available, sold, metrics, recent, aged, daily, followUps] = await Promise.all([
+  const [total, available, sold, metrics, recent, aged, daily] = await Promise.all([
     db.product.count({ where: { businessId: user.businessId } }),
     db.product.count({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null } }),
     db.product.count({ where: { businessId: user.businessId, status: "SOLD" } }),
@@ -28,7 +27,6 @@ export default async function DashboardPage() {
     db.product.findMany({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null }, orderBy: { createdAt: "desc" }, take: 4 }),
     agedInventory(db, { businessId: user.businessId, businessSlug: user.business.slug, query: "" }, reviewDays, Date.now()).count(),
     todaySales(db, user.businessId, today),
-    countDueFollowUps(db, user.businessId, dayKey()),
   ]);
   return <main id="contenido" className="page dashboard-page">
     <header className="page-heading dashboard-heading">
@@ -38,10 +36,6 @@ export default async function DashboardPage() {
     {total === 0 && <FirstPiece action={<Link className="button intake-button" href="/app/productos/nuevo">Tomar foto de mi primera pieza</Link>} />}
     <div className="cluster"><Link className="button secondary" href="/app/clientes">Clientes y oportunidades</Link><Link className="button secondary" href="/app/resultados">Resultados</Link></div>
     <LinkedSales businessId={user.businessId} />
-    {followUps > 0 && <Link className="aging-summary" href="/app/clientes#agenda">
-      <span><strong>{followUps} {followUps === 1 ? "seguimiento" : "seguimientos"}</strong> para hoy o {followUps === 1 ? "vencido" : "vencidos"}</span>
-      <strong>Ver agenda →</strong>
-    </Link>}
     <div className="amounts-bar"><AmountsToggle /></div>
     <section className="today-summary" aria-labelledby="hoy">
       <div className="today-heading"><h2 id="hoy">Hoy</h2><span className="muted">{today.label}</span></div>
@@ -52,6 +46,7 @@ export default async function DashboardPage() {
       </dl> : <p className="muted">Aún no hay ventas hoy. <Link href="/app/ventas">Registrar una venta</Link></p>}
       <small className="muted">Ventas confirmadas hoy, hora de Hermosillo. Las pendientes sin conexión se suman al sincronizarse.</small>
     </section>
+    <AgendaSummary businessId={user.businessId} />
     <section className="ledger" aria-label="Estado del negocio · totales acumulados">
       <div><span>Piezas disponibles</span><strong>{available}</strong><Link href="/app/inventario?estado=disponibles">Ver inventario <span aria-hidden="true">↗</span></Link></div>
       <div><span>Piezas vendidas</span><strong>{sold}</strong><Link href="/app/inventario?estado=vendidas">Ver piezas vendidas <span aria-hidden="true">↗</span></Link></div>

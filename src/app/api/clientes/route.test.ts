@@ -1,4 +1,4 @@
-import { countDueFollowUps } from "@/lib/follow-ups";
+import { countDueFollowUps, countFollowUps, nextFollowUps } from "@/lib/follow-ups";
 import { dayKey } from "@/lib/report-day";
 import { POST as reserve } from "../apartados/route";
 import { getDeals, resultRange, summarize } from "@/lib/results";
@@ -281,6 +281,11 @@ it("programa dos piezas del mismo contacto con fechas propias, reprograma y cons
   expect(await db.followUp.count({ where: { businessId: a } })).toBe(2);
   expect(await countDueFollowUps(db, a, today)).toBe(1);
   expect(await countDueFollowUps(db, a, later)).toBe(2);
+  expect(await countFollowUps(db, a)).toBe(2);
+  expect((await nextFollowUps(db, a, 3)).map(row => row.opportunityId)).toEqual([first.id, second.id]);
+  expect(await nextFollowUps(db, a, 1)).toHaveLength(1);
+  expect(await nextFollowUps(db, b, 3)).toEqual([]);
+  expect(await countFollowUps(db, b)).toBe(0);
   expect((await plan(await find(first.id), later)).status).toBe(200);
   expect(await countDueFollowUps(db, a, today)).toBe(0);
   expect((await plan(await find(first.id), undefined, { status: "Interesada", note: "Vendrá el sábado" })).status).toBe(200);
@@ -330,6 +335,7 @@ it.each(["baja", "apartado", "venta", "cierre"])("retira la fecha por %s y solo 
   expect(await find(first.id)).toMatchObject({ followUp: null, nextAction: null });
   expect((await find(second.id)).followUp).toEqual(reason === "baja" ? null : { dueOn: dayKey() });
   expect(await countDueFollowUps(db, a, dayKey())).toBe(reason === "baja" ? 0 : 1);
+  expect((await nextFollowUps(db, a, 3)).map(row => row.opportunityId)).toEqual(reason === "baja" ? [] : [second.id]);
 });
 
 it("guarda una preferencia por categoría sin duplicar, conceder permiso ni cruzar tiendas", async () => {

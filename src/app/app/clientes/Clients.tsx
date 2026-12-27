@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { flushSync } from "react-dom";
-import { createContext, useContext, useRef, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { PrivateAmount } from "@/components/PrivateAmount";
 import { matchingPieces } from "@/lib/interests";
 import { groupAgenda, lastContact } from "@/lib/agenda";
@@ -120,6 +120,14 @@ function Permissions({ row }: { row: Row }) {
       </li>)}</ol> : <p>Sin decisiones registradas.</p>}
     </div>
   </details>;
+}
+
+function showContact(id: string) {
+  const details = document.getElementById("contacto-" + id) as HTMLDetailsElement | null;
+  if (!details) return;
+  details.open = true;
+  details.querySelector("summary")?.focus({ preventScroll: true });
+  details.scrollIntoView({ block: "start" });
 }
 
 function RemoveInterest({ row, category }: { row: Row; category: string }) {
@@ -246,12 +254,13 @@ export function Clients({ businessId, rows: initialRows, products, today, initia
   function openContact(id: string) {
     // Un filtro activo podría ocultar la ficha elegida en la agenda.
     flushSync(() => { setQuery(""); setFilter(""); });
-    const details = document.getElementById("contacto-" + id) as HTMLDetailsElement | null;
-    if (!details) return;
-    details.open = true;
-    details.querySelector("summary")?.focus({ preventScroll: true });
-    details.scrollIntoView({ block: "start" });
+    showContact(id);
   }
+  // Desde la agenda del Resumen se llega con #contacto-id y la ficha debe quedar abierta.
+  useEffect(() => {
+    const [, id] = window.location.hash.split("#contacto-");
+    if (id) showContact(id);
+  }, []);
   const term = query.trim().toLowerCase();
   const matches = rows.filter(row => (!filter || state(row) === filter) &&
     ([row.customer.name, row.product.name, row.product.reference].some(value => value.toLowerCase().includes(term)) ||
