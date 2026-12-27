@@ -1,0 +1,109 @@
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { db } from "../db";
+import { mexicoPhone } from "../phone";
+import { requestKey } from "../validation";
+import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
+import { simulatedAdapter } from "./simulated";
+
+export class MessagingConflict extends Error {}
+type Provider = "simulado" | "whatsapp";
+
+/** La integración real queda cerrada hasta implementarla con la documentación de Meta. */
+export function messagingAdapter(provider: Provider, environment: string | undefined = process.env.NODE_ENV): MessagingAdapter {
+  if (provider === "simulado" && environment !== "production") return simulatedAdapter();
+  throw new MessagingConflict("Este canal de mensajes no está disponible.");
+}
+
+/**
+ * Guarda un mensaje una sola vez por canal e identificador externo. El negocio
+ * sale del canal configurado. No crea clientes ni concede permisos.
+ */
+export async function receiveMessage(provider: Provider, input: InboundMessage) {
+  const message = inboundMessage.parse(input);
+  return db.$transaction(async tx => {
+    const channel = await tx.messagingChannel.findUnique({
+      where: { provider_externalId: { provider, externalId: message.channelExternalId } }, select: { id: true, businessId: true },
+    });
+    if (!channel) return "canal desconocido" as const;
+    const { id: channelId, businessId } = channel;
+    const { externalId, externalUserId, body } = message;
+    // Escribir primero toma el bloqueo de SQLite antes de buscar duplicados.
+    const conversation = await tx.conversation.upsert({
+      where: { channelId_externalUserId: { channelId, externalUserId } },
+      create: { businessId, channelId, externalUserId }, update: { externalUserId },
+    });
+    const key = { channelId, externalId };
+    if (await tx.message.findUnique({ where: { channelId_externalId: key }, select: { id: true } })) return "duplicado" as const;
+    // Un reloj adelantado no debe ampliar la ventana de atención.
+    const sentAt = new Date(Math.min(message.sentAt.getTime(), Date.now()));
+    await tx.message.create({ data: { ...key, businessId, conversationId: conversation.id,
+      direction: "entrante", status: "recibido", body, sentAt } });
+    // Los eventos pueden llegar en desorden: solo el más reciente actualiza el contacto.
+    if (!conversation.lastInboundAt || sentAt >= conversation.lastInboundAt) {
+      const phone = mexicoPhone(message.phone ?? "") || conversation.phone;
+      const customer = phone && !conversation.customerId
+        ? await tx.customer.findUnique({ where: { businessId_phone: { businessId, phone } }, select: { id: true } }) : null;
+      await tx.conversation.update({ where: { id: conversation.id }, data: {
+        lastInboundAt: sentAt, phone, name: message.name ?? conversation.name,
+        customerId: conversation.customerId ?? customer?.id,
+      } });
+    }
+    return "guardado" as const;
+  });
+}
+
+const replyInput = z.object({
+  conversationId: z.string().cuid(), requestKey,
+  body: z.string().trim().min(1, "Escribe un mensaje").max(4000),
+}).strict();
+export const serviceWindowMs = 24 * 60 * 60 * 1000;
+
+/**
+ * Respuesta manual. Se registra antes de llamar al proveedor. Repetir la clave
+ * devuelve el registro sin reenviar, incluso si el resultado fue incierto.
+ */
+export async function sendReply(user: { id: string; businessId: string }, input: z.input<typeof replyInput>,
+  adapterFor: (provider: Provider) => MessagingAdapter = messagingAdapter) {
+  const { conversationId, requestKey, body } = replyInput.parse(input);
+  const { businessId, id: actorId } = user;
+  const where = { businessId_requestKey: { businessId, requestKey } };
+  const replay = async (tx: Prisma.TransactionClient) => {
+    const prior = await tx.message.findUnique({ where });
+    if (prior && (prior.conversationId !== conversationId || prior.body !== body || prior.actorId !== actorId))
+      throw new MessagingConflict("La solicitud ya se usó con otros datos.");
+    return prior;
+  };
+  const prepared = await db.$transaction(async tx => {
+    const prior = await replay(tx);
+    if (prior) return { prior };
+    const conversation = await tx.conversation.findFirst({ where: { businessId, id: conversationId }, include: { channel: true } });
+    if (!conversation) throw new MessagingConflict("Conversación no disponible.");
+    const { channel, customerId, lastInboundAt, externalUserId } = conversation;
+    if (!channel.sendingEnabled) throw new MessagingConflict("Los envíos están desactivados en este canal.");
+    const now = new Date();
+    if (!lastInboundAt || now.getTime() - lastInboundAt.getTime() >= serviceWindowMs)
+      throw new MessagingConflict("Pasaron 24 horas desde el último mensaje del cliente.");
+    const consent = customerId ? await tx.customerConsent.findFirst({
+      where: { businessId, customerId, purpose: "Seguimiento" }, orderBy: { id: "desc" }, select: { granted: true },
+    }) : null;
+    if (consent?.granted === false) throw new MessagingConflict("El cliente solicitó la baja de seguimiento.");
+    const adapter = adapterFor(channel.provider as Provider);
+    const message = await tx.message.create({ data: { businessId, channelId: channel.id, conversationId, requestKey, actorId, body,
+      direction: "saliente", status: "pendiente", sentAt: now } });
+    return { message, adapter, channelExternalId: channel.externalId, externalUserId };
+  }).catch(async error => {
+    // Otra solicitud con la misma clave pudo ganar entre la lectura y la escritura.
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    const prior = await replay(db);
+    if (!prior) throw error;
+    return { prior };
+  });
+  if ("prior" in prepared) return prepared.prior!;
+  const { message, adapter, channelExternalId, externalUserId } = prepared;
+  const result = await adapter.send({ channelExternalId, externalUserId, body, requestKey })
+    .catch(() => ({ status: "incierto" as const }));
+  return db.message.update({ where: { id: message.id }, data: {
+    status: result.status, externalId: result.status === "aceptado" ? result.externalId : null,
+  } });
+}

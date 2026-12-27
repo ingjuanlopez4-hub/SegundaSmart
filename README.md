@@ -589,6 +589,10 @@ Para identificar al comprador, registra la venta en caja y vuelve a /app/cliente
 
 Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), [decisiones](docs/DECISIONES.md), [hoja de ruta](docs/ROADMAP.md) y [avance](PROGRESS.md).
 
+## Mensajería en desarrollo
+
+La base de mensajería se prueba con un simulador sin red y no tiene pantalla ni recibe mensajes reales. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. Mantén sendingEnabled en falso.
+
 ## Resultados de clientes
 
 En /app/resultados consulta hoy, semana desde lunes, mes, mes anterior o fechas inclusivas de Hermosillo. El indicador compacto de las tres vistas suma ventas del mes vinculadas de forma explícita. Es un subconjunto del total antes de reembolsos. El desglose muestra referencia, fecha, ID, precio y margen con costo conocido. Consulta /app/reporte para movimientos y devoluciones. El cálculo de ROI en src/lib/results.ts requiere un margen incremental independiente. La pantalla no sustituye ese dato con las ventas vinculadas.

@@ -20,10 +20,18 @@ FollowUp guarda la fecha vigente de una oportunidad con clave compuesta de negoc
 
 CustomerInterest usa una clave de negocio, cliente y categoría normalizada. Por eso repetir un guardado o un retiro deja el mismo resultado sin guardar claves de solicitud. El último guardado prevalece. src/lib/interests.ts compara categoría y precio sin IA. No se usa para enviar avisos y cualquier uso futuro deberá comprobar el permiso de la finalidad.
 
+### Mensajería
+
+src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce eventos ya verificados y envía. El simulador trabaja en memoria, sin red, y se rechaza con NODE_ENV=production. El proveedor real `whatsapp` está cerrado hasta implementarlo con la documentación de Meta. No hay ruta HTTP ni pantalla conectadas.
+
+MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. Si el teléfono coincide con un Customer de la misma tienda lo enlaza, sin crear clientes ni permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
+
+sendReply comprueba en transacción canal encendido, 24 horas desde el último mensaje entrante y ausencia de baja de Seguimiento, y registra el mensaje antes de llamar al proveedor. Un error del proveedor deja el resultado incierto. Repetir la clave nunca reenvía. Si el proceso se interrumpe queda pendiente y requiere conciliación.
+
 ## Límites previstos
 
 - Extraer OpenAI detrás de un proveedor de texto validado y mantener las reglas de precio y disponibilidad fuera del modelo. photo-storage ya separa disco y Blob.
-- Separar la recepción de Meta de la mensajería de salida. WebhookEvent deduplica eventos. Conversation y Message conservan el historial, el canal deberá respetar CustomerConsent. WaitingList representa demanda sin pieza.
+- Separar la recepción de Meta de la mensajería de salida. Message deduplica los mensajes. Falta decidir si los estados de entrega requieren WebhookEvent. WaitingList representa demanda sin pieza.
 - FollowUp, hoy un recordatorio interno, y AutomationRule producirán OutboxJob. Un proceso programado reclama por versión y vencimiento, registra AutomationRun y reconcilia resultados inciertos. No usar memoria del proceso serverless como cola.
 - AIInteraction e Intervention identifican la ayuda prestada. RevenueAttribution reparte una sola venta neta entre intervenciones según BusinessSettings. AuditLog registra decisiones sensibles sin copiar conversaciones completas.
 - El proveedor de pagos informa estados comprobados. Solo el dominio de caja decide si corresponde una venta o un cobro. Ver DECISIONES.md.

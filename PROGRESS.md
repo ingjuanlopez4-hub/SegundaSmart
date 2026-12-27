@@ -127,3 +127,14 @@
 - **Prueba móvil.** Chromium emulado a 360 × 800 con Next compilado y SQLite independiente, dos recorridos completos junto con la agenda, sin errores de consola ni desbordamiento.
 - **Límites.** Las coincidencias se calculan con las piezas cargadas al abrir la página. Las categorías son texto libre y dos nombres distintos no se relacionan. Sin Android físico, HTTPS externo, Turso ni Blob.
 - **Próxima tarea y aceptación.** Con F1-01 pendiente solo de conversaciones, seguir con F2-01. Verificar la documentación oficial vigente de Meta, definir la interfaz de mensajería y un adaptador simulado con Conversation y Message. Reproducir tres veces el mismo evento debe dejar un solo mensaje, aislado por tienda, con los envíos reales desactivados.
+
+### 27 de diciembre de 2026 · Fase 2 · F2-01 parcial
+
+- **Alcance.** Interfaz de mensajería, adaptador simulado y persistencia de conversaciones y mensajes. Sin cambios visibles para el vendedor, sin webhook y sin envíos reales.
+- **Archivos.** src/lib/messaging, prisma/schema.prisma, migración 20261227050000_messaging, scripts/database-migration.mjs, pruebas y documentación. Sin dependencias nuevas.
+- **Decisiones.** La persona se identifica con un ID opaco porque Meta puede omitir el teléfono. La baja de Seguimiento bloquea también las respuestas manuales, criterio conservador por revisar con el propietario.
+- **Comandos y resultados.** Node 22.24.0. Pasaron npm run lint, npm run typecheck, npm test (403/403 en 42 archivos), VERCEL=0 npm run build y git diff --check. Las pruebas de mensajería se repitieron cinco veces sin fallos.
+- **Pruebas.** Evento repetido tres veces a la vez, mismo ID en dos tiendas, canal desconocido, persona sin teléfono, desorden, reloj adelantado, envíos apagados, ventana vencida, baja, doble envío, proveedor caído y rechazo. Migración sobre datos existentes en ambos ejecutores.
+- **Bloqueo.** developers.facebook.com no es accesible desde este entorno. Solo se consultaron resúmenes de búsqueda de ese dominio (reintentos hasta siete días con posibles duplicados, firma HMAC-SHA256 en X-Hub-Signature-256, teléfono omitible). Leer las páginas completas antes de escribir el adaptador real.
+- **Límites.** Los mensajes pendientes o inciertos no se concilian todavía. Sin estados de entrega. Sin flujo móvil porque no hay pantalla.
+- **Próxima tarea y aceptación.** F2-02 con la documentación accesible, webhook con verificación de firma sobre los bytes originales. Una firma inválida no debe modificar nada. Si continúa el bloqueo, avanzar con la bandeja de F2-03 sobre los datos guardados.

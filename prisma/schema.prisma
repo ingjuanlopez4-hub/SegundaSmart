@@ -9,6 +9,7 @@ datasource db {
 }
 
 model Business {
+  messagingChannels MessagingChannel[]
   customers Customer[]
   bales Bale[]
   id        String    @id @default(cuid())
@@ -201,6 +202,7 @@ model ProductRequest {
 }
 
 model Customer {
+  conversations Conversation[]
   interests CustomerInterest[]
   consents CustomerConsent[]
   id            String @id @default(cuid())
@@ -304,4 +306,61 @@ model CustomerConsent {
 
   @@unique([businessId, requestKey])
   @@index([businessId, customerId, purpose, id])
+}
+
+/// Canal de un proveedor. externalId pertenece a un solo negocio.
+model MessagingChannel {
+  id             String   @id @default(cuid())
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  provider       String
+  externalId     String
+  /// Los envíos permanecen apagados hasta activarlos de forma explícita.
+  sendingEnabled Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  conversations  Conversation[]
+
+  @@unique([provider, externalId])
+  @@unique([businessId, id])
+}
+
+model Conversation {
+  id             String    @id @default(cuid())
+  businessId     String
+  channelId      String
+  channel        MessagingChannel @relation(fields: [businessId, channelId], references: [businessId, id], onDelete: Cascade)
+  /// Identificador opaco del proveedor. El teléfono puede faltar.
+  externalUserId String
+  customerId     String?
+  customer       Customer? @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Cascade)
+  name           String?
+  phone          String?
+  lastInboundAt  DateTime?
+  createdAt      DateTime  @default(now())
+  messages       Message[]
+
+  @@unique([channelId, externalUserId])
+  @@unique([businessId, channelId, id])
+  @@index([businessId, lastInboundAt])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  businessId     String
+  channelId      String
+  conversationId String
+  conversation   Conversation @relation(fields: [businessId, channelId, conversationId], references: [businessId, channelId, id], onDelete: Cascade)
+  direction      String
+  status         String
+  externalId     String?
+  requestKey     String?
+  actorId        String?
+  /// Nulo si el mensaje recibido no es de texto.
+  body           String?
+  sentAt         DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([channelId, externalId])
+  @@unique([businessId, requestKey])
+  @@index([conversationId, sentAt])
 }
