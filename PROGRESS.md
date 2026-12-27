@@ -199,3 +199,13 @@
 - **Fallo conocido.** Un toque en el menú a veces no navega por el mismo defecto de Next 15.5. Ocurrió en 3 de 160 toques y el segundo funcionó. Ya sucedía antes de este cambio, con 5 de 72 en la copia anterior con Next 15.5.31. La agenda usa enlaces nativos y respondió en 64 de 64.
 - **Límites.** Sin Android físico.
 - **Próxima tarea y aceptación.** Corregir el toque sin respuesta del menú sin recargar formularios a medias ni perder ventas pendientes.
+
+### 27 de diciembre de 2026 · Toques del menú sin respuesta
+
+- **Cambio observable.** Los accesos del menú abren al primer toque.
+- **Causa.** La respuesta llegaba en milisegundos, pero React dejaba la navegación suspendida sin aviso para retomarla. Se comprobó leyendo sus tareas pendientes en los casos atascados.
+- **Implementación.** NavigationWake en el layout raíz despierta la navegación tras cada interacción. Cubre todas las páginas. Sin migración ni dependencias.
+- **Medición.** Compilación de producción y Chromium emulado a 360 × 800, con y sin CPU frenada cuatro veces. Pasó de 17 fallos en 180 toques a 0 en 320, sin recargas completas. La prueba es más exigente que la anterior, que dio 3 en 160.
+- **Regresión.** El texto y el foco de un formulario se conservan. Una respuesta retrasada 6 segundos abre con una sola solicitud. Atrás funcionó en 10 de 10. Registro, sesión, negocio, alta, edición, costo y venta, 10 de 10 cada uno.
+- **Comandos y resultados.** Pasaron npm run lint, npm run typecheck, npm test (440/440 en 46 archivos), VERCEL=0 npm run build y git diff --check.
+- **Límites.** Sin Android físico. Las mediciones son un guion local, no una prueba automática del repositorio. Una respuesta que tarde más de 15 segundos puede necesitar otro toque.
