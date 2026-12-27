@@ -1,0 +1,14 @@
+.crm { max-width: 52rem; margin-inline: auto; overflow-wrap: anywhere; }
+.crm header { justify-content: space-between; }
+.crm fieldset { padding: 0; margin: 0; border: 0; }
+.crm *, .crm fieldset { min-width: 0; }
+.crm summary { cursor: pointer; color: var(--archive); font-weight: 700; padding-block: .8rem; }
+.crm details[open] summary { margin-bottom: .7rem; }
+.crm .crm-new { padding-block: .45rem; border-color: var(--archive); }
+.crm .crm-new[open] { padding-bottom: 1.2rem; }
+.crm-fields { display: grid; gap: 1rem; }
+.crm li { margin-block: .75rem; }
+.crm input, .crm select { font-size: 1rem; }
+@media (min-width: 640px) {
+  .crm-fields { grid-template-columns: 1fr 1fr; }
+}

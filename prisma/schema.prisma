@@ -9,6 +9,7 @@ datasource db {
 }
 
 model Business {
+  customers Customer[]
   bales Bale[]
   id        String    @id @default(cuid())
   name      String
@@ -65,6 +66,8 @@ enum ProductStatus {
 }
 
 model Product {
+  opportunities Opportunity[]
+  @@unique([businessId, id])
   baleItem BaleItem?
   id             String        @id @default(cuid())
   businessId     String
@@ -95,6 +98,8 @@ model Product {
 }
 
 model Sale {
+  opportunity Opportunity?
+  @@unique([businessId, productId, id])
   movements SaleMovement[]
   id         String   @id @default(cuid())
   businessId String
@@ -184,4 +189,59 @@ model ProductRequest {
   createdAt   DateTime @default(now())
 
   @@id([businessId, requestKey])
+}
+
+model Customer {
+  id            String @id @default(cuid())
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name          String
+  phone         String
+  createdAt     DateTime @default(now())
+  lastContactAt DateTime @default(now())
+  opportunities Opportunity[]
+
+  @@unique([businessId, phone])
+  @@unique([businessId, id])
+}
+
+model Opportunity {
+  id          String @id @default(cuid())
+  businessId  String
+  customerId  String
+  customer    Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Cascade)
+  productId   String
+  product     Product @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Cascade)
+  saleId      String? @unique
+  sale        Sale? @relation(fields: [businessId, productId, saleId], references: [businessId, productId, id], onDelete: Restrict)
+  origin      String
+  amountCents Int
+  status      String
+  owner       String
+  nextAction  String?
+  lossReason  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  events      ContactEvent[]
+
+  @@unique([businessId, customerId, productId])
+  @@unique([businessId, id])
+  @@unique([businessId, productId, saleId])
+  @@index([businessId, updatedAt])
+}
+
+model ContactEvent {
+  businessId    String
+  requestKey    String
+  fingerprint   String
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [businessId, opportunityId], references: [businessId, id], onDelete: Cascade)
+  actorId       String
+  owner         String
+  status        String
+  note          String
+  createdAt     DateTime @default(now())
+
+  @@id([businessId, requestKey])
+  @@index([businessId, opportunityId, createdAt])
 }

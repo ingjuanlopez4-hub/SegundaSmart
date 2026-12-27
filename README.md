@@ -556,3 +556,30 @@ En **Ventas → Cobros pendientes** se muestran las ventas del negocio con saldo
 Se suman los cobros confirmados de venta y paca, y los abonos de apartado descontando cancelaciones. Los reembolsos posteriores a la venta se informan por separado en el reporte y no reabren la deuda. El medio declarado al vender no acredita un pago. Comprueba los recibos históricos antes de solicitar dinero.
 
 Abre **Ver movimientos** para registrar un cobro parcial o total. La propuesta de importe para venta directa usa el saldo por confirmar. Las piezas de paca se gestionan desde el enlace a su paca. Al cubrir el saldo la venta sale de la lista y permanece en el historial. El filtro usa `/app/ventas?saldo=pendiente#historial` y no requiere migración.
+
+## Clientes y oportunidades
+
+En desarrollo local genera el cliente con `npm run db:generate` y aplica el esquema con `npm run db:push` después de comprobar que DATABASE_URL en .env apunta a tu SQLite local. Para una base existente conserva un respaldo de datos y fotos. La migración 20261227000000_crm agrega Customer, Opportunity, ContactEvent e índices. Para volver al código anterior se pueden conservar las tablas nuevas sin borrarlas.
+
+En /app abre **Clientes y oportunidades** y elige **Nueva consulta**. Selecciona una pieza disponible e indica nombre, teléfono mexicano, canal y siguiente acción. Repetir el número con o sin +52 agrupa consultas dentro de la tienda. El responsable es la persona que registra el contacto. Busca por teléfono, nombre o referencia. Desde **Contacto e historial** registra avances o el motivo de cierre. Una pieza apartada pausa la atención de todos sus interesados. El registro no otorga permiso para enviar mensajes.
+
+Para identificar al comprador, registra la venta en caja y vuelve a /app/clientes. Abre el historial del comprador correcto y confirma el vínculo con la venta. Esta acción es única, sin edición en esta versión. No genera ingresos adicionales ni atribuye la operación a IA. Los datos de /demo siguen separados. Usa datos sintéticos para las pruebas del piloto.
+
+Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), [decisiones](docs/DECISIONES.md), [hoja de ruta](docs/ROADMAP.md) y [avance](PROGRESS.md).
+
+## Resultados de clientes
+
+En /app/resultados consulta hoy, semana desde lunes, mes, mes anterior o fechas inclusivas de Hermosillo. El indicador compacto de las tres vistas suma ventas del mes vinculadas de forma explícita. Es un subconjunto del total antes de reembolsos. El desglose muestra referencia, fecha, ID, precio y margen con costo conocido. Consulta /app/reporte para movimientos y devoluciones. El cálculo de ROI en src/lib/results.ts requiere un margen incremental independiente. La pantalla no sustituye ese dato con las ventas vinculadas.
+
+Para repetir las comprobaciones sin restablecer bases, usa una copia limpia sin credenciales externas, con prisma/test.db reservado solo para pruebas. Vitest borra filas en esa base.
+
+```bash
+npm ci --no-audit --no-fund
+export DATABASE_URL=file:./test.db APP_URL=http://localhost:3000 VERCEL=0
+npm run db:generate
+node scripts/migrate-database.mjs
+npm run lint
+npm run typecheck
+node_modules/.bin/vitest run
+npm run build
+```
