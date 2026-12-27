@@ -203,6 +203,8 @@ Desde una pantalla de ventas ya cargada, cada confirmación se guarda primero en
 
 Al abrir la app con la misma cuenta y negocio, recuperar el foco o la conexión, o cada 30 segundos con la app visible, se reintenta la sincronización. También se puede pulsar «Reintentar ahora». Si cerraste la app, vuelve a abrirla con conexión. No se descargan pantallas para uso sin red. Los apartados, abonos y altas de inventario requieren conexión.
 
+Tras confirmar una venta la página se actualiza sola. Si en cinco segundos no llegan los datos nuevos, aparece «Actualizar página», que recarga cuando tú lo decidas para no borrar lo que estés escribiendo.
+
 La fecha de venta es la de confirmación del servidor. Hasta entonces, el historial, el catálogo y otros dispositivos no reflejan el pendiente. La API verifica la sesión y deriva el ID de la venta del negocio y del UUID de operación. La bandeja solo elimina una venta confirmada cuando recibe el ID de comprobante que corresponde al negocio y a la operación. Si falta o es distinto, conserva el pendiente. Usa «Reintentar ahora» con la misma cuenta y negocio. El reintento conserva la pieza, el importe y el medio de pago para recuperar el mismo comprobante. Una pieza ya vendida o apartada genera un aviso persistente que requiere revisión. No se necesitan migraciones.
 
 Para verificar en una tienda de prueba, carga Ventas, desconecta la red, registra una pieza y cierra la pestaña. Al volver con red debe aparecer una sola venta. Repite con otra pieza y véndela desde otro dispositivo antes de reconectar. Comprueba que se conserva el importe de la primera venta confirmada y que aparece el aviso de conflicto.

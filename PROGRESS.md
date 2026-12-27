@@ -180,3 +180,12 @@
 - **Fallo corregido.** Con router.refresh() la respuesta enviada no apareció en 9 de 19 casos y el vendedor podía repetirla. Con recarga completa apareció en 20 de 20.
 - **Límites.** Sin cuenta real de Meta. Solo texto. Un único permiso para todos los números del servidor. Quien pidió la baja sigue bloqueado aunque escriba, pendiente de decisión del propietario. Otras pantallas con router.refresh() no se midieron.
 - **Próxima tarea y aceptación.** Recibir y contestar con el número de prueba de Meta en un entorno autorizado, y medir las pantallas restantes con router.refresh().
+
+### 27 de diciembre de 2026 · Pantallas que no se actualizaban al guardar
+
+- **Cambio observable.** Cambiar de negocio, completar un costo, registrar una venta y actualizar mensajes muestran siempre los datos guardados. Los datos ya se guardaban bien, fallaba solo la pantalla.
+- **Causa.** La respuesta de router.refresh() quedaba preparada y sin aplicar. Se confirmó inspeccionando React. Repetir la actualización o navegar a la misma dirección no la desbloqueaba, un render de esa zona sí. Next 15.5.31, probado en una copia, no lo corrige.
+- **Implementación.** Recarga completa en BusinessForm, CostCompletion y RefreshMessages, que pide confirmación si hay una respuesta escrita. SaleSync detecta la llegada de datos con renderedAt y ofrece recargar si no llegan. Sin migración ni dependencias.
+- **Medición.** Compilación de producción, Chromium emulado a 360 × 800 y datos sintéticos. Negocios pasó de 3 de 10 a 15 de 15, costo de 6 de 10 a 15 de 15 y ventas de 8 de 10 a 30 de 30. Actualizar mensajes terminó en 40 de 40. Con red retrasada el aviso apareció y funcionó en 3 de 3. Registro, sesión, alta y edición de piezas no fallaron en 35 repeticiones cada uno y no se cambiaron.
+- **Comandos y resultados.** Pasaron npm run lint, npm run typecheck, npm test (440/440 en 46 archivos), VERCEL=0 npm run build y git diff --check.
+- **Límites.** Sin Android físico. Las mediciones son un guion local, no una prueba automática del repositorio.

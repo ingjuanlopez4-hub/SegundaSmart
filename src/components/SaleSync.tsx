@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { deliverSale, enqueue, listSales, removeSale, type QueuedSale, type SaleDraft } from "@/lib/sale-outbox";
 
 const Sales = createContext<{
@@ -17,10 +17,26 @@ export function useSales() {
   return value;
 }
 
-export function SaleSync({ userId, businessId, children }: {
-  userId: string; businessId: string; children: React.ReactNode;
+export function SaleSync({ userId, businessId, renderedAt, children }: {
+  userId: string; businessId: string;
+  /** Cambia solo cuando llegan datos nuevos del servidor. */
+  renderedAt: number;
+  children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const view = useRef({ renderedAt, pathname });
+  useEffect(() => { view.current = { renderedAt, pathname }; }, [renderedAt, pathname]);
+  // En Next 15.5 la respuesta de router.refresh() a veces queda lista sin mostrarse hasta otro render.
+  // Se provoca cada medio segundo. No se recarga la página sola: podría borrar un formulario a medias.
+  const [awaited, setAwaited] = useState<(typeof view.current & { checks: number }) | null>(null);
+  const missing = awaited?.renderedAt === renderedAt && awaited.pathname === pathname;
+  const outdated = missing && awaited.checks >= 10;
+  useEffect(() => {
+    if (!missing || outdated) return;
+    const timer = window.setTimeout(() => setAwaited(current => current && { ...current, checks: current.checks + 1 }), 500);
+    return () => window.clearTimeout(timer);
+  }, [awaited, missing, outdated]);
   const [rows, setRows] = useState<QueuedSale[]>([]);
   const [delivered, setDelivered] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
@@ -64,7 +80,10 @@ export function SaleSync({ userId, businessId, children }: {
           }
         }
         await reload();
-        if (refresh) router.refresh();
+        if (refresh) {
+          router.refresh();
+          setAwaited({ ...view.current, checks: 0 });
+        }
       } while (repeat.current);
     } catch {
       setNotice("No se pudo abrir el almacenamiento de ventas. Revisa los permisos del navegador.");
@@ -103,7 +122,7 @@ export function SaleSync({ userId, businessId, children }: {
 
   const pending = rows.filter(row => !row.issue);
   return <Sales.Provider value={{ rows, delivered, save }}>
-    {(rows.length > 0 || notice) && <section className="sale-sync stack" aria-label="Sincronización de ventas" aria-live="polite">
+    {(rows.length > 0 || notice || outdated) && <section className="sale-sync stack" aria-label="Sincronización de ventas" aria-live="polite">
       {pending.length > 0 && <>
         <strong>{busy ? "Sincronizando…" : "Ventas pendientes"} ({pending.length})</strong>
         <span>{pending.map(row => row.reference).join(", ")}</span>
@@ -118,6 +137,7 @@ export function SaleSync({ userId, businessId, children }: {
           catch { setNotice("No se pudo cerrar el aviso."); }
         }}>Entendido</button>
       </div>)}
+      {outdated && <div>Esta página aún no muestra los datos más recientes. <button className="button secondary" onClick={() => window.location.reload()}>Actualizar página</button></div>}
       {notice && <div>{notice} <button className="button secondary" onClick={() => setNotice("")}>Cerrar</button></div>}
     </section>}
     {children}
