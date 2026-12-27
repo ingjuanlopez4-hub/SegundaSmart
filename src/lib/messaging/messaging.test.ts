@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "../db";
 import { messagingAdapter, receiveMessage, sendReply, serviceWindowMs } from ".";
 import { simulatedAdapter } from "./simulated";
@@ -107,7 +107,9 @@ it.each<[string, () => SendResult]>([
 });
 
 it("cierra el proveedor real y el simulador en producción", () => {
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", " ");
   expect(() => messagingAdapter("whatsapp", "development")).toThrow("no está disponible");
+  vi.unstubAllEnvs();
   expect(() => messagingAdapter("simulado", "production")).toThrow("no está disponible");
   expect(messagingAdapter("simulado", "test")).toBeDefined();
 });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { receiveMessage } from "@/lib/messaging";
 import { getWhatsAppChannel, whatsappReady } from "@/lib/messaging/channel";
-import { DELETE, POST } from "./route";
+import { DELETE, PATCH, POST } from "./route";
 
 const auth = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth", () => ({ requireApiUser: auth }));
@@ -35,7 +35,7 @@ it("asocia con envíos apagados, repite sin duplicar y desde entonces recibe", a
   expect((await Promise.all([link(), link()])).map(r => r.status)).toEqual([200, 200]);
   expect((await link()).status).toBe(200);
   expect(await channels()).toMatchObject([{ businessId: a, provider: "whatsapp", externalId, sendingEnabled: false }]);
-  expect(await getWhatsAppChannel(a)).toEqual({ externalId, removable: true, lastInboundAt: null });
+  expect(await getWhatsAppChannel(a)).toEqual({ externalId, sendingEnabled: false, removable: true, lastInboundAt: null });
   expect(await getWhatsAppChannel(b)).toBeNull();
 });
 
@@ -97,4 +97,26 @@ it("quita un alta equivocada, nunca la ajena ni una con conversaciones", async (
   expect((await unlink()).status).toBe(409);
   expect(await db.message.count({ where: { businessId: a } })).toBe(1);
   expect(await getWhatsAppChannel(a)).toMatchObject({ removable: false, lastInboundAt: expect.any(Date) });
+});
+
+it("activa los envíos solo con permiso del servidor y siempre permite apagarlos", async () => {
+  await link();
+  const change = (sendingEnabled: unknown, extra: object = {}) => PATCH(new Request("http://localhost/api/mensajes/canal", { method: "PATCH",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ businessId: a, externalId, sendingEnabled, ...extra }) }));
+  const enabled = async () => (await channels())[0].sendingEnabled;
+  expect((await change(true)).status).toBe(409);
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "permiso");
+  expect((await change("sí")).status).toBe(422);
+  expect((await change(true, { externalId: other })).status).toBe(409);
+  asB();
+  expect((await change(true)).status).toBe(403);
+  expect((await change(true, { businessId: b })).status).toBe(409);
+  expect(await enabled()).toBe(false);
+  auth.mockResolvedValue({ id: "ana", businessId: a });
+  expect((await change(true)).status).toBe(200);
+  expect((await link()).status).toBe(200);
+  expect(await enabled()).toBe(true);
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "");
+  expect((await change(false)).status).toBe(200);
+  expect(await enabled()).toBe(false);
 });

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { deliveryUpdate, identityChange, inboundMessage, type ChannelEvents } from "./adapter";
+import { deliveryUpdate, identityChange, inboundMessage, type ChannelEvents, type MessagingAdapter, type SendResult } from "./adapter";
 
 /** HMAC-SHA256 de los bytes recibidos, antes de interpretar el JSON. */
 export function validSignature(body: Uint8Array, header: string | null, secret: string) {
@@ -17,7 +17,7 @@ const message = z.object({
   text: z.object({ body: z.string() }).optional(),
   system: z.object({ type: text, user_id: text.optional(), previous_user_id: text.optional(), wa_id: text.optional() }).optional(),
 });
-const status = z.object({ id: text, timestamp: time, status: text });
+const status = z.object({ id: text, timestamp: time, status: text, biz_opaque_callback_data: z.string().optional() });
 const envelope = z.object({
   object: z.literal("whatsapp_business_account"),
   entry: z.array(z.object({ changes: z.array(z.object({ field: z.string(), value: z.unknown() })) })),
@@ -68,8 +68,44 @@ export function parseWhatsApp(payload: unknown): ChannelEvents {
     for (const raw of value.statuses) {
       const item = status.safeParse(raw);
       keep(events.deliveries, deliveryUpdate.safeParse(item.success ? { channelExternalId, externalId: item.data.id,
-        status: deliveries[item.data.status], occurredAt: item.data.timestamp } : null));
+        status: deliveries[item.data.status], occurredAt: item.data.timestamp, requestKey: item.data.biz_opaque_callback_data } : null));
     }
   }
   return events;
+}
+
+const accepted = z.object({ messages: z.array(z.object({ id: text })).min(1) });
+const failure = z.object({ error: z.object({ code: z.number().int() }) });
+// Meta los describe como fallas temporales o desconocidas: el mensaje pudo salir.
+const uncertain = new Set([1, 2, 131000, 131016, 133004]);
+const reasons: [number[], string][] = [
+  [[131047], "Pasaron 24 horas desde el último mensaje del cliente."],
+  [[131030], "El número de prueba solo escribe a los teléfonos autorizados en Meta."],
+  [[131042], "Revisa la forma de pago de WhatsApp en Meta."],
+  [[4, 80007, 130429, 131056], "Se enviaron demasiados mensajes. Espera unos minutos."],
+  [[10, 190, 200, 131005], "El permiso de envío no es válido o venció. Avisa a quien administra SegundaSmart."],
+];
+
+/** Envío de texto por Cloud API. No reintenta: Meta no ofrece una clave que evite duplicados. */
+export function whatsappAdapter(token: string): MessagingAdapter {
+  return {
+    parse: parseWhatsApp,
+    async send({ channelExternalId, externalUserId, body, requestKey }): Promise<SendResult> {
+      // El ID de persona lleva país y punto. Sin él la conversación se identificó por teléfono.
+      const recipient = externalUserId.includes(".") ? { recipient: externalUserId } : { to: "+" + externalUserId.replace(/\D/g, "") };
+      const response = await fetch(`https://graph.facebook.com/v27.0/${encodeURIComponent(channelExternalId)}/messages`, {
+        method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...recipient, type: "text",
+          text: { preview_url: false, body }, biz_opaque_callback_data: requestKey }),
+      });
+      const payload: unknown = await response.json();
+      if (response.ok) return { status: "aceptado", externalId: accepted.parse(payload).messages[0].id };
+      const { code } = failure.parse(payload).error;
+      // Solo el código: la respuesta puede incluir teléfonos.
+      console.warn("WhatsApp no aceptó un mensaje", { http: response.status, code });
+      if (response.status >= 500 || uncertain.has(code)) throw new Error("Resultado incierto");
+      return { status: "rechazado", reason: reasons.find(([codes]) => codes.includes(code))?.[1] };
+    },
+  };
 }

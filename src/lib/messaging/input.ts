@@ -10,6 +10,7 @@ export const replyInput = z.object({
 const phoneNumberId = z.string().trim().regex(/^\d{5,30}$/, "El identificador tiene solo números")
   .refine(value => !mexicoPhone(value.replace(/^521(?=\d{10}$)/, "52")), "Escribe el identificador del número, no el teléfono");
 export const unlinkInput = z.object({ businessId: z.string().cuid(), externalId: phoneNumberId }).strict();
+export const sendingInput = unlinkInput.extend({ sendingEnabled: z.boolean() }).strict();
 export const channelInput = unlinkInput.extend({
   code: z.string().trim().min(1, "Escribe el código de alta").max(200, "El código de alta no es válido"),
 }).strict();

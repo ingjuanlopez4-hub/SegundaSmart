@@ -22,7 +22,7 @@ CustomerInterest usa una clave de negocio, cliente y categoría normalizada. Por
 
 ### Mensajería
 
-src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce eventos ya verificados y envía. El simulador trabaja en memoria, sin red, y se rechaza con NODE_ENV=production. El envío real por `whatsapp` está cerrado hasta implementarlo y probarlo con una cuenta autorizada. /app/mensajes consulta lo guardado y POST /api/mensajes envía la respuesta manual.
+src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce eventos ya verificados y envía. El simulador trabaja en memoria, sin red, y se rechaza con NODE_ENV=production. El envío por `whatsapp` exige WHATSAPP_ACCESS_TOKEN y que la tienda active sus envíos. /app/mensajes consulta lo guardado y POST /api/mensajes envía la respuesta manual.
 
 MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. replyBlock concentra los motivos de bloqueo para que la pantalla y el envío apliquen la misma regla. Si el teléfono coincide con un Customer de la misma tienda lo enlaza, sin crear clientes ni permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
 
@@ -37,6 +37,12 @@ El número se asocia en /app/mensajes/canal, uno por tienda y con los envíos ap
 La persona se identifica con from_user_id. Si cambia de número, el mensaje system traslada su conversación y su cliente al ID nuevo para conservar la baja. DeliveryStatus guarda el último estado por canal e ID de mensaje. Avanza de enviado a fallido, entregado y leído, nunca retrocede y puede llegar antes que el envío.
 
 Contrato leído el 27 de diciembre de 2026 en la documentación de Meta sobre [webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint), [mensajes](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/text), [estados](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status) e [identificadores](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids).
+
+### Envío de WhatsApp
+
+whatsappAdapter envía texto a Graph API v27.0 dentro de la ventana de 24 horas. Usa el ID de persona o, si la conversación se identificó por teléfono, el número. Espera 15 segundos y nunca reintenta, porque Meta no documenta una clave que evite duplicados. Un código de error definitivo queda rechazado con su motivo. Tiempo agotado, HTTP 5xx, códigos temporales o respuestas ilegibles quedan inciertos. La clave del envío viaja en biz_opaque_callback_data y el webhook de estado la devuelve, con lo que un envío incierto se confirma solo. Los registros guardan el código, nunca el texto, el teléfono ni el permiso.
+
+sendingEnabled se cambia en /app/mensajes/canal, nace apagado y se puede apagar siempre. Contratos leídos el 27 de diciembre de 2026 sobre [envío](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages), [errores](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes) y [precios](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 
 ## Límites previstos
 

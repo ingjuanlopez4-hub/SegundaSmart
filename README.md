@@ -591,7 +591,7 @@ Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), 
 
 ## Mensajería en desarrollo
 
-La base de mensajería se prueba con un simulador sin red y eventos firmados de ejemplo. Todavía no se ha conectado a una cuenta real. /app/mensajes lista las conversaciones guardadas, señala las que están por responder y permite contestar durante las 24 horas posteriores al último mensaje del cliente. El acceso aparece en Clientes si la tienda tiene un canal o el servidor permite asociarlo. Sin canal la pantalla lo explica. «Sin confirmar» indica que el envío pudo ocurrir, revisa el canal antes de repetirlo. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging src/app/api/mensajes src/app/api/webhooks`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. Mantén sendingEnabled en falso. `20261227060000_delivery_status` agrega DeliveryStatus con las mismas precauciones.
+La base de mensajería se prueba con un simulador sin red y eventos firmados de ejemplo. Todavía no se ha conectado a una cuenta real. /app/mensajes lista las conversaciones guardadas, señala las que están por responder y permite contestar durante las 24 horas posteriores al último mensaje del cliente. El acceso aparece en Clientes si la tienda tiene un canal o el servidor permite asociarlo. Sin canal la pantalla lo explica. «Sin confirmar» indica que el envío pudo ocurrir, revisa el canal antes de repetirlo. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging src/app/api/mensajes src/app/api/webhooks`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. sendingEnabled nace en falso. `20261227060000_delivery_status` agrega DeliveryStatus con las mismas precauciones.
 
 Para recibir de WhatsApp, en un entorno de prueba autorizado:
 
@@ -599,7 +599,15 @@ Para recibir de WhatsApp, en un entorno de prueba autorizado:
 2. En el panel de Meta, WhatsApp, Configuración, usa la URL `https://TU-DOMINIO/api/webhooks/whatsapp` y ese token. Suscribe solo el campo `messages`.
 3. En Clientes, Mensajes, Asociar número, escribe el identificador del número (phone number ID, no el teléfono) y el código de alta. Hasta entonces los eventos se aceptan y se descartan.
 
-El código autoriza asociar cualquier número, así que lo escribe quien administra el servidor. Cámbialo si alguien más lo conoció, las asociaciones existentes se conservan. Usa primero el número de prueba de Meta. Antes de conectar el de la tienda confirma con Meta si seguirá funcionando en la aplicación del teléfono, porque desde SegundaSmart todavía no se puede contestar.
+El código autoriza asociar cualquier número, así que lo escribe quien administra el servidor. Cámbialo si alguien más lo conoció, las asociaciones existentes se conservan. Usa primero el número de prueba de Meta. Antes de conectar el de la tienda confirma con Meta si seguirá funcionando en la aplicación del teléfono.
+
+Para contestar desde SegundaSmart:
+
+1. En Meta crea un usuario del sistema con acceso a la cuenta de WhatsApp y a la de mensajería, y genera su permiso. Guárdalo en WHATSAPP_ACCESS_TOKEN en las variables del servidor y vuelve a desplegar.
+2. En Mensajes, Número de WhatsApp, pulsa Activar envíos. Se puede desactivar en cualquier momento.
+3. Contesta dentro de las 24 horas posteriores al último mensaje del cliente. El número de prueba solo escribe a los teléfonos que autorices en Meta.
+
+Según la página de precios de Meta consultada el 27 de diciembre de 2026, cada número tiene 1000 mensajes de atención gratis al mes. Después cobra los entregados y, sin forma de pago, deja de entregarlos. Confirma el precio vigente.
 
 ## Resultados de clientes
 

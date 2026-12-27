@@ -5,13 +5,16 @@ import { mexicoPhone } from "../phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
 import { simulatedAdapter } from "./simulated";
+import { whatsappAdapter } from "./whatsapp";
 
 export class MessagingConflict extends Error {}
 export type Provider = "simulado" | "whatsapp";
 
-/** WhatsApp solo recibe por ahora. Su envío queda cerrado hasta implementarlo y probarlo con una cuenta autorizada. */
+/** WhatsApp necesita el permiso de envío del servidor. Además cada tienda activa sus envíos. */
 export function messagingAdapter(provider: Provider, environment: string | undefined = process.env.NODE_ENV): MessagingAdapter {
   if (provider === "simulado" && environment !== "production") return simulatedAdapter();
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  if (provider === "whatsapp" && token) return whatsappAdapter(token);
   throw new MessagingConflict("Este canal de mensajes no está disponible.");
 }
 
@@ -122,11 +125,14 @@ export async function sendReply(user: { id: string; businessId: string }, input:
     if (!prior) throw error;
     return { prior };
   });
-  if ("prior" in prepared) return prepared.prior!;
+  if ("prior" in prepared) return { ...prepared.prior!, reason: undefined };
   const { message, adapter, channelExternalId, externalUserId } = prepared;
   const result = await adapter.send({ channelExternalId, externalUserId, body, requestKey })
     .catch(() => ({ status: "incierto" as const }));
-  return db.message.update({ where: { id: message.id }, data: {
+  // El aviso de entrega pudo confirmar el envío antes que esta respuesta: no se sobrescribe.
+  await db.message.updateMany({ where: { id: message.id, businessId, status: "pendiente" }, data: {
     status: result.status, externalId: result.status === "aceptado" ? result.externalId : null,
   } });
+  const saved = await db.message.findUniqueOrThrow({ where: { id: message.id } });
+  return { ...saved, reason: result.status === "rechazado" ? result.reason : undefined };
 }

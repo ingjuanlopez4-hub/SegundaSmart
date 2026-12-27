@@ -14,12 +14,17 @@ async function recordDelivery(provider: Provider, update: DeliveryUpdate) {
   return db.$transaction(async tx => {
     const channel = await tx.messagingChannel.findUnique(channelOf(provider, update.channelExternalId));
     if (!channel) return false;
-    const { externalId, status, occurredAt } = update;
+    const { externalId, status, occurredAt, requestKey } = update;
     const where = { channelId_externalId: { channelId: channel.id, externalId } };
     const current = await tx.deliveryStatus.upsert({ where, update: { externalId },
       create: { channelId: channel.id, businessId: channel.businessId, externalId, status, occurredAt } });
     if (order.indexOf(status) > order.indexOf(current.status as DeliveryUpdate["status"]))
       await tx.deliveryStatus.update({ where, data: { status, occurredAt } });
+    // Un envío sin respuesta sí llegó al canal si este informa su estado.
+    if (requestKey) await tx.message.updateMany({
+      where: { businessId: channel.businessId, channelId: channel.id, requestKey, direction: "saliente", externalId: null, status: { in: ["pendiente", "incierto"] } },
+      data: { externalId, status: "aceptado" },
+    });
     return true;
   });
 }
