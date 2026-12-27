@@ -563,7 +563,7 @@ En desarrollo local genera el cliente con `npm run db:generate` y aplica el esqu
 
 En /app abre **Clientes y oportunidades** y elige **Nueva consulta**. Selecciona una pieza disponible e indica nombre, teléfono mexicano, canal y siguiente acción. Repetir el número con o sin +52 agrupa consultas dentro de la tienda. El responsable es la persona que registra el contacto. Busca por teléfono, nombre o referencia. Desde **Contacto e historial** registra avances o el motivo de cierre. Una pieza apartada pausa la atención de todos sus interesados. El registro no otorga permiso para enviar mensajes.
 
-En **Permisos de contacto**, elige Seguimiento o Promociones, registra la decisión expresa y dónde la comunicó el cliente. La autorización se aplica a todas sus piezas en esa tienda. Una baja de seguimiento retira los pendientes y conserva el historial. Otra autorización permite registrar nuevos pendientes. No se programa una fecha ni se envían mensajes. El origen indica dónde se obtuvo la decisión y no autoriza un canal de salida.
+En **Permisos de contacto**, elige Seguimiento o Promociones, registra la decisión expresa y dónde la comunicó el cliente. La autorización se aplica a todas sus piezas en esa tienda. Una baja de seguimiento retira los pendientes y conserva el historial. Otra autorización permite registrar nuevos pendientes. No se envían mensajes. El origen indica dónde se obtuvo la decisión y no autoriza un canal de salida.
 
 La migración aditiva `20261227010000_consent` crea CustomerConsent sin otorgar permisos a clientes existentes. Ensaya sobre una copia de SQLite y fotos. Compara los conteos de Customer, Opportunity y Sale antes y después, verifica que CustomerConsent esté vacía en la instalación inicial y ejecuta `PRAGMA foreign_key_check`. Si falla, conserva el respaldo y suspende los seguimientos. Una versión anterior puede ignorar las bajas aunque se conserve la tabla.
 
@@ -571,9 +571,35 @@ Para vincular un apartado, registra dos consultas de prueba sobre una pieza y ap
 
 Antes de aplicar `20261227020000_reservation_link`, respalda base y fotos y ensaya en una copia. Comprueba las filas de Reservation y ReservationEntry, los saldos y los conteos de Opportunity y Sale. ReservationLink debe empezar vacía y `PRAGMA foreign_key_check` no debe devolver filas. Para revertir el código conserva la tabla e índice aditivos y revisa los pendientes antes de reanudar seguimientos.
 
+### Agenda de seguimientos
+
+Con el permiso de Seguimiento vigente, abre **Contacto e historial**, elige **Seguimiento pendiente** e indica la fecha y la próxima acción. La fecha es obligatoria, va de hoy a los siguientes 12 meses y usa el calendario de Hermosillo. **Agenda** agrupa los pendientes en Vencidos, Hoy, Próximos y Sin fecha. Sin fecha reúne los registrados antes de esta versión. **Atender** abre la ficha aunque un filtro la oculte. Para reprogramar guarda otra fecha. Para terminar elige otro estado. El historial conserva las fechas acordadas. El Resumen avisa cuando hay seguimientos para hoy o vencidos.
+
+La baja del permiso retira todas las fechas de ese cliente en la tienda. Apartar, cancelar un apartado, vender o cerrar retira solo la fecha de esa pieza y nunca la restaura. La agenda es un recordatorio interno y no envía mensajes.
+
+La migración aditiva `20261227030000_follow_up` crea FollowUp vacía, sin inventar fechas para los pendientes existentes. Antes de aplicarla respalda base y fotos y ensaya en una copia. Compara los conteos de Opportunity, ContactEvent y Sale y ejecuta `PRAGMA foreign_key_check`. Para revertir el código conserva la tabla. La versión anterior ignora las fechas, así que revisa los pendientes antes de volver a la nueva.
+
+### Preferencias de clientes
+
+En la ficha abre **Qué busca** e indica categoría y, si los conoces, detalle y presupuesto máximo. La preferencia pertenece al cliente y aparece en todas sus fichas de esa tienda. Se listan hasta tres piezas disponibles de la misma categoría, sin distinguir acentos ni mayúsculas, con precio dentro del presupuesto. El detalle no filtra, revísalo a mano. Guardar otra vez la categoría reemplaza sus datos. El máximo es de 10 por cliente. Registrar una preferencia no autoriza contactos ni envía avisos.
+
+La migración aditiva `20261227040000_customer_interest` crea CustomerInterest vacía. Aplica las mismas precauciones de respaldo, conteos y `PRAGMA foreign_key_check`. Para revertir el código conserva la tabla.
+
 Para identificar al comprador, registra la venta en caja y vuelve a /app/clientes. Abre el historial del comprador correcto y confirma el vínculo con la venta. Esta acción es única, sin edición en esta versión. No genera ingresos adicionales ni atribuye la operación a IA. Los datos de /demo siguen separados. Usa datos sintéticos para las pruebas del piloto.
 
 Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), [decisiones](docs/DECISIONES.md), [hoja de ruta](docs/ROADMAP.md) y [avance](PROGRESS.md).
+
+## Mensajería en desarrollo
+
+La base de mensajería se prueba con un simulador sin red y eventos firmados de ejemplo. Todavía no se ha conectado a una cuenta real. /app/mensajes lista las conversaciones guardadas, señala las que están por responder y permite contestar durante las 24 horas posteriores al último mensaje del cliente. El acceso aparece en Clientes si la tienda tiene un canal o el servidor permite asociarlo. Sin canal la pantalla lo explica. «Sin confirmar» indica que el envío pudo ocurrir, revisa el canal antes de repetirlo. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging src/app/api/mensajes src/app/api/webhooks`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. Mantén sendingEnabled en falso. `20261227060000_delivery_status` agrega DeliveryStatus con las mismas precauciones.
+
+Para recibir de WhatsApp, en un entorno de prueba autorizado:
+
+1. Guarda en las variables del servidor, nunca en el repositorio, WHATSAPP_APP_SECRET con el secreto de la aplicación de Meta y WHATSAPP_VERIFY_TOKEN con un texto aleatorio elegido por ti. Agrega WHATSAPP_LINK_CODE con otro texto aleatorio de 20 caracteres o más, por ejemplo de `openssl rand -hex 16`. Vuelve a desplegar.
+2. En el panel de Meta, WhatsApp, Configuración, usa la URL `https://TU-DOMINIO/api/webhooks/whatsapp` y ese token. Suscribe solo el campo `messages`.
+3. En Clientes, Mensajes, Asociar número, escribe el identificador del número (phone number ID, no el teléfono) y el código de alta. Hasta entonces los eventos se aceptan y se descartan.
+
+El código autoriza asociar cualquier número, así que lo escribe quien administra el servidor. Cámbialo si alguien más lo conoció, las asociaciones existentes se conservan. Usa primero el número de prueba de Meta. Antes de conectar el de la tienda confirma con Meta si seguirá funcionando en la aplicación del teléfono, porque desde SegundaSmart todavía no se puede contestar.
 
 ## Resultados de clientes
 

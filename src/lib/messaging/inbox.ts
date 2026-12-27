@@ -1,0 +1,41 @@
+import { db } from "../db";
+import { linkedCustomer, replyBlock } from ".";
+
+export const inboxPageSize = 30;
+const newest = [{ sentAt: "desc" }, { createdAt: "desc" }] as const;
+
+type Row = { channelId: string; externalId: string | null; direction: string; status: string };
+/** El estado de entrega reemplaza al resultado del envío. */
+async function withDelivery<T extends Row>(businessId: string, messages: T[]) {
+  const sent = messages.filter(m => m.direction === "saliente" && m.externalId);
+  if (!sent.length) return messages;
+  const found = await db.deliveryStatus.findMany({ where: { businessId,
+    channelId: { in: [...new Set(sent.map(m => m.channelId))] }, externalId: { in: sent.map(m => m.externalId!) } } });
+  const byId = new Map(found.map(d => [d.channelId + " " + d.externalId, d.status]));
+  return messages.map(m => ({ ...m, status: (m.direction === "saliente" && byId.get(m.channelId + " " + m.externalId)) || m.status }));
+}
+const shown = { id: true, channelId: true, externalId: true, body: true, direction: true, status: true, sentAt: true } as const;
+
+export async function listConversations(businessId: string, page = 1) {
+  const rows = await db.conversation.findMany({
+    where: { businessId }, orderBy: [{ lastInboundAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * inboxPageSize, take: inboxPageSize + 1,
+    select: { id: true, name: true, phone: true, customer: { select: { name: true } },
+      messages: { orderBy: [...newest], take: 1, select: shown } },
+  });
+  const last = new Map((await withDelivery(businessId, rows.flatMap(row => row.messages))).map(m => [m.id, m]));
+  return { rows: rows.slice(0, inboxPageSize).map(row => ({ ...row, messages: row.messages.map(m => last.get(m.id)!) })), more: rows.length > inboxPageSize };
+}
+
+export const historySize = 100;
+export async function getConversation(businessId: string, id: string) {
+  const conversation = await db.conversation.findFirst({
+    where: { businessId, id },
+    include: { channel: true, messages: { orderBy: [...newest], take: historySize + 1, select: shown } },
+  });
+  if (!conversation) return null;
+  const [customer, blocked] = await Promise.all([linkedCustomer(db, conversation), replyBlock(db, conversation)]);
+  const { messages, name, phone } = conversation;
+  return { id, name, phone, customer, blocked, older: messages.length > historySize,
+    messages: (await withDelivery(businessId, messages.slice(0, historySize))).reverse() };
+}

@@ -105,3 +105,67 @@
 - Verificación final con Node 24.22.3. Pasaron npm ci, npm run db:generate, npm test (378/378 en 39 archivos), npm run lint, npm run typecheck, VERCEL=0 npm run build y git diff --check. Tras crear el archivo dev.db vacío, prisma migrate deploy aplicó 13 migraciones. SQLite integrity_check correcto y foreign_key_check vacío en ambas bases.
 - Chromium con Playwright a 360 × 800, Next compilado y SQLite independiente. Tras acotar el selector al título del historial, se comprobó la casilla obligatoria, el rechazo de una versión anterior a un abono, dos homónimos con teléfonos distintos, la confirmación visible sin recarga, persistencia al recargar, $150.25 abonados sin cambios y cancelación sin vínculo activo. Sin desbordamiento horizontal en las vistas comprobadas.
 - Unos seis minutos de ejecución automatizada. Próxima sesión estimada de dos horas para F1-01 y F1-03, agenda interna de seguimiento por oportunidad con fecha de Hermosillo. Probar dos piezas del mismo contacto, aislamiento entre tiendas, permiso vigente y retirada al recibir la baja o al apartar, vender o cerrar. Mantener los envíos desactivados.
+
+### 27 de diciembre de 2026 · Fase 1 · Agenda interna (F1-01 parcial, F1-03)
+
+- **Punto de partida.** main 666e789, PR 43, copia limpia. El maestro disponible es SegundaSmart_AI_Partner_Codex.md. No existe SEGUNDASMART_AI_PARTNER.md. Se repitieron 378 pruebas y se confirmó en el código F1-04 como última tarea verificada. Seguimiento pendiente no tenía fecha.
+- **Cambio observable.** Cada seguimiento exige una fecha de Hermosillo entre hoy y 12 meses. Clientes muestra Agenda con Vencidos, Hoy, Próximos y Sin fecha, y Atender abre la ficha aunque un filtro la oculte. El Resumen avisa de los que vencen hoy o antes. La baja del permiso retira todas las fechas del cliente. Apartar, cancelar, vender o cerrar retira solo la de esa pieza.
+- **Defecto corregido.** La ficha mostraba la última modificación en lugar del último contacto, y esa hora cambiaba al apartar o vender. Ahora se toma del historial sin contar vínculos de caja.
+- **Archivos.** prisma/schema.prisma, migración 20261227030000_follow_up, scripts/database-migration.mjs. En src/lib, agenda, crm, crm-input, follow-ups, report-day y sales. Rutas de clientes y apartados, Clients.tsx, clientes.css, páginas de Clientes y Resumen, pruebas y documentación. Sin dependencias nuevas.
+- **Comandos y resultados.** Node 22.24.0 y npm 10.9.9. Pasaron npm ci, npm run db:generate, npm run lint, npm run typecheck, npm test (389/389 en 40 archivos), VERCEL=0 npm run build y git diff --check. El migrador local aplicado dos veces sobre una base vacía no cambió nada la segunda vez.
+- **Pruebas de API con SQLite.** Dos piezas del mismo contacto con fechas propias, reintentos, dos programaciones simultáneas (200 y 409, un evento), otra tienda, fechas ausentes, imposibles, pasadas o a más de un año y retiro por baja, apartado, venta y cierre. La migración conserva pendientes y ventas sin inventar fechas.
+- **Prueba móvil.** Chromium emulado a 360 × 800 contra Next compilado y SQLite independiente, dos recorridos consecutivos con datos sintéticos, sin errores de consola ni desbordamiento. El vencimiento se simuló cambiando la fecha en la base. Un intento anterior falló porque seguía activo el servidor de la compilación previa y otro porque el guion consultaba un negocio anterior. Se corrigieron el arranque y el guion, no la aplicación.
+- **Límites y recuperación.** La agenda no envía mensajes ni notificaciones. Una pantalla abierta al cambiar el día necesita recargarse para reagrupar. Las piezas de la prueba móvil se insertaron en la base sin pasar por el alta con foto. Sin Android físico, HTTPS externo, Turso ni Blob. Para revertir, conservar la tabla y revisar los pendientes. El build de producción en Vercel crea la tabla en Turso, por lo que conviene respaldar antes de integrar en main.
+- **Próxima tarea y aceptación.** F1-01, preferencias del cliente (qué busca y presupuesto máximo). Deben quedar aisladas por tienda, sin duplicarse al reintentar y sin otorgar permiso de contacto.
+
+### 27 de diciembre de 2026 · Fase 1 · Preferencias (F1-01 parcial)
+
+- **Cambio observable.** Qué busca, en cada ficha de Clientes, guarda categoría, detalle y presupuesto máximo, y enlaza piezas disponibles que coinciden. Una categoría repetida se reemplaza. Se puede quitar. No otorga permisos ni envía avisos.
+- **Archivos.** prisma/schema.prisma, migración 20261227040000_customer_interest, scripts/database-migration.mjs, src/lib/interests, crm y crm-input, ruta y pantalla de clientes, pruebas y documentación. Sin dependencias nuevas.
+- **Comandos y resultados.** Node 22.24.0. Pasaron npm run lint, npm run typecheck, npm test (394/394 en 41 archivos), VERCEL=0 npm run build y git diff --check. Una prueba nueva detectó que se aceptaban categorías formadas solo por símbolos. Ahora se exige una letra.
+- **Pruebas.** API con SQLite para envíos simultáneos, reemplazo, presupuesto exacto e inválido, límite de 10, otra tienda, falta de sesión y retiro repetido. Migración sobre clientes y ventas existentes en ambos ejecutores.
+- **Prueba móvil.** Chromium emulado a 360 × 800 con Next compilado y SQLite independiente, dos recorridos completos junto con la agenda, sin errores de consola ni desbordamiento.
+- **Límites.** Las coincidencias se calculan con las piezas cargadas al abrir la página. Las categorías son texto libre y dos nombres distintos no se relacionan. Sin Android físico, HTTPS externo, Turso ni Blob.
+- **Próxima tarea y aceptación.** Con F1-01 pendiente solo de conversaciones, seguir con F2-01. Verificar la documentación oficial vigente de Meta, definir la interfaz de mensajería y un adaptador simulado con Conversation y Message. Reproducir tres veces el mismo evento debe dejar un solo mensaje, aislado por tienda, con los envíos reales desactivados.
+
+### 27 de diciembre de 2026 · Fase 2 · F2-01 parcial
+
+- **Alcance.** Interfaz de mensajería, adaptador simulado y persistencia de conversaciones y mensajes. Sin cambios visibles para el vendedor, sin webhook y sin envíos reales.
+- **Archivos.** src/lib/messaging, prisma/schema.prisma, migración 20261227050000_messaging, scripts/database-migration.mjs, pruebas y documentación. Sin dependencias nuevas.
+- **Decisiones.** La persona se identifica con un ID opaco porque Meta puede omitir el teléfono. La baja de Seguimiento bloquea también las respuestas manuales, criterio conservador por revisar con el propietario.
+- **Comandos y resultados.** Node 22.24.0. Pasaron npm run lint, npm run typecheck, npm test (403/403 en 42 archivos), VERCEL=0 npm run build y git diff --check. Las pruebas de mensajería se repitieron cinco veces sin fallos.
+- **Pruebas.** Evento repetido tres veces a la vez, mismo ID en dos tiendas, canal desconocido, persona sin teléfono, desorden, reloj adelantado, envíos apagados, ventana vencida, baja, doble envío, proveedor caído y rechazo. Migración sobre datos existentes en ambos ejecutores.
+- **Bloqueo.** developers.facebook.com no es accesible desde este entorno. Solo se consultaron resúmenes de búsqueda de ese dominio (reintentos hasta siete días con posibles duplicados, firma HMAC-SHA256 en X-Hub-Signature-256, teléfono omitible). Leer las páginas completas antes de escribir el adaptador real.
+- **Límites.** Los mensajes pendientes o inciertos no se concilian todavía. Sin estados de entrega. Sin flujo móvil porque no hay pantalla.
+- **Próxima tarea y aceptación.** F2-02 con la documentación accesible, webhook con verificación de firma sobre los bytes originales. Una firma inválida no debe modificar nada. Si continúa el bloqueo, avanzar con la bandeja de F2-03 sobre los datos guardados.
+
+### 27 de diciembre de 2026 · Fase 2 · F2-03 parcial
+
+- **Cambio observable.** /app/mensajes muestra conversaciones con «Por responder», historial, respuesta manual y resultado de cada envío. Si no se puede responder explica el motivo. Sin canal conectado dirige a Clientes. El acceso solo aparece cuando la tienda tiene un canal, y hoy no hay forma de crear uno desde la aplicación.
+- **Defectos corregidos.** La baja de un cliente registrado después de escribir no se consultaba hasta su siguiente mensaje. Clientes tocaba los bordes de la pantalla por faltar la clase page-content.
+- **Archivos.** src/app/app/mensajes, src/app/api/mensajes, src/lib/messaging (inbox, input e index), página y lista de Clientes, y documentación. Sin migraciones ni dependencias nuevas.
+- **Comandos y resultados.** Node 22.24.0. Pasaron npm run lint, npm run typecheck, npm test (408/408 en 43 archivos), VERCEL=0 npm run build y git diff --check.
+- **Prueba móvil.** Chromium emulado a 360 × 800, SQLite independiente y datos sintéticos insertados en la base. En modo desarrollo con el simulador se perdió a propósito la respuesta HTTP y al reintentar quedó un solo mensaje. Con la compilación de producción el simulador quedó bloqueado y sin formulario. Sin desbordamiento y con margen lateral.
+- **Límites.** Los mensajes nuevos se ven al pulsar Actualizar. Sin fotos, estados de entrega ni control del agente. Un envío sin confirmar no se concilia. Sin Android físico.
+- **Próxima tarea y aceptación.** F2-02, con developers.facebook.com accesible. Una firma inválida no modifica nada y un evento repetido deja un mensaje.
+
+### 27 de diciembre de 2026 · Fase 2 · F2-02
+
+- **Cambio observable.** Ninguno hasta conectar un número. La bandeja ya puede mostrar Enviado, Entregado, Leído o No se entregó.
+- **Implementación.** /api/webhooks/whatsapp, src/lib/messaging (whatsapp y events, más adapter, inbox, index y simulated), migración 20261227060000_delivery_status, .env.example, pruebas y documentación. Sin dependencias nuevas. Documentación de Meta leída tras autorizar el propietario el dominio.
+- **Comandos y resultados.** Node 22.24.0. Pasaron npm run lint, npm run typecheck, npm test (418/418 en 44 archivos), VERCEL=0 npm run build y git diff --check. Los 10 casos del webhook se repitieron cuatro veces.
+- **Pruebas.** Firma ausente, ajena, alterada o sin secreto con cero cambios. Tres entregas simultáneas con un mensaje. Dos tiendas en un lote, número desconocido, persona sin teléfono, elementos ilegibles, límite de 3 MB, estados en desorden, cambio de número que conserva la baja y error real de SQLite a mitad del lote con reintento sin duplicados. Una prueba inicial falló por espiar el cliente de Prisma y se sustituyó por el error real.
+- **Prueba por HTTP.** Contra la compilación de producción, con firmas de OpenSSL y datos sintéticos, dos recorridos con Chromium emulado a 360 × 800. Sin variables configuradas responde 503.
+- **Límites.** Sin eventos reales de Meta. Los mensajes a un número sin registrar se descartan. Un lote de 1000 elementos no se midió contra Turso, si excede el tiempo Meta reintenta y continúa. Las fotos se guardan como contenido que no es texto. Grupos no contemplados.
+- **Próxima tarea y aceptación.** Alta del número por tienda, con envíos apagados, sin permitir que dos negocios registren el mismo. Después el envío por Cloud API en una cuenta de prueba autorizada.
+
+### 27 de diciembre de 2026 · Fase 2 · Alta del número de WhatsApp
+
+- **Cambio observable.** Con el servidor configurado, Clientes ofrece Mensajes y desde ahí se asocia el número de la tienda. Sin configurar, la pantalla lo explica y no muestra formulario.
+- **Implementación.** src/lib/messaging/channel.ts, input.ts, /api/mensajes/canal, /app/mensajes/canal y accesos desde Mensajes y Clientes. Variable nueva WHATSAPP_LINK_CODE. Sin migración ni dependencias.
+- **Decisión.** El registro es abierto, por lo que un código que solo conoce quien administra el servidor evita reclamar el número de otra tienda. Es suficiente para un piloto. Para altas sin intervención habría que usar el registro oficial de Meta.
+- **Comandos y resultados.** Pasaron npm run lint, npm run typecheck, npm test (424/424 en 45 archivos), VERCEL=0 npm run build y git diff --check.
+- **Navegador.** Compilación de producción, Chromium emulado a 360 × 800 y datos sintéticos. Teléfono en lugar del identificador, código incorrecto, respuesta perdida y reintento, quitar y volver a asociar, número ocupado por otra tienda, mensaje firmado visible solo en la tienda correcta, y servidor sin configurar.
+- **Fallo encontrado.** router.refresh() no aplicaba la respuesta en 4 de 12 altas, sin error. Dentro de una transición falló 14 de 30. Se sustituyó por recarga completa, con 10 de 10 altas correctas y después 12 recorridos seguidos. «Actualizar mensajes», que usa el mismo mecanismo, pasó 15 de 15. Otras pantallas que usan router.refresh() no se midieron.
+- **Límites.** Sin cuenta real de Meta. No hay límite de intentos del código, por eso se exige que sea largo y aleatorio. Un número con conversaciones no se puede quitar desde la pantalla.
+- **Próxima tarea y aceptación.** Recibir desde el número de prueba de Meta en un entorno autorizado. Después el envío por Cloud API.

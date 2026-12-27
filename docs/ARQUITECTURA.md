@@ -12,11 +12,37 @@ CustomerConsent guarda una fila por decisión con clave compuesta de negocio y c
 
 La baja de Seguimiento cambia los pendientes a Contactada y borra su próxima acción en la misma transacción. Los eventos anteriores se conservan. Los pendientes heredados se muestran bloqueados y se retiran al registrar la primera decisión. Promociones es independiente. El futuro trabajador deberá volver a consultar requireConsent antes de despachar y validar canal, plantilla, oportunidad, disponibilidad y control humano. El CRM actual solo cambia estados manuales.
 
+### Agenda interna
+
+FollowUp guarda la fecha vigente de una oportunidad con clave compuesta de negocio y oportunidad. dueOn es un día de Hermosillo en texto AAAA-MM-DD, sin hora, para no desplazarlo entre zonas. La fila existe solo mientras el seguimiento está vigente. recordContact vuelve a comprobar permiso, versión, disponibilidad y plazo dentro de la transacción. stopFollowUps retira estado y fecha en la misma transacción de la baja, el apartado, la cancelación o la venta. El evento conserva la fecha acordada en su nota. FollowUp no es una cola y ningún proceso la despacha.
+
+### Preferencias
+
+CustomerInterest usa una clave de negocio, cliente y categoría normalizada. Por eso repetir un guardado o un retiro deja el mismo resultado sin guardar claves de solicitud. El último guardado prevalece. src/lib/interests.ts compara categoría y precio sin IA. No se usa para enviar avisos y cualquier uso futuro deberá comprobar el permiso de la finalidad.
+
+### Mensajería
+
+src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce eventos ya verificados y envía. El simulador trabaja en memoria, sin red, y se rechaza con NODE_ENV=production. El envío real por `whatsapp` está cerrado hasta implementarlo y probarlo con una cuenta autorizada. /app/mensajes consulta lo guardado y POST /api/mensajes envía la respuesta manual.
+
+MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. replyBlock concentra los motivos de bloqueo para que la pantalla y el envío apliquen la misma regla. Si el teléfono coincide con un Customer de la misma tienda lo enlaza, sin crear clientes ni permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
+
+sendReply comprueba en transacción canal encendido, 24 horas desde el último mensaje entrante y ausencia de baja de Seguimiento, y registra el mensaje antes de llamar al proveedor. Un error del proveedor deja el resultado incierto. Repetir la clave nunca reenvía. Antes de responder se busca al cliente también por teléfono, para respetar la baja de quien se registró después de escribir. Si el proceso se interrumpe queda pendiente y requiere conciliación.
+
+### Recepción de WhatsApp
+
+/api/webhooks/whatsapp responde el desafío de Meta con WHATSAPP_VERIFY_TOKEN y valida cada POST con HMAC-SHA256 de los bytes originales y WHATSAPP_APP_SECRET. Sin configurar responde 503 y con firma inválida 401, sin tocar la base. El negocio sale de phone_number_id. Cada elemento se guarda en su transacción y se responde 200 al terminar el lote. Una falla responde 500, Meta reintenta hasta siete días y lo ya guardado se omite. Los elementos ilegibles y los números sin registrar se cuentan en el registro, sin contenido, y se pierden.
+
+El número se asocia en /app/mensajes/canal, uno por tienda y con los envíos apagados. Como el registro es abierto, conocer un phone_number_id no prueba que sea propio. Se exige WHATSAPP_LINK_CODE, comparado en tiempo constante, y solo con él se informa que un número está ocupado. Un alta equivocada se puede quitar mientras no tenga conversaciones, porque borrarla eliminaría su historial.
+
+La persona se identifica con from_user_id. Si cambia de número, el mensaje system traslada su conversación y su cliente al ID nuevo para conservar la baja. DeliveryStatus guarda el último estado por canal e ID de mensaje. Avanza de enviado a fallido, entregado y leído, nunca retrocede y puede llegar antes que el envío.
+
+Contrato leído el 27 de diciembre de 2026 en la documentación de Meta sobre [webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint), [mensajes](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/text), [estados](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status) e [identificadores](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids).
+
 ## Límites previstos
 
 - Extraer OpenAI detrás de un proveedor de texto validado y mantener las reglas de precio y disponibilidad fuera del modelo. photo-storage ya separa disco y Blob.
-- Separar la recepción de Meta de la mensajería de salida. WebhookEvent deduplica eventos. Conversation y Message conservan el historial, el canal deberá respetar CustomerConsent. WaitingList representa demanda sin pieza.
-- FollowUp y AutomationRule producen OutboxJob. Un proceso programado reclama por versión y vencimiento, registra AutomationRun y reconcilia resultados inciertos. No usar memoria del proceso serverless como cola.
+- Separar la recepción de Meta de la mensajería de salida. Message y DeliveryStatus deduplican, por lo que no se necesita WebhookEvent. WaitingList representa demanda sin pieza.
+- FollowUp, hoy un recordatorio interno, y AutomationRule producirán OutboxJob. Un proceso programado reclama por versión y vencimiento, registra AutomationRun y reconcilia resultados inciertos. No usar memoria del proceso serverless como cola.
 - AIInteraction e Intervention identifican la ayuda prestada. RevenueAttribution reparte una sola venta neta entre intervenciones según BusinessSettings. AuditLog registra decisiones sensibles sin copiar conversaciones completas.
 - El proveedor de pagos informa estados comprobados. Solo el dominio de caja decide si corresponde una venta o un cobro. Ver DECISIONES.md.
 

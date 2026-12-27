@@ -1,0 +1,59 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { channelInput } from "@/lib/messaging/input";
+
+function useChannel() {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  async function send(method: "POST" | "DELETE", body: object) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/mensajes/canal", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      // router.refresh() a veces nunca aplica la respuesta en Next 15.5. La recarga siempre muestra lo guardado.
+      if (response.ok) return window.location.reload();
+      setError((await response.json().catch(() => ({})) as { error?: string }).error ?? "No se pudo guardar.");
+    } catch {
+      setError("Se perdió la conexión. Puedes repetirlo sin duplicar nada.");
+    }
+    pending.current = false;
+    setBusy(false);
+  }
+  return { error, setError, busy, send };
+}
+
+export function LinkForm({ businessId, businessName }: { businessId: string; businessName: string }) {
+  const { error, setError, busy, send } = useChannel();
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const input = channelInput.safeParse({ businessId, externalId: data.get("externalId"), code: data.get("code") });
+    if (!input.success) return setError(input.error.issues[0].message);
+    void send("POST", input.data);
+  }
+  return <form method="post" className="panel stack" onSubmit={submit} noValidate>
+    <p>Los mensajes que lleguen a este número aparecerán en <strong>{businessName}</strong>.</p>
+    <fieldset className="stack" disabled={busy}>
+      <label className="field">Identificador del número
+        <input name="externalId" inputMode="numeric" autoComplete="off" maxLength={40} required aria-describedby="ayuda-numero" /></label>
+      <small id="ayuda-numero" className="muted">Está en el panel de Meta, en WhatsApp, como «phone number ID». No es el teléfono.</small>
+      <label className="field">Código de alta
+        <input name="code" type="password" autoComplete="off" maxLength={200} required aria-describedby="ayuda-codigo" /></label>
+      <small id="ayuda-codigo" className="muted">Lo tiene quien administra SegundaSmart en el servidor.</small>
+      <button className="button">{busy ? "Asociando…" : "Asociar número"}</button>
+    </fieldset>
+    {error && <p role="alert" className="field-error">{error}</p>}
+  </form>;
+}
+
+export function UnlinkButton({ businessId, externalId }: { businessId: string; externalId: string }) {
+  const { error, busy, send } = useChannel();
+  return <><button type="button" className="button secondary" disabled={busy} onClick={() => {
+    if (window.confirm(`¿Quitar el número ${externalId}? Los mensajes que le lleguen dejarán de guardarse.`)) void send("DELETE", { businessId, externalId });
+  }}>{busy ? "Quitando…" : "Quitar número"}</button>
+  {error && <p role="alert" className="field-error">{error}</p>}</>;
+}

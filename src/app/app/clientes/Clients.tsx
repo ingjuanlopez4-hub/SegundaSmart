@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import { createContext, useContext, useRef, useState, type FormEvent } from "react";
 import { PrivateAmount } from "@/components/PrivateAmount";
-import { channels, closed, crmInput, purposes, stages } from "@/lib/crm-input";
+import { matchingPieces } from "@/lib/interests";
+import { groupAgenda, lastContact } from "@/lib/agenda";
+import { channels, closed, crmInput, maxFollowUpDays, purposes, stages } from "@/lib/crm-input";
 import type { listOpportunities } from "@/lib/crm";
 import { formatMoney } from "@/lib/money";
-import { reportZone } from "@/lib/report-day";
+import { dayKey, formatDay, reportZone } from "@/lib/report-day";
 import { newRequestKey } from "@/lib/request-key";
 
 type Row = Awaited<ReturnType<typeof listOpportunities>>[number];
-type Piece = { id: string; name: string; reference: string };
+type Piece = { id: string; name: string; reference: string; category: string; priceCents: number };
+const shownMatches = 3;
 const date = new Intl.DateTimeFormat("es-MX", { timeZone: reportZone, dateStyle: "medium", timeStyle: "short" });
 
 function allowsFollowUp(row: Row) {
@@ -118,6 +122,71 @@ function Permissions({ row }: { row: Row }) {
   </details>;
 }
 
+function RemoveInterest({ row, category }: { row: Row; category: string }) {
+  const { submit, busy, feedback } = useRegistration(row.businessId, () => ({ action: "removeInterest", customerId: row.customerId, category }));
+  return <form onSubmit={submit}>
+    <button className="button secondary" disabled={busy} aria-label={"Quitar preferencia " + category}>{busy ? "Quitando…" : "Quitar"}</button>
+    {feedback}
+  </form>;
+}
+
+function Preferences({ row, products }: { row: Row; products: Piece[] }) {
+  const { interests } = row.customer;
+  const { submit, busy, feedback } = useRegistration(row.businessId, form =>
+    ({ action: "interest", customerId: row.customerId, ...Object.fromEntries(new FormData(form)) }));
+  const categories = "categorias-" + row.id;
+  return <details>
+    <summary>Qué busca ({interests.length})</summary>
+    <div className="stack">
+      {interests.length ? <ul className="crm-agenda">{interests.map(interest => {
+        const matches = matchingPieces(interest, products);
+        return <li key={interest.categoryKey}>
+          <div><strong>{interest.category}</strong>{interest.maxCents !== null && <> · hasta <PrivateAmount>{formatMoney(interest.maxCents)}</PrivateAmount></>}
+            {interest.detail && <p>{interest.detail}</p>}
+            {matches.length ? <><small>Disponibles que coinciden ({matches.length})</small>
+              {matches.slice(0, shownMatches).map(piece => <p key={piece.id}>
+                <Link href={"/app/inventario?q=" + encodeURIComponent(piece.reference)}>{piece.name}</Link></p>)}
+              {matches.length > shownMatches && <small>y {matches.length - shownMatches} más en Inventario</small>}</>
+              : <small>Sin piezas disponibles que coincidan.</small>}</div>
+          <RemoveInterest row={row} category={interest.category} />
+        </li>;
+      })}</ul> : <p className="muted">Sin preferencias registradas.</p>}
+      <form onSubmit={submit}>
+        <fieldset className="stack" disabled={busy}>
+          <label className="field">Categoría
+            <input name="category" required minLength={2} maxLength={60} list={categories} autoComplete="off" /></label>
+          <datalist id={categories}>{[...new Set(products.map(p => p.category))].map(c => <option key={c} value={c} />)}</datalist>
+          <label className="field">Detalle (opcional)
+            <input name="detail" maxLength={160} autoComplete="off" placeholder="Talla, color o marca" /></label>
+          <label className="field">Presupuesto máximo en MXN (opcional)
+            <input name="budget" inputMode="decimal" maxLength={12} autoComplete="off" /></label>
+          <small>Coincide por categoría y presupuesto. El detalle se revisa a mano. Repetir una categoría reemplaza la anterior. No autoriza contactos.</small>
+          <button className="button secondary">{busy ? "Guardando…" : "Guardar preferencia"}</button>
+        </fieldset>
+        {feedback}
+      </form>
+    </div>
+  </details>;
+}
+
+function Agenda({ rows, today, onOpen }: { rows: Row[]; today: string; onOpen: (id: string) => void }) {
+  const groups = groupAgenda(rows.filter(row => state(row) === "Seguimiento pendiente"), today);
+  return <section id="agenda" className="panel stack" aria-labelledby="titulo-agenda">
+    <h2 id="titulo-agenda">Agenda</h2>
+    {groups.length ? groups.map(({ title, rows }) => <div key={title}>
+      <h3>{title} ({rows.length})</h3>
+      <ul className="crm-agenda">{rows.map(row => <li key={row.id}>
+        <div><strong>{row.customer.name}</strong> · {row.product.name}
+          <p>{row.nextAction}</p>
+          {row.followUp && <small>{formatDay(row.followUp.dueOn)}</small>}</div>
+        <button type="button" className="button secondary" onClick={() => onOpen(row.id)}
+          aria-label={"Atender a " + row.customer.name + ", " + row.product.name}>Atender</button>
+      </li>)}</ul>
+    </div>) : <p className="muted">Sin seguimientos programados. Con el permiso del cliente, elige Seguimiento pendiente en Contacto e historial.</p>}
+    <small>Recordatorio interno. No se envían mensajes.</small>
+  </section>;
+}
+
 function ContactForm({ businessId, row, products }: { businessId: string; row?: Row; products?: Piece[] }) {
   const [status, setStatus] = useState(row?.status ?? "Nueva");
   const sale = row?.product.sale;
@@ -147,6 +216,8 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
       </label> : sale ? <label><input type="checkbox" required /> Confirmo que {row.customer.name} compró esta pieza por <PrivateAmount>{formatMoney(sale.amountCents)}</PrivateAmount>. Vincular no genera otro cobro.</label> : <>
         {row && <label className="field">Estado<select name="status" value={status} onChange={e => setStatus(e.target.value)}>
           {stages.map(s => <option key={s} disabled={s === "Seguimiento pendiente" && !allowed}>{s}</option>)}</select>{!allowed && <small>Para dar seguimiento, registra el permiso del cliente.</small>}</label>}
+        {status === "Seguimiento pendiente" && <label className="field">Fecha del seguimiento
+          <input name="dueOn" type="date" required min={dayKey()} max={dayKey(new Date(), maxFollowUpDays)} defaultValue={row?.followUp?.dueOn} /></label>}
         <label className="field">{closed(status) ? "Motivo de cierre" : "Próxima acción"}
           <input name="note" required minLength={2} maxLength={160} /></label>
       </>}
@@ -156,7 +227,7 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
   </form>;
 }
 
-export function Clients({ businessId, rows: initialRows, products }: { businessId: string; rows: Row[]; products: Piece[] }) {
+export function Clients({ businessId, rows: initialRows, products, today, initialQuery }: { businessId: string; rows: Row[]; products: Piece[]; today: string; initialQuery: string }) {
   const [rows, setRows] = useState(initialRows);
   function applyChanges(changed: Row[]) {
     setRows(current => {
@@ -170,8 +241,17 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
       return [...byId.values()].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
     });
   }
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState("");
+  function openContact(id: string) {
+    // Un filtro activo podría ocultar la ficha elegida en la agenda.
+    flushSync(() => { setQuery(""); setFilter(""); });
+    const details = document.getElementById("contacto-" + id) as HTMLDetailsElement | null;
+    if (!details) return;
+    details.open = true;
+    details.querySelector("summary")?.focus({ preventScroll: true });
+    details.scrollIntoView({ block: "start" });
+  }
   const term = query.trim().toLowerCase();
   const matches = rows.filter(row => (!filter || state(row) === filter) &&
     ([row.customer.name, row.product.name, row.product.reference].some(value => value.toLowerCase().includes(term)) ||
@@ -182,6 +262,7 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
       {products.length ? <ContactForm businessId={businessId} products={products} /> :
         <Link className="button" href="/app/productos/nuevo">Agregar una pieza disponible</Link>}
     </details>
+    {rows.length > 0 && <Agenda rows={rows} today={today} onOpen={openContact} />}
     {rows.length > 0 && <div className="crm-fields">
       <label className="field">Buscar<input type="search" placeholder="Nombre, teléfono o pieza" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <label className="field">Filtrar por estado<select value={filter} onChange={e => setFilter(e.target.value)}>
@@ -201,12 +282,13 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
         <div>
           <p>{row.product.name} · {row.product.reference}</p>
           <p>Importe inicial · <PrivateAmount>{formatMoney(row.amountCents)}</PrivateAmount> MXN</p>
-          <p className="muted">{row.origin} · {date.format(row.updatedAt)} · {row.owner}</p>
+          <p className="muted">{row.origin} · Último contacto {date.format(lastContact(row))} · {row.owner}</p>
         </div>
-        {available && row.nextAction && stage !== "Seguimiento bloqueado" && <p><strong>Próxima acción</strong> · {row.nextAction}</p>}
+        {available && row.nextAction && stage !== "Seguimiento bloqueado" && <p><strong>Próxima acción</strong> · {row.nextAction}{row.followUp && <> · {formatDay(row.followUp.dueOn)}</>}</p>}
         {row.lossReason && <p>Motivo · {row.lossReason}</p>}
+        <Preferences row={row} products={products} />
         <Permissions row={row} />
-        <details>
+        <details id={"contacto-" + row.id}>
           <summary>Contacto e historial ({row.events.length})</summary>
           <p>{row.customer.phone} · Atención humana</p>
           <ol>{row.events.map(e => <li key={e.requestKey}>

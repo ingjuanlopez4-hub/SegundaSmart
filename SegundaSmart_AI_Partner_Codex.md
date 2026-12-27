@@ -71,7 +71,7 @@ Si el tiempo se agota, aplaza el chat analítico abierto, los avisos secundarios
 
 - [ ] F1-01 — Reutilizar o modelar Customer, Conversation, Message, Opportunity, CustomerInterest, FollowUp, Consent y BusinessEvent. Relacionar las entidades con el negocio activo y las piezas correspondientes.
 - [ ] F1-02 — Normalizar teléfonos por país y evitar duplicados dentro del mismo negocio. Permitir que un mismo comprador consulte en dos tiendas sin compartir sus historiales.
-- [ ] F1-03 — Crear una lista móvil de interesados con producto, último contacto, responsable, próxima acción y estado. Incluir búsqueda, detalle y registro manual.
+- [x] F1-03 — Crear una lista móvil de interesados con producto, último contacto, responsable, próxima acción y estado. Incluir búsqueda, detalle y registro manual.
 - [x] F1-04 — Vincular una oportunidad con apartado o venta existente mediante identificadores verificables. Registrar motivo de pérdida y detener tareas incompatibles con el estado actual.
 
 **Aceptación.** Dos consultas de una persona por dos piezas generan un cliente y dos oportunidades diferenciadas. Vender una pieza cierra solo la oportunidad correspondiente y evita nuevos ofrecimientos de esa pieza.
@@ -79,7 +79,7 @@ Si el tiempo se agota, aplaza el chat analítico abierto, los avisos secundarios
 ### Fase 2 · Integrar WhatsApp
 
 - [ ] F2-01 — Definir una interfaz de mensajería con adaptadores simulado y real. Verificar la documentación oficial vigente de Meta antes de implementar el proveedor real.
-- [ ] F2-02 — Validar origen y firma de eventos, identificar el negocio por su canal configurado y guardar cada mensaje una sola vez mediante su identificador externo. Manejar eventos fuera de orden.
+- [x] F2-02 — Validar origen y firma de eventos, identificar el negocio por su canal configurado y guardar cada mensaje una sola vez mediante su identificador externo. Manejar eventos fuera de orden.
 - [ ] F2-03 — Implementar bandeja de entrada, historial, respuesta manual, fotos y estados de entrega. Permitir que el vendedor tome el control y suspenda al agente.
 - [ ] F2-04 — Registrar autorización de contacto por finalidad, origen y fecha, así como su revocación. Comprobar la elegibilidad del mensaje y la plantilla aplicable antes del envío. Mantener los envíos reales desactivados por defecto.
 

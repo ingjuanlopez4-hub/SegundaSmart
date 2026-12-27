@@ -9,6 +9,17 @@ export function parts(date: Date) {
   return Object.fromEntries(calendar.formatToParts(date).map(part => [part.type, part.value]));
 }
 
+/** Día del calendario de Hermosillo como AAAA-MM-DD, con desplazamiento opcional en días. */
+export function dayKey(now = new Date(), offset = 0) {
+  const local = parts(now);
+  return new Date(Date.UTC(+local.year, +local.month - 1, +local.day + offset)).toISOString().slice(0, 10);
+}
+
+const dayLabel = new Intl.DateTimeFormat("es-MX", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
+export function formatDay(key: string) {
+  return dayLabel.format(new Date(key + "T00:00:00Z"));
+}
+
 // Convierte la medianoche del calendario local a su instante UTC.
 export function midnight(utc: number) {
   const local = parts(new Date(utc));
