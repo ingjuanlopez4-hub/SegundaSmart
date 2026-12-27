@@ -9,6 +9,11 @@ export function parts(date: Date) {
   return Object.fromEntries(calendar.formatToParts(date).map(part => [part.type, part.value]));
 }
 
+export function reportDay(now = new Date()) {
+  const { year, month, day } = parts(now);
+  return `${year}-${month}-${day}`;
+}
+
 // Convierte la medianoche del calendario local a su instante UTC.
 export function midnight(utc: number) {
   const local = parts(new Date(utc));

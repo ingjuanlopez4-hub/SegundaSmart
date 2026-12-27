@@ -232,6 +232,7 @@ model Opportunity {
   lossReason  String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  followUp    FollowUp?
   events      ContactEvent[]
   reservationLinks ReservationLink[]
 
@@ -241,6 +242,16 @@ model Opportunity {
   @@unique([businessId, id])
   @@unique([businessId, productId, saleId])
   @@index([businessId, updatedAt])
+}
+
+model FollowUp {
+  businessId    String
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [businessId, opportunityId], references: [businessId, id], onDelete: Cascade)
+  dueDay        String
+
+  @@id([businessId, opportunityId])
+  @@index([businessId, dueDay])
 }
 
 model ContactEvent {

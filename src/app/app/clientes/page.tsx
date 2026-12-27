@@ -1,3 +1,4 @@
+import { reportDay } from "@/lib/report-day";
 import { LinkedSales } from "@/components/LinkedSales";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
@@ -22,6 +23,6 @@ export default async function CustomersPage() {
       <Link href="/app/resultados">Resultados</Link><AmountsToggle />
     </header>
     <LinkedSales businessId={businessId} />
-    <Clients key={businessId} businessId={businessId} rows={rows} products={products} />
+    <Clients initialDay={reportDay()} key={businessId} businessId={businessId} rows={rows} products={products} />
   </main>;
 }

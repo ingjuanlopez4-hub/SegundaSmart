@@ -16,10 +16,12 @@ export const crmInput = z.discriminatedUnion("action", [
     phone: z.string().max(30).transform(mexicoPhone).pipe(z.string().min(1, "Usa un teléfono mexicano de 10 dígitos")),
     origin: z.enum(channels), note }).strict(),
   z.object({ ...common, action: z.literal("update"), id: z.string().cuid(),
-    version: z.string().datetime(), status: z.enum(stages), note }).strict(),
+    version: z.string().datetime(), status: z.enum(stages), note, dueDay: z.string().date("Fecha inválida").optional() }).strict(),
   z.object({ ...common, action: z.literal("linkReservation"), id: z.string().cuid(), version: z.string().uuid() }).strict(),
   z.object({ ...common, action: z.literal("link"), id: z.string().cuid(), saleId: z.string().min(1).max(128) }).strict(),
-]);
+]).refine(input => input.action !== "update" ||
+  (input.status === "Seguimiento pendiente") === (input.dueDay !== undefined),
+  "Indica una fecha solo para un seguimiento pendiente.");
 
 export function closed(status: string) {
   return ["Perdida", "Cancelada", "Ganada"].includes(status);

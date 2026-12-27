@@ -536,3 +536,24 @@ it("agrega vínculos sin atribuir apartados existentes ni modificar saldos", asy
   expect(await sales()).toEqual(before);
   expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
 });
+
+it("instala la agenda sin inventar fechas para oportunidades pendientes", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  await client.executeMultiple(`
+    DROP TABLE FollowUp;
+    INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz');
+    INSERT INTO Opportunity (id, businessId, customerId, productId, origin, amountCents, status, owner, updatedAt)
+      SELECT 'o','b','c',id,'Mostrador',500,'Seguimiento pendiente','Ana',CURRENT_TIMESTAMP
+      FROM Product WHERE businessId='b' LIMIT 1;
+  `);
+  const before = await sales();
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  expect((await client.execute("SELECT * FROM FollowUp")).rows).toEqual([]);
+  await client.execute("INSERT INTO FollowUp VALUES ('b','o','2099-01-01')");
+  expect(await ensureReservations(client)).toEqual({ changed: false });
+  expect(await migrateWithClient(client)).toEqual({ changed: false });
+  expect((await client.execute("SELECT dueDay FROM FollowUp")).rows).toEqual([{ dueDay: "2099-01-01" }]);
+  expect(await sales()).toEqual(before);
+  expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
+});
