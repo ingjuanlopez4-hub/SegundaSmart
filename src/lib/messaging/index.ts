@@ -1,8 +1,8 @@
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
+import type { z } from "zod";
 import { db } from "../db";
 import { mexicoPhone } from "../phone";
-import { requestKey } from "../validation";
+import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
 import { simulatedAdapter } from "./simulated";
 
@@ -53,19 +53,48 @@ export async function receiveMessage(provider: Provider, input: InboundMessage) 
   });
 }
 
-const replyInput = z.object({
-  conversationId: z.string().cuid(), requestKey,
-  body: z.string().trim().min(1, "Escribe un mensaje").max(4000),
-}).strict();
 export const serviceWindowMs = 24 * 60 * 60 * 1000;
+type AdapterFor = (provider: Provider) => MessagingAdapter;
+type Contact = { businessId: string; customerId: string | null; phone: string | null };
+
+/** Quien se registró después de escribir todavía no está enlazado: también se busca por teléfono. */
+export function linkedCustomer(tx: Prisma.TransactionClient, { businessId, customerId, phone }: Contact) {
+  if (!customerId && !phone) return null;
+  return tx.customer.findFirst({
+    where: customerId ? { businessId, id: customerId } : { businessId, phone: phone! },
+    select: { id: true, name: true, phone: true },
+  });
+}
+
+/** Motivo por el que no se puede responder, o null. La pantalla y el envío usan la misma regla. */
+export async function replyBlock(tx: Prisma.TransactionClient, conversation: Contact & {
+  lastInboundAt: Date | null; channel: { sendingEnabled: boolean; provider: string };
+}, adapterFor: AdapterFor = messagingAdapter) {
+  const { businessId, channel, lastInboundAt } = conversation;
+  if (!channel.sendingEnabled) return "Los envíos están desactivados en este canal.";
+  if (!lastInboundAt || Date.now() - lastInboundAt.getTime() >= serviceWindowMs)
+    return "Pasaron 24 horas desde el último mensaje del cliente.";
+  const customer = await linkedCustomer(tx, conversation);
+  const consent = customer && await tx.customerConsent.findFirst({
+    where: { businessId, customerId: customer.id, purpose: "Seguimiento" }, orderBy: { id: "desc" }, select: { granted: true },
+  });
+  if (consent?.granted === false) return "El cliente solicitó la baja de seguimiento.";
+  try {
+    adapterFor(channel.provider as Provider);
+  } catch (error) {
+    if (error instanceof MessagingConflict) return error.message;
+    throw error;
+  }
+  return null;
+}
 
 /**
  * Respuesta manual. Se registra antes de llamar al proveedor. Repetir la clave
  * devuelve el registro sin reenviar, incluso si el resultado fue incierto.
  */
-export async function sendReply(user: { id: string; businessId: string }, input: z.input<typeof replyInput>,
-  adapterFor: (provider: Provider) => MessagingAdapter = messagingAdapter) {
-  const { conversationId, requestKey, body } = replyInput.parse(input);
+export async function sendReply(user: { id: string; businessId: string }, input: Omit<z.input<typeof replyInput>, "businessId">,
+  adapterFor: AdapterFor = messagingAdapter) {
+  const { conversationId, requestKey, body } = replyInput.omit({ businessId: true }).parse(input);
   const { businessId, id: actorId } = user;
   const where = { businessId_requestKey: { businessId, requestKey } };
   const replay = async (tx: Prisma.TransactionClient) => {
@@ -79,18 +108,12 @@ export async function sendReply(user: { id: string; businessId: string }, input:
     if (prior) return { prior };
     const conversation = await tx.conversation.findFirst({ where: { businessId, id: conversationId }, include: { channel: true } });
     if (!conversation) throw new MessagingConflict("Conversación no disponible.");
-    const { channel, customerId, lastInboundAt, externalUserId } = conversation;
-    if (!channel.sendingEnabled) throw new MessagingConflict("Los envíos están desactivados en este canal.");
-    const now = new Date();
-    if (!lastInboundAt || now.getTime() - lastInboundAt.getTime() >= serviceWindowMs)
-      throw new MessagingConflict("Pasaron 24 horas desde el último mensaje del cliente.");
-    const consent = customerId ? await tx.customerConsent.findFirst({
-      where: { businessId, customerId, purpose: "Seguimiento" }, orderBy: { id: "desc" }, select: { granted: true },
-    }) : null;
-    if (consent?.granted === false) throw new MessagingConflict("El cliente solicitó la baja de seguimiento.");
+    const blocked = await replyBlock(tx, conversation, adapterFor);
+    if (blocked) throw new MessagingConflict(blocked);
+    const { channel, externalUserId } = conversation;
     const adapter = adapterFor(channel.provider as Provider);
     const message = await tx.message.create({ data: { businessId, channelId: channel.id, conversationId, requestKey, actorId, body,
-      direction: "saliente", status: "pendiente", sentAt: now } });
+      direction: "saliente", status: "pendiente", sentAt: new Date() } });
     return { message, adapter, channelExternalId: channel.externalId, externalUserId };
   }).catch(async error => {
     // Otra solicitud con la misma clave pudo ganar entre la lectura y la escritura.

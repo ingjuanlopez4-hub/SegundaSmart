@@ -138,3 +138,13 @@
 - **Bloqueo.** developers.facebook.com no es accesible desde este entorno. Solo se consultaron resúmenes de búsqueda de ese dominio (reintentos hasta siete días con posibles duplicados, firma HMAC-SHA256 en X-Hub-Signature-256, teléfono omitible). Leer las páginas completas antes de escribir el adaptador real.
 - **Límites.** Los mensajes pendientes o inciertos no se concilian todavía. Sin estados de entrega. Sin flujo móvil porque no hay pantalla.
 - **Próxima tarea y aceptación.** F2-02 con la documentación accesible, webhook con verificación de firma sobre los bytes originales. Una firma inválida no debe modificar nada. Si continúa el bloqueo, avanzar con la bandeja de F2-03 sobre los datos guardados.
+
+### 27 de diciembre de 2026 · Fase 2 · F2-03 parcial
+
+- **Cambio observable.** /app/mensajes muestra conversaciones con «Por responder», historial, respuesta manual y resultado de cada envío. Si no se puede responder explica el motivo. Sin canal conectado dirige a Clientes. El acceso solo aparece cuando la tienda tiene un canal, y hoy no hay forma de crear uno desde la aplicación.
+- **Defectos corregidos.** La baja de un cliente registrado después de escribir no se consultaba hasta su siguiente mensaje. Clientes tocaba los bordes de la pantalla por faltar la clase page-content.
+- **Archivos.** src/app/app/mensajes, src/app/api/mensajes, src/lib/messaging (inbox, input e index), página y lista de Clientes, y documentación. Sin migraciones ni dependencias nuevas.
+- **Comandos y resultados.** Node 22.24.0. Pasaron npm run lint, npm run typecheck, npm test (408/408 en 43 archivos), VERCEL=0 npm run build y git diff --check.
+- **Prueba móvil.** Chromium emulado a 360 × 800, SQLite independiente y datos sintéticos insertados en la base. En modo desarrollo con el simulador se perdió a propósito la respuesta HTTP y al reintentar quedó un solo mensaje. Con la compilación de producción el simulador quedó bloqueado y sin formulario. Sin desbordamiento y con margen lateral.
+- **Límites.** Los mensajes nuevos se ven al pulsar Actualizar. Sin fotos, estados de entrega ni control del agente. Un envío sin confirmar no se concilia. Sin Android físico.
+- **Próxima tarea y aceptación.** F2-02, con developers.facebook.com accesible. Una firma inválida no modifica nada y un evento repetido deja un mensaje.

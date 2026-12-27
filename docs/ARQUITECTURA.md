@@ -22,11 +22,11 @@ CustomerInterest usa una clave de negocio, cliente y categoría normalizada. Por
 
 ### Mensajería
 
-src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce eventos ya verificados y envía. El simulador trabaja en memoria, sin red, y se rechaza con NODE_ENV=production. El proveedor real `whatsapp` está cerrado hasta implementarlo con la documentación de Meta. No hay ruta HTTP ni pantalla conectadas.
+src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce eventos ya verificados y envía. El simulador trabaja en memoria, sin red, y se rechaza con NODE_ENV=production. El proveedor real `whatsapp` está cerrado hasta implementarlo con la documentación de Meta. No hay ruta de recepción. /app/mensajes consulta lo guardado y POST /api/mensajes envía la respuesta manual.
 
-MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. Si el teléfono coincide con un Customer de la misma tienda lo enlaza, sin crear clientes ni permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
+MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. replyBlock concentra los motivos de bloqueo para que la pantalla y el envío apliquen la misma regla. Si el teléfono coincide con un Customer de la misma tienda lo enlaza, sin crear clientes ni permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
 
-sendReply comprueba en transacción canal encendido, 24 horas desde el último mensaje entrante y ausencia de baja de Seguimiento, y registra el mensaje antes de llamar al proveedor. Un error del proveedor deja el resultado incierto. Repetir la clave nunca reenvía. Si el proceso se interrumpe queda pendiente y requiere conciliación.
+sendReply comprueba en transacción canal encendido, 24 horas desde el último mensaje entrante y ausencia de baja de Seguimiento, y registra el mensaje antes de llamar al proveedor. Un error del proveedor deja el resultado incierto. Repetir la clave nunca reenvía. Antes de responder se busca al cliente también por teléfono, para respetar la baja de quien se registró después de escribir. Si el proceso se interrumpe queda pendiente y requiere conciliación.
 
 ## Límites previstos
 

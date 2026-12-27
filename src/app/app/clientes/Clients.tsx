@@ -227,7 +227,7 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
   </form>;
 }
 
-export function Clients({ businessId, rows: initialRows, products, today }: { businessId: string; rows: Row[]; products: Piece[]; today: string }) {
+export function Clients({ businessId, rows: initialRows, products, today, initialQuery }: { businessId: string; rows: Row[]; products: Piece[]; today: string; initialQuery: string }) {
   const [rows, setRows] = useState(initialRows);
   function applyChanges(changed: Row[]) {
     setRows(current => {
@@ -241,7 +241,7 @@ export function Clients({ businessId, rows: initialRows, products, today }: { bu
       return [...byId.values()].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
     });
   }
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState("");
   function openContact(id: string) {
     // Un filtro activo podría ocultar la ficha elegida en la agenda.

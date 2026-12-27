@@ -591,7 +591,7 @@ Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), 
 
 ## Mensajería en desarrollo
 
-La base de mensajería se prueba con un simulador sin red y no tiene pantalla ni recibe mensajes reales. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. Mantén sendingEnabled en falso.
+La base de mensajería se prueba con un simulador sin red y no recibe mensajes reales. /app/mensajes lista las conversaciones guardadas, señala las que están por responder y permite contestar durante las 24 horas posteriores al último mensaje del cliente. El acceso aparece en Clientes solo si la tienda tiene un canal. Sin canal la pantalla lo explica. «Sin confirmar» indica que el envío pudo ocurrir, revisa el canal antes de repetirlo. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging src/app/api/mensajes`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. Mantén sendingEnabled en falso.
 
 ## Resultados de clientes
 
