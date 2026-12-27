@@ -21,7 +21,7 @@ export function reportPeriod(value?: string | string[], today = new Date()) {
 }
 
 // SQLite y libSQL pueden devolver fechas en milisegundos o como texto UTC.
-function timestamp(field: Prisma.Sql) {
+export function timestamp(field: Prisma.Sql) {
   return Prisma.sql`CASE WHEN typeof(${field}) = 'text'
     THEN CAST(ROUND((julianday(${field}) - 2440587.5) * 86400000) AS INTEGER)
     ELSE ${field} END`;

@@ -1,0 +1,21 @@
+import { z } from "zod";
+import { mexicoPhone } from "./phone";
+import { requestKey } from "./validation";
+
+export const stages = ["Nueva", "Contactada", "Interesada", "En negociación", "Seguimiento pendiente", "Perdida", "Cancelada"] as const;
+export const channels = ["Mostrador", "WhatsApp", "Facebook", "Teléfono", "Otro"] as const;
+const common = { requestKey, businessId: z.string().cuid() };
+const note = z.string().trim().min(2, "Escribe al menos dos caracteres").max(160);
+export const crmInput = z.discriminatedUnion("action", [
+  z.object({ ...common, action: z.literal("create"), productId: z.string().cuid("Elige una pieza"),
+    name: z.string().trim().min(2, "Escribe el nombre").max(60),
+    phone: z.string().max(30).transform(mexicoPhone).pipe(z.string().min(1, "Usa un teléfono mexicano de 10 dígitos")),
+    origin: z.enum(channels), note }).strict(),
+  z.object({ ...common, action: z.literal("update"), id: z.string().cuid(),
+    version: z.string().datetime(), status: z.enum(stages), note }).strict(),
+  z.object({ ...common, action: z.literal("link"), id: z.string().cuid(), saleId: z.string().min(1).max(128) }).strict(),
+]);
+
+export function closed(status: string) {
+  return ["Perdida", "Cancelada", "Ganada"].includes(status);
+}

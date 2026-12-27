@@ -484,3 +484,17 @@ describe("costo pendiente en piezas", () => {
     expect((await client.execute("SELECT costPending FROM Product LIMIT 0")).columns).toEqual(["costPending"]);
   });
 });
+
+it("agrega el CRM a una tienda con ventas y repite ambos ejecutores sin cambiar sus datos", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  const before = await sales();
+  await client.executeMultiple("DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  await client.execute("INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz')");
+  expect(await ensureReservations(client)).toEqual({ changed: false });
+  expect((await migrateWithClient(client)).changed).toBe(false);
+  expect((await client.execute("SELECT id FROM Customer")).rows).toEqual([{id:"c"}]);
+  expect(await sales()).toEqual(before);
+  expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
+});

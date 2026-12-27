@@ -1,3 +1,4 @@
+import { LinkedSales } from "@/components/LinkedSales";
 import { agedInventory } from "@/lib/aged-inventory";
 import { inventoryHref, reviewDays } from "@/lib/inventory-filters";
 import Link from "next/link";
@@ -32,6 +33,8 @@ export default async function DashboardPage() {
       {total > 0 && <div className="cluster heading-actions"><Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>{available > 0 && <Link className="button secondary" href="/app/ventas">Vender</Link>}</div>}
     </header>
     {total === 0 && <FirstPiece action={<Link className="button intake-button" href="/app/productos/nuevo">Tomar foto de mi primera pieza</Link>} />}
+    <div className="cluster"><Link className="button secondary" href="/app/clientes">Clientes y oportunidades</Link><Link className="button secondary" href="/app/resultados">Resultados</Link></div>
+    <LinkedSales businessId={user.businessId} />
     <div className="amounts-bar"><AmountsToggle /></div>
     <section className="today-summary" aria-labelledby="hoy">
       <div className="today-heading"><h2 id="hoy">Hoy</h2><span className="muted">{today.label}</span></div>

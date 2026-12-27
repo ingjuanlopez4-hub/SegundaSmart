@@ -1,11 +1,8 @@
 import { z } from "zod";
 import type { Shop, Piece } from "./demo";
 
-export function mexicoPhone(value: string) {
-  const digits = value.trim().replace(/[ ().-]/g, "");
-  const match = /^(?:\+?52)?([2-9]\d{9})$/.exec(digits);
-  return match ? "+52" + match[1] : "";
-}
+import { mexicoPhone } from "./phone";
+export { mexicoPhone };
 
 export const inquirySchema = z.object({
   phone: z.string().max(30).transform(mexicoPhone).pipe(z.string().min(1)),
