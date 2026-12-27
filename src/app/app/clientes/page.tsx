@@ -15,7 +15,7 @@ export default async function CustomersPage() {
   const [rows, products] = await Promise.all([
     listOpportunities(businessId),
     db.product.findMany({ where: { businessId, status: "AVAILABLE", reservation: null },
-      select: { id: true, name: true, reference: true }, orderBy: { name: "asc" } }),
+      select: { id: true, name: true, reference: true, category: true, priceCents: true }, orderBy: { name: "asc" } }),
   ]);
   return <main id="contenido" className="page stack crm">
     <header className="cluster">

@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { requireApiUser } from "@/lib/auth";
 import { apiError } from "@/lib/http";
 import { crmInput } from "@/lib/crm-input";
-import { CrmConflict, listOpportunities, recordContact } from "@/lib/crm";
+import { changeInterest, CrmConflict, listOpportunities, recordContact } from "@/lib/crm";
 
 export async function POST(request: Request) {
   const user = await requireApiUser();
@@ -12,10 +12,16 @@ export async function POST(request: Request) {
   if (!input.success) return apiError("Revisa los datos de la consulta.", 422);
   if (user.businessId !== input.data.businessId) return apiError("Vuelve al negocio de la consulta.", 403);
   try {
-    const id = await recordContact(user, input.data);
-    if (input.data.action === "link") return Response.json({ id });
-    const scope = input.data.action === "consent" ? { customerId: id } :
-      input.data.action === "linkReservation" ? { sameProductAs: id } : { id };
+    const { data } = input;
+    if (data.action === "interest" || data.action === "removeInterest") {
+      const id = await changeInterest(user, data);
+      return Response.json({ id, rows: await listOpportunities(user.businessId, { customerId: id }) },
+        { headers: { "Cache-Control": "no-store" } });
+    }
+    const id = await recordContact(user, data);
+    if (data.action === "link") return Response.json({ id });
+    const scope = data.action === "consent" ? { customerId: id } :
+      data.action === "linkReservation" ? { sameProductAs: id } : { id };
     const rows = await listOpportunities(user.businessId, scope);
     return Response.json({ id, rows }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

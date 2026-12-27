@@ -579,6 +579,12 @@ La baja del permiso retira todas las fechas de ese cliente en la tienda. Apartar
 
 La migración aditiva `20261227030000_follow_up` crea FollowUp vacía, sin inventar fechas para los pendientes existentes. Antes de aplicarla respalda base y fotos y ensaya en una copia. Compara los conteos de Opportunity, ContactEvent y Sale y ejecuta `PRAGMA foreign_key_check`. Para revertir el código conserva la tabla. La versión anterior ignora las fechas, así que revisa los pendientes antes de volver a la nueva.
 
+### Preferencias de clientes
+
+En la ficha abre **Qué busca** e indica categoría y, si los conoces, detalle y presupuesto máximo. La preferencia pertenece al cliente y aparece en todas sus fichas de esa tienda. Se listan hasta tres piezas disponibles de la misma categoría, sin distinguir acentos ni mayúsculas, con precio dentro del presupuesto. El detalle no filtra, revísalo a mano. Guardar otra vez la categoría reemplaza sus datos. El máximo es de 10 por cliente. Registrar una preferencia no autoriza contactos ni envía avisos.
+
+La migración aditiva `20261227040000_customer_interest` crea CustomerInterest vacía. Aplica las mismas precauciones de respaldo, conteos y `PRAGMA foreign_key_check`. Para revertir el código conserva la tabla.
+
 Para identificar al comprador, registra la venta en caja y vuelve a /app/clientes. Abre el historial del comprador correcto y confirma el vínculo con la venta. Esta acción es única, sin edición en esta versión. No genera ingresos adicionales ni atribuye la operación a IA. Los datos de /demo siguen separados. Usa datos sintéticos para las pruebas del piloto.
 
 Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), [decisiones](docs/DECISIONES.md), [hoja de ruta](docs/ROADMAP.md) y [avance](PROGRESS.md).

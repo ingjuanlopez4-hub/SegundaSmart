@@ -201,6 +201,7 @@ model ProductRequest {
 }
 
 model Customer {
+  interests CustomerInterest[]
   consents CustomerConsent[]
   id            String @id @default(cuid())
   businessId    String
@@ -213,6 +214,21 @@ model Customer {
 
   @@unique([businessId, phone])
   @@unique([businessId, id])
+}
+
+/// Lo que busca un cliente. Una preferencia por categoría: guardarla otra vez la reemplaza.
+model CustomerInterest {
+  businessId  String
+  customerId  String
+  customer    Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Cascade)
+  categoryKey String
+  category    String
+  detail      String?
+  maxCents    Int?
+  owner       String
+  createdAt   DateTime @default(now())
+
+  @@id([businessId, customerId, categoryKey])
 }
 
 model Opportunity {

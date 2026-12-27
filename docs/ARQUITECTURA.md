@@ -16,6 +16,10 @@ La baja de Seguimiento cambia los pendientes a Contactada y borra su próxima ac
 
 FollowUp guarda la fecha vigente de una oportunidad con clave compuesta de negocio y oportunidad. dueOn es un día de Hermosillo en texto AAAA-MM-DD, sin hora, para no desplazarlo entre zonas. La fila existe solo mientras el seguimiento está vigente. recordContact vuelve a comprobar permiso, versión, disponibilidad y plazo dentro de la transacción. stopFollowUps retira estado y fecha en la misma transacción de la baja, el apartado, la cancelación o la venta. El evento conserva la fecha acordada en su nota. FollowUp no es una cola y ningún proceso la despacha.
 
+### Preferencias
+
+CustomerInterest usa una clave de negocio, cliente y categoría normalizada. Por eso repetir un guardado o un retiro deja el mismo resultado sin guardar claves de solicitud. El último guardado prevalece. src/lib/interests.ts compara categoría y precio sin IA. No se usa para enviar avisos y cualquier uso futuro deberá comprobar el permiso de la finalidad.
+
 ## Límites previstos
 
 - Extraer OpenAI detrás de un proveedor de texto validado y mantener las reglas de precio y disponibilidad fuera del modelo. photo-storage ya separa disco y Blob.

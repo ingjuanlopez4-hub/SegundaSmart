@@ -4,6 +4,7 @@ import Link from "next/link";
 import { flushSync } from "react-dom";
 import { createContext, useContext, useRef, useState, type FormEvent } from "react";
 import { PrivateAmount } from "@/components/PrivateAmount";
+import { matchingPieces } from "@/lib/interests";
 import { groupAgenda, lastContact } from "@/lib/agenda";
 import { channels, closed, crmInput, maxFollowUpDays, purposes, stages } from "@/lib/crm-input";
 import type { listOpportunities } from "@/lib/crm";
@@ -12,7 +13,8 @@ import { dayKey, formatDay, reportZone } from "@/lib/report-day";
 import { newRequestKey } from "@/lib/request-key";
 
 type Row = Awaited<ReturnType<typeof listOpportunities>>[number];
-type Piece = { id: string; name: string; reference: string };
+type Piece = { id: string; name: string; reference: string; category: string; priceCents: number };
+const shownMatches = 3;
 const date = new Intl.DateTimeFormat("es-MX", { timeZone: reportZone, dateStyle: "medium", timeStyle: "short" });
 
 function allowsFollowUp(row: Row) {
@@ -116,6 +118,53 @@ function Permissions({ row }: { row: Row }) {
       {history.length ? <ol>{history.map(c => <li key={c.id}>
         {c.purpose} · {c.granted ? "Autorizado" : "Baja"} · {c.source} · {date.format(c.createdAt)} · {c.owner}
       </li>)}</ol> : <p>Sin decisiones registradas.</p>}
+    </div>
+  </details>;
+}
+
+function RemoveInterest({ row, category }: { row: Row; category: string }) {
+  const { submit, busy, feedback } = useRegistration(row.businessId, () => ({ action: "removeInterest", customerId: row.customerId, category }));
+  return <form onSubmit={submit}>
+    <button className="button secondary" disabled={busy} aria-label={"Quitar preferencia " + category}>{busy ? "Quitando…" : "Quitar"}</button>
+    {feedback}
+  </form>;
+}
+
+function Preferences({ row, products }: { row: Row; products: Piece[] }) {
+  const { interests } = row.customer;
+  const { submit, busy, feedback } = useRegistration(row.businessId, form =>
+    ({ action: "interest", customerId: row.customerId, ...Object.fromEntries(new FormData(form)) }));
+  const categories = "categorias-" + row.id;
+  return <details>
+    <summary>Qué busca ({interests.length})</summary>
+    <div className="stack">
+      {interests.length ? <ul className="crm-agenda">{interests.map(interest => {
+        const matches = matchingPieces(interest, products);
+        return <li key={interest.categoryKey}>
+          <div><strong>{interest.category}</strong>{interest.maxCents !== null && <> · hasta <PrivateAmount>{formatMoney(interest.maxCents)}</PrivateAmount></>}
+            {interest.detail && <p>{interest.detail}</p>}
+            {matches.length ? <><small>Disponibles que coinciden ({matches.length})</small>
+              {matches.slice(0, shownMatches).map(piece => <p key={piece.id}>
+                <Link href={"/app/inventario?q=" + encodeURIComponent(piece.reference)}>{piece.name}</Link></p>)}
+              {matches.length > shownMatches && <small>y {matches.length - shownMatches} más en Inventario</small>}</>
+              : <small>Sin piezas disponibles que coincidan.</small>}</div>
+          <RemoveInterest row={row} category={interest.category} />
+        </li>;
+      })}</ul> : <p className="muted">Sin preferencias registradas.</p>}
+      <form onSubmit={submit}>
+        <fieldset className="stack" disabled={busy}>
+          <label className="field">Categoría
+            <input name="category" required minLength={2} maxLength={60} list={categories} autoComplete="off" /></label>
+          <datalist id={categories}>{[...new Set(products.map(p => p.category))].map(c => <option key={c} value={c} />)}</datalist>
+          <label className="field">Detalle (opcional)
+            <input name="detail" maxLength={160} autoComplete="off" placeholder="Talla, color o marca" /></label>
+          <label className="field">Presupuesto máximo en MXN (opcional)
+            <input name="budget" inputMode="decimal" maxLength={12} autoComplete="off" /></label>
+          <small>Coincide por categoría y presupuesto. El detalle se revisa a mano. Repetir una categoría reemplaza la anterior. No autoriza contactos.</small>
+          <button className="button secondary">{busy ? "Guardando…" : "Guardar preferencia"}</button>
+        </fieldset>
+        {feedback}
+      </form>
     </div>
   </details>;
 }
@@ -237,6 +286,7 @@ export function Clients({ businessId, rows: initialRows, products, today }: { bu
         </div>
         {available && row.nextAction && stage !== "Seguimiento bloqueado" && <p><strong>Próxima acción</strong> · {row.nextAction}{row.followUp && <> · {formatDay(row.followUp.dueOn)}</>}</p>}
         {row.lossReason && <p>Motivo · {row.lossReason}</p>}
+        <Preferences row={row} products={products} />
         <Permissions row={row} />
         <details id={"contacto-" + row.id}>
           <summary>Contacto e historial ({row.events.length})</summary>

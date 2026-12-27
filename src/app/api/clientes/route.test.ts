@@ -331,3 +331,43 @@ it.each(["baja", "apartado", "venta", "cierre"])("retira la fecha por %s y solo 
   expect((await find(second.id)).followUp).toEqual(reason === "baja" ? null : { dueOn: dayKey() });
   expect(await countDueFollowUps(db, a, dayKey())).toBe(reason === "baja" ? 0 : 1);
 });
+
+it("guarda una preferencia por categoría sin duplicar, conceder permiso ni cruzar tiendas", async () => {
+  await create();
+  await create({ productId: two });
+  const [{ customerId }] = await listOpportunities(a);
+  const interest = { action: "interest", customerId, category: "Ropa", detail: "Talla M", budget: "350.25" };
+  expect((await Promise.all([send(interest), send(interest)])).map(r => r.status)).toEqual([200, 200]);
+  const replaced = await send({ ...interest, category: " ROPÁ ", detail: "", budget: "" });
+  const { rows } = await replaced.json();
+  expect(rows).toHaveLength(2);
+  for (const row of rows) expect(row.customer.interests).toEqual([
+    { categoryKey: "ropa", category: "ROPÁ", detail: null, maxCents: null },
+  ]);
+  expect((await send(interest)).status).toBe(200);
+  expect((await listOpportunities(a))[0].customer).toMatchObject({ consents: [], interests: [{ maxCents: 35025, detail: "Talla M" }] });
+  for (const wrong of [{ budget: "0" }, { budget: "-5" }, { budget: "1.234" }, { budget: "1000000.01" }, { category: " " }, { category: "´´´" }, { owner: "Otra" }])
+    expect((await send({ ...interest, ...wrong })).status).toBe(422);
+  auth.mockResolvedValue(user(b));
+  for (const action of [interest, { action: "removeInterest", customerId, category: "Ropa" }]) {
+    expect((await send(action)).status).toBe(403);
+    expect((await send({ ...action, businessId: b })).status).toBe(409);
+  }
+  auth.mockResolvedValueOnce(null);
+  expect((await send(interest)).status).toBe(401);
+  auth.mockResolvedValue(user(a));
+  expect(await db.customerInterest.count({ where: { customerId } })).toBe(1);
+  const remove = { action: "removeInterest", customerId, category: "ropa" };
+  for (let i = 0; i < 2; i += 1) expect((await send(remove)).status).toBe(200);
+  expect(await db.customerInterest.count({ where: { customerId } })).toBe(0);
+});
+
+it("limita las preferencias y permite editar al llegar al máximo", async () => {
+  await create();
+  const [{ customerId }] = await listOpportunities(a);
+  const save = (category: string) => send({ action: "interest", customerId, category, detail: "", budget: "" });
+  for (let i = 0; i < 10; i += 1) expect((await save("Categoría " + i)).status).toBe(200);
+  expect((await save("Otra")).status).toBe(409);
+  expect((await save("categoria 3")).status).toBe(200);
+  expect(await db.customerInterest.count({ where: { customerId } })).toBe(10);
+});
