@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { createContext, useContext, useRef, useState, type FormEvent } from "react";
 import { PrivateAmount } from "@/components/PrivateAmount";
-import { channels, closed, crmInput, stages } from "@/lib/crm-input";
+import { channels, closed, crmInput, purposes, stages } from "@/lib/crm-input";
 import type { listOpportunities } from "@/lib/crm";
 import { formatMoney } from "@/lib/money";
 import { reportZone } from "@/lib/report-day";
@@ -14,29 +13,32 @@ type Row = Awaited<ReturnType<typeof listOpportunities>>[number];
 type Piece = { id: string; name: string; reference: string };
 const date = new Intl.DateTimeFormat("es-MX", { timeZone: reportZone, dateStyle: "medium", timeStyle: "short" });
 
+function allowsFollowUp(row: Row) {
+  return row.customer.consents.find(c => c.purpose === "Seguimiento")?.granted === true;
+}
+
 function state(row: Row) {
   if (closed(row.status)) return row.status;
   if (row.product.status === "SOLD") return "Pieza vendida";
-  return row.product.reservation ? "Pieza apartada" : row.status;
+  if (row.product.reservation) return "Pieza apartada";
+  if (row.status === "Seguimiento pendiente" && !allowsFollowUp(row)) return "Seguimiento bloqueado";
+  return row.status;
 }
 
-function ContactForm({ businessId, row, products }: { businessId: string; row?: Row; products?: Piece[] }) {
-  const router = useRouter();
-  const [status, setStatus] = useState(row?.status ?? "Nueva");
+const ApplyChanges = createContext<(changed: Row[]) => void>(() => {});
+
+function useRegistration(businessId: string, build: (form: HTMLFormElement) => object) {
+  const applyChanges = useContext(ApplyChanges);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const pending = useRef(false);
   const retry = useRef({ payload: "", key: "" });
-  const sale = row?.product.sale;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current) return;
     const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
-    const data = !row ? { action: "create", ...fields } : sale ?
-      { action: "link", id: row.id, saleId: sale.id } :
-      { action: "update", id: row.id, version: row.updatedAt.toISOString(), ...fields };
+    const data = build(form);
     const payload = JSON.stringify(data);
     if (payload !== retry.current.payload) retry.current = { payload, key: newRequestKey() };
     const parsed = crmInput.safeParse({ ...data, businessId, requestKey: retry.current.key });
@@ -48,12 +50,15 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
     try {
       const response = await fetch("/api/clientes", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data) });
-      const result = await response.json();
+      const result = JSON.parse(await response.text(), (key, value) =>
+        key === "createdAt" || key === "updatedAt" ? new Date(value) : value);
       if (!response.ok) return setError(result.error);
       form.reset();
       retry.current.payload = "";
       setSaved(true);
-      router.refresh();
+      // Vincular también cambia el total del servidor y otras consultas de la pieza.
+      if (parsed.data.action === "link") window.location.reload();
+      else applyChanges(result.rows);
     } catch {
       setError("No se pudo confirmar el registro. Reintenta con los mismos datos.");
     } finally {
@@ -61,6 +66,67 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
       setBusy(false);
     }
   }
+  const feedback = <>
+    {error && <p role="alert" className="field-error">{error}</p>}
+    {saved && <p role="status">Registro guardado.</p>}
+  </>;
+  return { submit, busy, feedback };
+}
+
+function ConsentForm({ row, purpose }: { row: Row; purpose: typeof purposes[number] }) {
+  const last = row.customer.consents.find(c => c.purpose === purpose);
+  const { submit, busy, feedback } = useRegistration(row.businessId, form => {
+    const fields = new FormData(form);
+    return { action: "consent", customerId: row.customerId, purpose, previousId: last?.id ?? null,
+      granted: fields.get("decision") === "grant", source: fields.get("source") };
+  });
+  return <form onSubmit={submit}>
+    <fieldset className="stack" disabled={busy}>
+      <legend>{purpose} · {last ? last.granted ? "Autorizado" : "Baja" : "Sin permiso"}</legend>
+      <label className="field">Decisión del cliente
+        <select name="decision" required defaultValue="">
+          <option value="">Elige una decisión</option>
+          {!last?.granted && <option value="grant">Autorizó expresamente</option>}
+          {last?.granted !== false && <option value="revoke">Solicitó la baja</option>}
+        </select>
+      </label>
+      <label className="field">Dónde lo indicó
+        <select name="source" required defaultValue="">
+          <option value="">Elige el origen</option>
+          {channels.map(c => <option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <button className="button secondary">{busy ? "Guardando…" : "Guardar decisión"}</button>
+    </fieldset>
+    {feedback}
+  </form>;
+}
+
+function Permissions({ row }: { row: Row }) {
+  const history = row.customer.consents;
+  return <details>
+    <summary>Permisos de contacto</summary>
+    <div className="stack">
+      <p>Aplica a todas las piezas de este cliente en tu negocio. La baja de seguimiento cancela sus pendientes. No se envían mensajes.</p>
+      {purposes.map(purpose => <ConsentForm key={purpose + (history.find(c => c.purpose === purpose)?.id ?? "")}
+        row={row} purpose={purpose} />)}
+      {history.length ? <ol>{history.map(c => <li key={c.id}>
+        {c.purpose} · {c.granted ? "Autorizado" : "Baja"} · {c.source} · {date.format(c.createdAt)} · {c.owner}
+      </li>)}</ol> : <p>Sin decisiones registradas.</p>}
+    </div>
+  </details>;
+}
+
+function ContactForm({ businessId, row, products }: { businessId: string; row?: Row; products?: Piece[] }) {
+  const [status, setStatus] = useState(row?.status ?? "Nueva");
+  const sale = row?.product.sale;
+  const { submit, busy, feedback } = useRegistration(businessId, form => {
+    const fields = Object.fromEntries(new FormData(form));
+    return !row ? { action: "create", ...fields } : sale ?
+      { action: "link", id: row.id, saleId: sale.id } :
+      { action: "update", id: row.id, version: row.updatedAt.toISOString(), ...fields };
+  });
+  const allowed = row && allowsFollowUp(row);
   return <form onSubmit={submit}>
     <fieldset className="stack" disabled={busy}>
       {products && <>
@@ -75,25 +141,37 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
       </>}
       {sale ? <label><input type="checkbox" required /> Confirmo que {row.customer.name} compró esta pieza por <PrivateAmount>{formatMoney(sale.amountCents)}</PrivateAmount>. Vincular no genera otro cobro.</label> : <>
         {row && <label className="field">Estado<select name="status" value={status} onChange={e => setStatus(e.target.value)}>
-          {stages.map(s => <option key={s}>{s}</option>)}</select></label>}
+          {stages.map(s => <option key={s} disabled={s === "Seguimiento pendiente" && !allowed}>{s}</option>)}</select>{!allowed && <small>Para dar seguimiento, registra el permiso del cliente.</small>}</label>}
         <label className="field">{closed(status) ? "Motivo de cierre" : "Próxima acción"}
           <input name="note" required minLength={2} maxLength={160} /></label>
       </>}
       <button className="button">{busy ? "Guardando…" : sale ? "Vincular venta" : row ? "Guardar contacto" : "Registrar consulta"}</button>
     </fieldset>
-    {error && <p role="alert" className="field-error">{error}</p>}
-    {saved && <p role="status">Registro guardado.</p>}
+    {feedback}
   </form>;
 }
 
-export function Clients({ businessId, rows, products }: { businessId: string; rows: Row[]; products: Piece[] }) {
+export function Clients({ businessId, rows: initialRows, products }: { businessId: string; rows: Row[]; products: Piece[] }) {
+  const [rows, setRows] = useState(initialRows);
+  function applyChanges(changed: Row[]) {
+    setRows(current => {
+      const byId = new Map(current.map(row => [row.id, row]));
+      for (const row of changed) {
+        const previous = byId.get(row.id);
+        if (previous && previous.updatedAt > row.updatedAt) continue;
+        if (previous && (previous.customer.consents[0]?.id ?? 0) > (row.customer.consents[0]?.id ?? 0)) continue;
+        byId.set(row.id, row);
+      }
+      return [...byId.values()].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    });
+  }
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const term = query.trim().toLowerCase();
   const matches = rows.filter(row => (!filter || state(row) === filter) &&
     ([row.customer.name, row.product.name, row.product.reference].some(value => value.toLowerCase().includes(term)) ||
       (/^[+0-9 ().-]+$/.test(term) && row.customer.phone.includes(term.replace(/[ ().-]/g, "")))));
-  return <>
+  return <ApplyChanges.Provider value={applyChanges}>
     <details className="panel crm-new">
       <summary>Nueva consulta</summary>
       {products.length ? <ContactForm businessId={businessId} products={products} /> :
@@ -103,7 +181,7 @@ export function Clients({ businessId, rows, products }: { businessId: string; ro
       <label className="field">Buscar<input type="search" placeholder="Nombre, teléfono o pieza" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <label className="field">Filtrar por estado<select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">Todos</option>
-        {[...stages, "Pieza apartada", "Pieza vendida", "Ganada"].map(s => <option key={s}>{s}</option>)}
+        {[...stages, "Seguimiento bloqueado", "Pieza apartada", "Pieza vendida", "Ganada"].map(s => <option key={s}>{s}</option>)}
       </select></label>
     </div>}
     <p role="status" className="muted">{!rows.length ? "Aún no hay clientes. Abre Nueva consulta para registrar el primer interés." :
@@ -119,8 +197,9 @@ export function Clients({ businessId, rows, products }: { businessId: string; ro
           <p>Importe inicial · <PrivateAmount>{formatMoney(row.amountCents)}</PrivateAmount> MXN</p>
           <p className="muted">{row.origin} · {date.format(row.updatedAt)} · {row.owner}</p>
         </div>
-        {available && <p><strong>Próxima acción</strong> · {row.nextAction}</p>}
+        {available && row.nextAction && stage !== "Seguimiento bloqueado" && <p><strong>Próxima acción</strong> · {row.nextAction}</p>}
         {row.lossReason && <p>Motivo · {row.lossReason}</p>}
+        <Permissions row={row} />
         <details>
           <summary>Contacto e historial ({row.events.length})</summary>
           <p>{row.customer.phone} · Atención humana</p>
@@ -136,5 +215,5 @@ export function Clients({ businessId, rows, products }: { businessId: string; ro
         {canLink && <p>Si fue su compra, vincula la venta desde Contacto e historial.</p>}
       </article>;
     })}
-  </>;
+  </ApplyChanges.Provider>;
 }

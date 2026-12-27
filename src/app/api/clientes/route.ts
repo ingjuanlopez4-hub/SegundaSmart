@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { requireApiUser } from "@/lib/auth";
 import { apiError } from "@/lib/http";
 import { crmInput } from "@/lib/crm-input";
-import { CrmConflict, recordContact } from "@/lib/crm";
+import { CrmConflict, listOpportunities, recordContact } from "@/lib/crm";
 
 export async function POST(request: Request) {
   const user = await requireApiUser();
@@ -13,7 +13,10 @@ export async function POST(request: Request) {
   if (user.businessId !== input.data.businessId) return apiError("Vuelve al negocio de la consulta.", 403);
   try {
     const id = await recordContact(user, input.data);
-    return Response.json({ id });
+    if (input.data.action === "link") return Response.json({ id });
+    const scope = input.data.action === "consent" ? { customerId: id } : { id };
+    const rows = await listOpportunities(user.businessId, scope);
+    return Response.json({ id, rows }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof CrmConflict) return apiError(error.message, 409);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")

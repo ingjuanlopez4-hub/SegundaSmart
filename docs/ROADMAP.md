@@ -5,7 +5,7 @@ La numeración corresponde al encargo actual. TASKS.md conserva los identificado
 | Fase | Entrega y aceptación pendiente |
 |---|---|
 | 0 | Auditoría local en AUDITORIA.md. Repetir en Android, HTTPS externo y restauración Turso y Blob de prueba. |
-| 1 | CRM manual aislado y deduplicado. Completar consentimiento, preferencias, conversaciones, agenda y asociación explícita de apartados. Dos negocios con el mismo teléfono deben conservar historias independientes. |
+| 1 | CRM manual aislado y deduplicado. Permisos manuales por propósito disponibles. Completar preferencias, conversaciones, agenda y asociación explícita de apartados. Dos negocios con el mismo teléfono deben conservar historias independientes. |
 | 2 | Adaptador Cloud API y simulador local. Un evento repetido produce un solo mensaje y una baja bloquea envíos. |
 | 3 | Vendedor con datos públicos, recuperación, cobranza, rotación, reactivación y analista. Probar instrucciones hostiles, fallas, límites y transferencia humana sin cambios económicos. |
 | 4 | Clientes, Hoy y Resultados con navegación móvil y acceso secundario a administración. Verificar teclado, privacidad y prioridad por urgencia e importe. |

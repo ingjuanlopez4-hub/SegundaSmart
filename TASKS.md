@@ -8,8 +8,9 @@ La [hoja de ruta](SegundaSmart_AI_Partner_Codex.md) conserva el calendario y los
 | F0-02 | Verificada localmente | F0-01 | Aislamiento, reintentos, venta única, abonos, cancelación y catálogo cubiertos abajo. Repetir ante cambios de persistencia. |
 | F0-03 | Parcial | F0-02 | Venta sin red y reintento verificados en Chromium. Restauración local de SQLite y fotos comprobada. Conflicto entre clientes simulado. Restauración automática A y B, sesiones 401/403 y QR con HTTPS local probados. Faltan HTTPS externo, Android físico y almacenamiento remoto. |
 | F0-04 | Revisada localmente | F0-01 | Datos de ejemplo, CI y requisitos de Meta en DEMO.md. Pruebas de cobrado neto en src/lib/demo.test.ts. Canal real pendiente de autorización y configuración. |
-| F1-01 a F1-04 | CRM manual parcial en /app/clientes | F0 | Persistencia por tienda, teléfono mexicano, historial, pérdida y vínculo de venta. Faltan otros países, consentimiento, agenda y vínculo explícito con apartados. |
-| F2-01 a F7-04 | Pendientes | Cierre de la fase anterior | Seguir la hoja de ruta por orden. |
+| F1-01 a F1-04 | CRM manual parcial en /app/clientes | F0 | Persistencia por tienda, teléfono mexicano, historial, pérdida y vínculo de venta. Faltan otros países, agenda y vínculo explícito con apartados. |
+| F2-04 | Parcial | F1-01 | Permisos manuales y bajas por propósito en Clientes. Pendientes reglas de canal, plantilla y verificación previa al envío. |
+| Resto de F2-01 a F7-04 | Pendientes | Cierre de la fase anterior | Seguir la hoja de ruta por orden. |
 
 ## Mapa de la aplicación
 

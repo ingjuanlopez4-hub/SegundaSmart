@@ -6,10 +6,16 @@ Se conserva el monolito Next con runtime Node. Las páginas privadas resuelven r
 
 Business → Customer → Opportunity → ContactEvent. Customer se identifica dentro de la tienda por teléfono mexicano normalizado. Una pareja cliente y pieza conserva un historial. La oportunidad registra origen, importe de la pieza al iniciar, responsable, estado y próxima acción. Los eventos conservan autor y hora. Una pieza apartada o vendida bloquea nuevos contactos. Solo una confirmación explícita puede vincular la venta. La captura manual no implica consentimiento ni intervención de IA.
 
+### Permisos manuales
+
+CustomerConsent guarda una fila por decisión con clave compuesta de negocio y cliente, actor de la sesión, origen y hora del servidor. El mayor id por cliente, negocio y finalidad determina el permiso vigente. Sin decisión se deniega. previousId evita reemplazar decisiones posteriores desde una pestaña antigua. La clave de reintento evita duplicar una decisión.
+
+La baja de Seguimiento cambia los pendientes a Contactada y borra su próxima acción en la misma transacción. Los eventos anteriores se conservan. Los pendientes heredados se muestran bloqueados y se retiran al registrar la primera decisión. Promociones es independiente. El futuro trabajador deberá volver a consultar requireConsent antes de despachar y validar canal, plantilla, oportunidad, disponibilidad y control humano. El CRM actual solo cambia estados manuales.
+
 ## Límites previstos
 
 - Extraer OpenAI detrás de un proveedor de texto validado y mantener las reglas de precio y disponibilidad fuera del modelo. photo-storage ya separa disco y Blob.
-- Separar la recepción de Meta de la mensajería de salida. WebhookEvent deduplica eventos. Conversation y Message conservan el historial, CustomerConsent registra propósito y bajas. WaitingList representa demanda sin pieza.
+- Separar la recepción de Meta de la mensajería de salida. WebhookEvent deduplica eventos. Conversation y Message conservan el historial, el canal deberá respetar CustomerConsent. WaitingList representa demanda sin pieza.
 - FollowUp y AutomationRule producen OutboxJob. Un proceso programado reclama por versión y vencimiento, registra AutomationRun y reconcilia resultados inciertos. No usar memoria del proceso serverless como cola.
 - AIInteraction e Intervention identifican la ayuda prestada. RevenueAttribution reparte una sola venta neta entre intervenciones según BusinessSettings. AuditLog registra decisiones sensibles sin copiar conversaciones completas.
 - El proveedor de pagos informa estados comprobados. Solo el dominio de caja decide si corresponde una venta o un cobro. Ver DECISIONES.md.

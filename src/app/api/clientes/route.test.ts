@@ -105,3 +105,67 @@ it("vincula una venta verificada una sola vez y mantiene abierta la otra pieza",
   expect(await getDeals(b, period)).toEqual([]);
   expect(await db.sale.count({ where: { businessId: a } })).toBe(1);
 });
+
+it("exige permiso específico, cancela todos los pendientes y no reactiva por reintento", async () => {
+  await create();
+  await create({ productId: two });
+  const rows = await listOpportunities(a);
+  const customerId = rows[0].customerId;
+  const permission = { action: "consent", customerId, purpose: "Seguimiento", granted: true,
+    source: "Mostrador", previousId: null, requestKey: crypto.randomUUID() };
+  const schedule = (row: typeof rows[number]) => send({ action: "update", id: row.id,
+    version: row.updatedAt.toISOString(), status: "Seguimiento pendiente", note: "Confirmar talla" });
+  expect((await schedule(rows[0])).status).toBe(409);
+  expect((await send({ ...permission, purpose: "Promociones", requestKey: crypto.randomUUID() })).status).toBe(200);
+  expect((await schedule(rows[0])).status).toBe(409);
+  expect((await send(permission)).status).toBe(200);
+  for (const row of rows) expect((await schedule(row)).status).toBe(200);
+  const [pending] = await listOpportunities(a);
+  const previousId = pending.customer.consents[0].id;
+  const revoke = { ...permission, granted: false, previousId, requestKey: crypto.randomUUID() };
+  const response = await send(revoke);
+  expect(response.status).toBe(200);
+  const { rows: changes } = await response.json();
+  expect(changes).toHaveLength(2);
+  expect(changes[0]).toMatchObject({ customerId, status: "Contactada", nextAction: null });
+  expect((await send(revoke)).status).toBe(200);
+  expect((await send(permission)).status).toBe(200);
+  expect((await send({ ...permission, requestKey: crypto.randomUUID(), previousId })).status).toBe(409);
+  expect((await send({ ...revoke, granted: true })).status).toBe(409);
+  const refreshed = await listOpportunities(a);
+  for (const row of refreshed) {
+    expect(row).toMatchObject({ status: "Contactada", nextAction: null });
+    expect((await schedule(row)).status).toBe(409);
+    expect(row.customer.consents).toMatchObject([
+      { granted: false, purpose: "Seguimiento", source: "Mostrador", owner: "Responsable" },
+      { granted: true, purpose: "Seguimiento" }, { granted: true, purpose: "Promociones" },
+    ]);
+  }
+  expect((await send({ ...permission, previousId: refreshed[0].customer.consents[0].id,
+    requestKey: crypto.randomUUID() })).status).toBe(200);
+  expect((await listOpportunities(a)).every(row => row.nextAction === null)).toBe(true);
+});
+
+it("aísla permisos por negocio con el mismo teléfono y admite una baja inicial", async () => {
+  await create();
+  const [row] = await listOpportunities(a);
+  const decision = { action: "consent", customerId: row.customerId, purpose: "Seguimiento",
+    granted: false, source: "WhatsApp", previousId: null };
+  expect((await send({ ...decision, purpose: "Todo" })).status).toBe(422);
+  expect((await send({ ...decision, actorId: b })).status).toBe(422);
+  expect((await send(decision)).status).toBe(200);
+  auth.mockResolvedValue(user(b));
+  await create({ businessId: b, productId: foreign });
+  expect((await send({ ...decision, businessId: b })).status).toBe(409);
+  expect((await listOpportunities(b))[0].customer.consents).toEqual([]);
+  expect((await listOpportunities(a))[0].customer.consents).toHaveLength(1);
+});
+
+it("no reactiva pendientes anteriores a la migración al conceder el primer permiso", async () => {
+  await create();
+  const [row] = await listOpportunities(a);
+  await db.opportunity.update({ where: { id: row.id }, data: { status: "Seguimiento pendiente" } });
+  expect((await send({ action: "consent", customerId: row.customerId, purpose: "Seguimiento",
+    source: "Teléfono", granted: true, previousId: null })).status).toBe(200);
+  expect((await listOpportunities(a))[0]).toMatchObject({ status: "Contactada", nextAction: null });
+});

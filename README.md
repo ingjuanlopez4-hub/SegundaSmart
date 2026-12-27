@@ -563,6 +563,10 @@ En desarrollo local genera el cliente con `npm run db:generate` y aplica el esqu
 
 En /app abre **Clientes y oportunidades** y elige **Nueva consulta**. Selecciona una pieza disponible e indica nombre, teléfono mexicano, canal y siguiente acción. Repetir el número con o sin +52 agrupa consultas dentro de la tienda. El responsable es la persona que registra el contacto. Busca por teléfono, nombre o referencia. Desde **Contacto e historial** registra avances o el motivo de cierre. Una pieza apartada pausa la atención de todos sus interesados. El registro no otorga permiso para enviar mensajes.
 
+En **Permisos de contacto**, elige Seguimiento o Promociones, registra la decisión expresa y dónde la comunicó el cliente. La autorización se aplica a todas sus piezas en esa tienda. Una baja de seguimiento retira los pendientes y conserva el historial. Otra autorización permite registrar nuevos pendientes. No se programa una fecha ni se envían mensajes. El origen indica dónde se obtuvo la decisión y no autoriza un canal de salida.
+
+La migración aditiva `20261227010000_consent` crea CustomerConsent sin otorgar permisos a clientes existentes. Ensaya sobre una copia de SQLite y fotos. Compara los conteos de Customer, Opportunity y Sale antes y después, verifica que CustomerConsent esté vacía en la instalación inicial y ejecuta `PRAGMA foreign_key_check`. Si falla, conserva el respaldo y suspende los seguimientos. Una versión anterior puede ignorar las bajas aunque se conserve la tabla.
+
 Para identificar al comprador, registra la venta en caja y vuelve a /app/clientes. Abre el historial del comprador correcto y confirma el vínculo con la venta. Esta acción es única, sin edición en esta versión. No genera ingresos adicionales ni atribuye la operación a IA. Los datos de /demo siguen separados. Usa datos sintéticos para las pruebas del piloto.
 
 Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), [decisiones](docs/DECISIONES.md), [hoja de ruta](docs/ROADMAP.md) y [avance](PROGRESS.md).
