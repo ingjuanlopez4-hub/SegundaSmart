@@ -189,3 +189,13 @@
 - **Medición.** Compilación de producción, Chromium emulado a 360 × 800 y datos sintéticos. Negocios pasó de 3 de 10 a 15 de 15, costo de 6 de 10 a 15 de 15 y ventas de 8 de 10 a 30 de 30. Actualizar mensajes terminó en 40 de 40. Con red retrasada el aviso apareció y funcionó en 3 de 3. Registro, sesión, alta y edición de piezas no fallaron en 35 repeticiones cada uno y no se cambiaron.
 - **Comandos y resultados.** Pasaron npm run lint, npm run typecheck, npm test (440/440 en 46 archivos), VERCEL=0 npm run build y git diff --check.
 - **Límites.** Sin Android físico. Las mediciones son un guion local, no una prueba automática del repositorio.
+
+### 27 de diciembre de 2026 · Clientes en el menú y agenda en Resumen
+
+- **Cambio observable.** Clientes tiene acceso propio en el menú inferior y lateral, activo también en Mensajes. Resumen muestra siempre la agenda, con los tres seguimientos más urgentes o un estado vacío con enlace a Clientes. Sustituye al aviso que solo aparecía con pendientes. Cada seguimiento abre la ficha de su cliente.
+- **Implementación.** AgendaSummary, nextFollowUps y countFollowUps, limitados al negocio y a piezas disponibles. Sin migración ni dependencias.
+- **Comandos y resultados.** Pasaron npm run lint, npm run typecheck, npm test (440/440 en 46 archivos), VERCEL=0 npm run build y git diff --check. Dos pruebas existentes cubren ahora orden, límite, otra tienda, baja, apartado, venta y cierre en la agenda del Resumen.
+- **Navegador.** Compilación de producción y Chromium emulado con datos sintéticos. Los seis accesos caben sin desbordar a 320, 360, 390 y 430 px. Escritorio revisado a 1280 px. Sin errores de consola.
+- **Fallo conocido.** Un toque en el menú a veces no navega por el mismo defecto de Next 15.5. Ocurrió en 3 de 160 toques y el segundo funcionó. Ya sucedía antes de este cambio, con 5 de 72 en la copia anterior con Next 15.5.31. La agenda usa enlaces nativos y respondió en 64 de 64.
+- **Límites.** Sin Android físico.
+- **Próxima tarea y aceptación.** Corregir el toque sin respuesta del menú sin recargar formularios a medias ni perder ventas pendientes.
