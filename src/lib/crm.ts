@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { z } from "zod";
+import { stopFollowUps } from "./follow-ups";
+import { reportDay } from "./report-day";
 import { db } from "./db";
 import { closed, type purposes, type crmInput } from "./crm-input";
 
@@ -44,8 +46,7 @@ export async function recordContact(user: {id: string; businessId: string; name:
       } });
       // Una primera autorización tampoco reactiva pendientes previos a la migración.
       if (purpose === "Seguimiento" && (!granted || !last)) {
-        await tx.opportunity.updateMany({ where: { businessId, customerId, status: "Seguimiento pendiente" },
-          data: { status: "Contactada", nextAction: null } });
+        await stopFollowUps(tx, businessId, { customerId });
       }
       return customerId;
     }
@@ -95,8 +96,17 @@ export async function recordContact(user: {id: string; businessId: string; name:
       } else {
         if (product.status !== "AVAILABLE" || product.reservation || input.version !== current.updatedAt.toISOString())
           throw new CrmConflict("La pieza o la oportunidad cambió. Actualiza la página.");
-        if (input.status === "Seguimiento pendiente")
+        const { dueDay } = input;
+        if (dueDay) {
           await requireConsent(tx, businessId, current.customerId, "Seguimiento");
+          if (dueDay < reportDay(now)) throw new CrmConflict("Elige hoy o una fecha posterior en Hermosillo.");
+          await tx.followUp.upsert({
+            where: { businessId_opportunityId: { businessId, opportunityId: id } },
+            create: { businessId, opportunityId: id, dueDay }, update: { dueDay },
+          });
+        } else {
+          await tx.followUp.deleteMany({ where: { businessId, opportunityId: id } });
+        }
         opportunity = await tx.opportunity.update({ where: { id, businessId },
           data: { owner, status: input.status, nextAction: closed(input.status) ? null : note,
             lossReason: closed(input.status) ? note : null } });
@@ -104,7 +114,8 @@ export async function recordContact(user: {id: string; businessId: string; name:
       }
     }
     await tx.contactEvent.create({ data: { businessId, requestKey, fingerprint, opportunityId: opportunity.id,
-      actorId, owner, note, status: input.action === "linkReservation" ? "Apartado vinculado" : opportunity.status } });
+      actorId, owner, note: input.action === "update" && input.dueDay ? `${input.dueDay} · ${note}` : note,
+      status: input.action === "linkReservation" ? "Apartado vinculado" : opportunity.status } });
     return opportunity.id;
   });
 }
@@ -115,6 +126,7 @@ export function listOpportunities(businessId: string, scope: { customerId: strin
   return db.opportunity.findMany({
     where: { ...filter, businessId }, orderBy: { updatedAt: "desc" },
     include: {
+      followUp: { select: { dueDay: true } },
       customer: { select: { phone: true, name: true,
         consents: { where: { businessId }, orderBy: { id: "desc" },
           select: { id: true, purpose: true, granted: true, source: true, owner: true, createdAt: true } } } },

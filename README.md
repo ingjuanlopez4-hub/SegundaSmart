@@ -563,7 +563,7 @@ En desarrollo local genera el cliente con `npm run db:generate` y aplica el esqu
 
 En /app abre **Clientes y oportunidades** y elige **Nueva consulta**. Selecciona una pieza disponible e indica nombre, teléfono mexicano, canal y siguiente acción. Repetir el número con o sin +52 agrupa consultas dentro de la tienda. El responsable es la persona que registra el contacto. Busca por teléfono, nombre o referencia. Desde **Contacto e historial** registra avances o el motivo de cierre. Una pieza apartada pausa la atención de todos sus interesados. El registro no otorga permiso para enviar mensajes.
 
-En **Permisos de contacto**, elige Seguimiento o Promociones, registra la decisión expresa y dónde la comunicó el cliente. La autorización se aplica a todas sus piezas en esa tienda. Una baja de seguimiento retira los pendientes y conserva el historial. Otra autorización permite registrar nuevos pendientes. No se programa una fecha ni se envían mensajes. El origen indica dónde se obtuvo la decisión y no autoriza un canal de salida.
+En **Permisos de contacto**, elige Seguimiento o Promociones, registra la decisión expresa y dónde la comunicó el cliente. La autorización se aplica a todas sus piezas en esa tienda. Una baja de seguimiento retira los pendientes y conserva el historial. Otra autorización permite registrar nuevos pendientes. La agenda es interna y no envía mensajes. El origen indica dónde se obtuvo la decisión y no autoriza un canal de salida.
 
 La migración aditiva `20261227010000_consent` crea CustomerConsent sin otorgar permisos a clientes existentes. Ensaya sobre una copia de SQLite y fotos. Compara los conteos de Customer, Opportunity y Sale antes y después, verifica que CustomerConsent esté vacía en la instalación inicial y ejecuta `PRAGMA foreign_key_check`. Si falla, conserva el respaldo y suspende los seguimientos. Una versión anterior puede ignorar las bajas aunque se conserve la tabla.
 
@@ -591,3 +591,9 @@ npm run typecheck
 node_modules/.bin/vitest run
 npm run build
 ```
+
+### Agenda de Clientes
+
+En **Contacto e historial**, elige **Seguimiento pendiente** con permiso vigente, indica la próxima acción y guarda una fecha desde hoy en Hermosillo. Repite con otra pieza del mismo cliente. El filtro **Agenda por fecha** muestra primero los pendientes antiguos sin fecha y después los fechados en orden ascendente. Comprueba los avisos **Vencido**, **Hoy** y **Programado**. Para reprogramar, guarda otra fecha en la misma ficha. Para retirar la tarea, cambia el estado. Una baja retira todas las del cliente en ese negocio. Apartar o vender retira las de la pieza. El historial conserva las fechas registradas.
+
+Antes de aplicar `20261227030000_follow_up`, respalda la base y las fotos sin escrituras concurrentes. Ensaya la migración en una copia. Compara los recuentos de Opportunity, ContactEvent, CustomerConsent y Sale, comprueba que FollowUp empieza vacía y que `PRAGMA integrity_check` devuelve ok y `PRAGMA foreign_key_check` ninguna fila. Al revertir la aplicación conserva la tabla y su índice. Suspende la agenda y concilia estados, fechas, disponibilidad y permisos antes de reactivarla porque la versión anterior no actualiza las fechas.
