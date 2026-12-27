@@ -56,7 +56,8 @@ export async function recordContact(user: {id: string; businessId: string; name:
     }
     const now = new Date();
     let opportunity;
-    const note = input.action === "link" ? "Compra vinculada por el responsable" : input.note;
+    const note = input.action === "link" ? "Compra vinculada por el responsable" :
+      input.action === "linkReservation" ? "Apartado vinculado por el responsable" : input.note;
     if (input.action === "create") {
       const { phone, name, productId, origin } = input;
       const piece = await tx.product.findFirst({ where: { businessId, id: productId, status: "AVAILABLE", reservation: null }, select: { priceCents: true } });
@@ -76,11 +77,17 @@ export async function recordContact(user: {id: string; businessId: string; name:
     } else {
       const current = await tx.opportunity.findFirst({
         where: { businessId, id: input.id },
-        include: { product: { select: { status: true, reservation: { select: { productId: true } }, sale: { select: { id: true, businessId: true } } } } },
+        include: { product: { select: { status: true, reservation: { select: { version: true } }, sale: { select: { id: true, businessId: true } } } } },
       });
       if (!current || closed(current.status)) throw new CrmConflict("La oportunidad no está disponible.");
       const { product, id } = current;
-      if (input.action === "link") {
+      if (input.action === "linkReservation") {
+        if (product.status !== "AVAILABLE" || product.reservation?.version !== input.version)
+          throw new CrmConflict("El apartado cambió. Actualiza la página antes de vincular.");
+        await tx.reservationLink.create({ data: { businessId, productId: current.productId, opportunityId: id } });
+        opportunity = await tx.opportunity.update({ where: { id, businessId },
+          data: { owner, nextAction: null, status: current.status === "Seguimiento pendiente" ? "Contactada" : current.status } });
+      } else if (input.action === "link") {
         if (product.status !== "SOLD" || product.sale?.id !== input.saleId || product.sale.businessId !== businessId)
           throw new CrmConflict("La venta no corresponde a esta pieza.");
         opportunity = await tx.opportunity.update({ where: { id, businessId },
@@ -97,19 +104,22 @@ export async function recordContact(user: {id: string; businessId: string; name:
       }
     }
     await tx.contactEvent.create({ data: { businessId, requestKey, fingerprint, opportunityId: opportunity.id,
-      actorId, owner, note, status: opportunity.status } });
+      actorId, owner, note, status: input.action === "linkReservation" ? "Apartado vinculado" : opportunity.status } });
     return opportunity.id;
   });
 }
 
-export function listOpportunities(businessId: string, scope: { customerId: string } | { id: string } | undefined = undefined) {
+export function listOpportunities(businessId: string, scope: { customerId: string } | { id: string } | { sameProductAs: string } | undefined = undefined) {
+  const filter = scope && "sameProductAs" in scope
+    ? { product: { opportunities: { some: { businessId, id: scope.sameProductAs } } } } : scope;
   return db.opportunity.findMany({
-    where: { ...scope, businessId }, orderBy: { updatedAt: "desc" },
+    where: { ...filter, businessId }, orderBy: { updatedAt: "desc" },
     include: {
       customer: { select: { phone: true, name: true,
         consents: { where: { businessId }, orderBy: { id: "desc" },
           select: { id: true, purpose: true, granted: true, source: true, owner: true, createdAt: true } } } },
-      product: { select: { name: true, reference: true, status: true, reservation: { select: { productId: true } },
+      product: { select: { name: true, reference: true, status: true, reservation: {
+        select: { version: true, holder: true, link: { select: { opportunityId: true } } } },
         sale: { select: { id: true, amountCents: true, opportunity: { select: { id: true } } } } } },
       events: { where: { businessId }, orderBy: { createdAt: Prisma.SortOrder.desc },
         select: { createdAt: true, owner: true, note: true, status: true, requestKey: true } },

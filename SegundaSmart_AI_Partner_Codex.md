@@ -72,7 +72,7 @@ Si el tiempo se agota, aplaza el chat analítico abierto, los avisos secundarios
 - [ ] F1-01 — Reutilizar o modelar Customer, Conversation, Message, Opportunity, CustomerInterest, FollowUp, Consent y BusinessEvent. Relacionar las entidades con el negocio activo y las piezas correspondientes.
 - [ ] F1-02 — Normalizar teléfonos por país y evitar duplicados dentro del mismo negocio. Permitir que un mismo comprador consulte en dos tiendas sin compartir sus historiales.
 - [ ] F1-03 — Crear una lista móvil de interesados con producto, último contacto, responsable, próxima acción y estado. Incluir búsqueda, detalle y registro manual.
-- [ ] F1-04 — Vincular una oportunidad con apartado o venta existente mediante identificadores verificables. Registrar motivo de pérdida y detener tareas incompatibles con el estado actual.
+- [x] F1-04 — Vincular una oportunidad con apartado o venta existente mediante identificadores verificables. Registrar motivo de pérdida y detener tareas incompatibles con el estado actual.
 
 **Aceptación.** Dos consultas de una persona por dos piezas generan un cliente y dos oportunidades diferenciadas. Vender una pieza cierra solo la oportunidad correspondiente y evita nuevos ofrecimientos de esa pieza.
 

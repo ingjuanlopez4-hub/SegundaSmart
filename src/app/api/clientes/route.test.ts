@@ -1,3 +1,4 @@
+import { POST as reserve } from "../apartados/route";
 import { getDeals, resultRange, summarize } from "@/lib/results";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
@@ -168,4 +169,87 @@ it("no reactiva pendientes anteriores a la migración al conceder el primer perm
   expect((await send({ action: "consent", customerId: row.customerId, purpose: "Seguimiento",
     source: "Teléfono", granted: true, previousId: null })).status).toBe(200);
   expect((await listOpportunities(a))[0]).toMatchObject({ status: "Contactada", nextAction: null });
+});
+
+async function movement(operation: object) {
+  const id = crypto.randomUUID();
+  const response = await reserve(new Request("http://localhost/api/apartados", {
+    method: "POST", body: JSON.stringify({ productId: one, operation: { id, ...operation } }),
+  }));
+  expect(response.status).toBe(200);
+  return id;
+}
+const opening = { action: "open", holder: "Luz", amount: "100", method: "Efectivo" };
+
+it("confirma solo a la persona elegida, conserva el vínculo al abonar y exige confirmar la venta aparte", async () => {
+  const first = await (await create()).json();
+  const second = await (await create({ phone: "6620000001" })).json();
+  const version = await movement(opening);
+  const link = { action: "linkReservation", id: second.id, version, requestKey: crypto.randomUUID() };
+  const result = await send(link);
+  expect(result.status).toBe(200);
+  expect((await result.json()).rows).toHaveLength(2);
+  expect((await send(link)).status).toBe(200);
+  expect((await send({ ...link, id: first.id, requestKey: crypto.randomUUID() })).status).toBe(409);
+  expect(await db.reservation.findUnique({ where: { productId: one } })).toMatchObject({ paidCents: 10000, version });
+  expect(await db.reservationEntry.count({ where: { productId: one } })).toBe(1);
+  const paid = await movement({ action: "pay", version, amount: "50.25", method: "Efectivo" });
+  const rows = await listOpportunities(a);
+  expect(rows.find(r => r.id === second.id)?.events).toHaveLength(2);
+  expect(rows.find(r => r.id === first.id)?.events).toHaveLength(1);
+  expect(rows[0].product.reservation?.link?.opportunityId).toBe(second.id);
+  await movement({ action: "pay", version: paid, amount: "200", method: "Transferencia" });
+  expect(await db.reservationLink.count({ where: { productId: one } })).toBe(0);
+  expect((await listOpportunities(a)).every(row => !row.saleId)).toBe(true);
+  expect(await db.sale.findMany({ where: { productId: one } })).toMatchObject([{ amountCents: 35025 }]);
+});
+
+it("rechaza otra tienda, otra pieza y versiones canceladas o sustituidas", async () => {
+  const { id } = await (await create()).json();
+  const other = await (await create({ productId: two })).json();
+  const version = await movement(opening);
+  const link = { action: "linkReservation", id, version };
+  auth.mockResolvedValueOnce(user(b));
+  expect((await send({ ...link, businessId: b })).status).toBe(409);
+  expect((await send({ ...link, id: other.id })).status).toBe(409);
+  expect((await send({ ...link, version: "invalida" })).status).toBe(422);
+  expect((await send(link)).status).toBe(200);
+  await movement({ action: "cancel", version, refunded: true });
+  expect((await send(link)).status).toBe(409);
+  const replacement = await movement(opening);
+  expect((await send(link)).status).toBe(409);
+  expect((await listOpportunities(a)).find(r => r.id === id)?.product.reservation?.link).toBeNull();
+  expect((await send({ ...link, version: replacement })).status).toBe(200);
+});
+
+it("retira seguimientos al apartar o vender sin reactivarlos al cancelar", async () => {
+  await create();
+  await create({ productId: two });
+  const rows = await listOpportunities(a);
+  await send({ action: "consent", customerId: rows[0].customerId, purpose: "Seguimiento",
+    granted: true, source: "Mostrador", previousId: null });
+  for (const row of rows) {
+    expect((await send({ action: "update", id: row.id, version: row.updatedAt.toISOString(),
+      status: "Seguimiento pendiente", note: "Revisar talla" })).status).toBe(200);
+  }
+  const version = await movement(opening);
+  await movement({ action: "cancel", version, refunded: true });
+  const after = await listOpportunities(a);
+  expect(after.find(r => r.productId === one)).toMatchObject({ status: "Contactada", nextAction: null });
+  expect(after.find(r => r.productId === two)?.status).toBe("Seguimiento pendiente");
+  await registerSale(db, { businessId: a, productId: two, amountCents: 35025 });
+  expect((await listOpportunities(a)).every(r => !r.nextAction && r.status === "Contactada")).toBe(true);
+});
+
+it("dos confirmaciones simultáneas dejan un vínculo y un evento", async () => {
+  const first = await (await create()).json();
+  const second = await (await create({ phone: "6620000001" })).json();
+  const version = await movement(opening);
+  const responses = await Promise.all([first, second].map(({ id }) =>
+    send({ action: "linkReservation", id, version })));
+  expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
+  const winner = (await responses.find(r => r.ok)!.json()).id;
+  const rows = await listOpportunities(a);
+  expect(rows[0].product.reservation?.link?.opportunityId).toBe(winner);
+  expect(rows.flatMap(r => r.events).filter(e => e.status === "Apartado vinculado")).toHaveLength(1);
 });

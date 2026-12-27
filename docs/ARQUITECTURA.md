@@ -19,3 +19,9 @@ La baja de Seguimiento cambia los pendientes a Contactada y borra su próxima ac
 - FollowUp y AutomationRule producen OutboxJob. Un proceso programado reclama por versión y vencimiento, registra AutomationRun y reconcilia resultados inciertos. No usar memoria del proceso serverless como cola.
 - AIInteraction e Intervention identifican la ayuda prestada. RevenueAttribution reparte una sola venta neta entre intervenciones según BusinessSettings. AuditLog registra decisiones sensibles sin copiar conversaciones completas.
 - El proveedor de pagos informa estados comprobados. Solo el dominio de caja decide si corresponde una venta o un cobro. Ver DECISIONES.md.
+
+## Apartado vigente
+
+ReservationLink tiene una clave primaria por pieza y referencias a Reservation y a la terna negocio, pieza y oportunidad. El servidor obtiene la pieza de la oportunidad y compara la versión del apartado con la confirmada en pantalla dentro de la transacción del evento. Cada abono cambia la versión y conserva la fila activa. Al borrar el apartado, la eliminación en cascada retira el vínculo. El evento conserva la decisión y su autor. La liquidación requiere confirmar la atribución de venta por separado.
+
+Abrir o cancelar un apartado y vender retiran en la misma transacción los estados Seguimiento pendiente de la pieza y negocio, incluso si el apartado era anterior a la migración. El historial y los permisos se conservan.

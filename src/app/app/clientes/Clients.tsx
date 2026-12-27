@@ -20,6 +20,7 @@ function allowsFollowUp(row: Row) {
 function state(row: Row) {
   if (closed(row.status)) return row.status;
   if (row.product.status === "SOLD") return "Pieza vendida";
+  if (row.product.reservation?.link?.opportunityId === row.id) return "Apartado vinculado";
   if (row.product.reservation) return "Pieza apartada";
   if (row.status === "Seguimiento pendiente" && !allowsFollowUp(row)) return "Seguimiento bloqueado";
   return row.status;
@@ -120,10 +121,12 @@ function Permissions({ row }: { row: Row }) {
 function ContactForm({ businessId, row, products }: { businessId: string; row?: Row; products?: Piece[] }) {
   const [status, setStatus] = useState(row?.status ?? "Nueva");
   const sale = row?.product.sale;
+  const reservation = row?.product.reservation;
   const { submit, busy, feedback } = useRegistration(businessId, form => {
     const fields = Object.fromEntries(new FormData(form));
     return !row ? { action: "create", ...fields } : sale ?
-      { action: "link", id: row.id, saleId: sale.id } :
+      { action: "link", id: row.id, saleId: sale.id } : reservation ?
+      { action: "linkReservation", id: row.id, version: reservation.version } :
       { action: "update", id: row.id, version: row.updatedAt.toISOString(), ...fields };
   });
   const allowed = row && allowsFollowUp(row);
@@ -139,13 +142,15 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
         </div>
         <small>Registrar una consulta no envía mensajes ni autoriza contactos comerciales.</small>
       </>}
-      {sale ? <label><input type="checkbox" required /> Confirmo que {row.customer.name} compró esta pieza por <PrivateAmount>{formatMoney(sale.amountCents)}</PrivateAmount>. Vincular no genera otro cobro.</label> : <>
+      {reservation ? <label>
+        <input type="checkbox" required /> Confirmo que el apartado a nombre de {reservation.holder} corresponde a {row.customer.name} ({row.customer.phone}). Vincular no cambia el saldo ni registra una venta.
+      </label> : sale ? <label><input type="checkbox" required /> Confirmo que {row.customer.name} compró esta pieza por <PrivateAmount>{formatMoney(sale.amountCents)}</PrivateAmount>. Vincular no genera otro cobro.</label> : <>
         {row && <label className="field">Estado<select name="status" value={status} onChange={e => setStatus(e.target.value)}>
           {stages.map(s => <option key={s} disabled={s === "Seguimiento pendiente" && !allowed}>{s}</option>)}</select>{!allowed && <small>Para dar seguimiento, registra el permiso del cliente.</small>}</label>}
         <label className="field">{closed(status) ? "Motivo de cierre" : "Próxima acción"}
           <input name="note" required minLength={2} maxLength={160} /></label>
       </>}
-      <button className="button">{busy ? "Guardando…" : sale ? "Vincular venta" : row ? "Guardar contacto" : "Registrar consulta"}</button>
+      <button className="button">{busy ? "Guardando…" : reservation ? "Vincular apartado" : sale ? "Vincular venta" : row ? "Guardar contacto" : "Registrar consulta"}</button>
     </fieldset>
     {feedback}
   </form>;
@@ -181,7 +186,7 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
       <label className="field">Buscar<input type="search" placeholder="Nombre, teléfono o pieza" value={query} onChange={e => setQuery(e.target.value)} /></label>
       <label className="field">Filtrar por estado<select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">Todos</option>
-        {[...stages, "Seguimiento bloqueado", "Pieza apartada", "Pieza vendida", "Ganada"].map(s => <option key={s}>{s}</option>)}
+        {[...stages, "Seguimiento bloqueado", "Pieza apartada", "Apartado vinculado", "Pieza vendida", "Ganada"].map(s => <option key={s}>{s}</option>)}
       </select></label>
     </div>}
     <p role="status" className="muted">{!rows.length ? "Aún no hay clientes. Abre Nueva consulta para registrar el primer interés." :
@@ -189,6 +194,7 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
     {matches.map(row => {
       const stage = state(row);
       const available = !closed(stage) && row.product.status === "AVAILABLE" && !row.product.reservation;
+      const canLinkReservation = stage === "Pieza apartada" && !row.product.reservation?.link;
       const canLink = stage === "Pieza vendida" && row.product.sale && !row.product.sale.opportunity;
       return <article key={row.id} className="panel stack">
         <header className="cluster"><h2>{row.customer.name}</h2><strong>{stage}</strong></header>
@@ -206,12 +212,13 @@ export function Clients({ businessId, rows: initialRows, products }: { businessI
           <ol>{row.events.map(e => <li key={e.requestKey}>
             <small>{date.format(e.createdAt)} · {e.owner} · {e.status}</small><p>{e.note}</p>
           </li>)}</ol>
-          {(available || canLink) && <ContactForm key={row.updatedAt.toISOString()} row={row} businessId={businessId} />}
+          {(available || canLink || canLinkReservation) && <ContactForm key={row.product.reservation?.version ?? row.updatedAt.toISOString()} row={row} businessId={businessId} />}
         </details>
         {available && <div className="cluster">
           <Link className="button secondary" href={"/app/inventario?q=" + encodeURIComponent(row.product.reference)}>Ver pieza</Link>
           <Link className="button" href={"/app/ventas?producto=" + row.productId}>Registrar venta</Link>
         </div>}
+        {canLinkReservation && <p>Verifica el teléfono y vincula el apartado desde Contacto e historial.</p>}
         {canLink && <p>Si fue su compra, vincula la venta desde Contacto e historial.</p>}
       </article>;
     })}
