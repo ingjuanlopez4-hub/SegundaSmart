@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AMOUNTS_INIT_SCRIPT } from "@/lib/amount-privacy";
 import { THEME_COLORS, THEME_INIT_SCRIPT } from "@/lib/theme";
+import { NavigationWake } from "@/components/NavigationWake";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <a className="skip-link" href="#contenido">Saltar al contenido</a>
+        <NavigationWake />
         {children}
       </body>
     </html>

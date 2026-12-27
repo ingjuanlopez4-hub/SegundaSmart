@@ -48,6 +48,8 @@ sendingEnabled se cambia en /app/mensajes/canal, nace apagado y se puede apagar 
 
 En Next 15.5 la respuesta de router.refresh() a veces queda lista sin mostrarse hasta que otro render alcanza esa zona. El parche 15.5.31 no lo corrige. Tras una acción del usuario usa window.location.assign o reload. En segundo plano sigue el patrón de SaleSync: renderedAt indica si llegaron datos nuevos, un render cada medio segundo los aplica y a los cinco segundos se ofrece recargar. router.push seguido de refresh se conserva en acceso, salida y alta o edición de piezas, donde no se observó el fallo.
 
+La misma suspensión afectaba a los enlaces. La respuesta llegaba y React dejaba la navegación pendiente sin nada que la retomara. NavigationWake, en el layout raíz, provoca una actualización como transición cada 400 ms durante los 15 segundos siguientes a un toque, envío o cambio de historial. No recarga ni repite solicitudes. Al actualizar Next, quítalo y mide de nuevo antes de conservarlo.
+
 ## Límites previstos
 
 - Extraer OpenAI detrás de un proveedor de texto validado y mantener las reglas de precio y disponibilidad fuera del modelo. photo-storage ya separa disco y Blob.
