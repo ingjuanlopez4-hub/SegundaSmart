@@ -591,7 +591,13 @@ Consulta [auditoría](docs/AUDITORIA.md), [arquitectura](docs/ARQUITECTURA.md), 
 
 ## Mensajería en desarrollo
 
-La base de mensajería se prueba con un simulador sin red y no recibe mensajes reales. /app/mensajes lista las conversaciones guardadas, señala las que están por responder y permite contestar durante las 24 horas posteriores al último mensaje del cliente. El acceso aparece en Clientes solo si la tienda tiene un canal. Sin canal la pantalla lo explica. «Sin confirmar» indica que el envío pudo ocurrir, revisa el canal antes de repetirlo. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging src/app/api/mensajes`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. Mantén sendingEnabled en falso.
+La base de mensajería se prueba con un simulador sin red y eventos firmados de ejemplo. Todavía no se ha conectado a una cuenta real. /app/mensajes lista las conversaciones guardadas, señala las que están por responder y permite contestar durante las 24 horas posteriores al último mensaje del cliente. El acceso aparece en Clientes solo si la tienda tiene un canal. Sin canal la pantalla lo explica. «Sin confirmar» indica que el envío pudo ocurrir, revisa el canal antes de repetirlo. Repite sus casos con `DATABASE_URL=file:./test.db node_modules/.bin/vitest run src/lib/messaging src/app/api/mensajes src/app/api/webhooks`. La migración aditiva `20261227050000_messaging` crea MessagingChannel, Conversation y Message vacías. Aplica las mismas precauciones de respaldo y `PRAGMA foreign_key_check`. Para revertir el código conserva las tablas. Mantén sendingEnabled en falso. `20261227060000_delivery_status` agrega DeliveryStatus con las mismas precauciones.
+
+Para recibir de WhatsApp, en un entorno de prueba autorizado:
+
+1. Guarda en las variables del servidor, nunca en el repositorio, WHATSAPP_APP_SECRET con el secreto de la aplicación de Meta y WHATSAPP_VERIFY_TOKEN con un texto aleatorio elegido por ti. Vuelve a desplegar.
+2. En el panel de Meta, WhatsApp, Configuración, usa la URL `https://TU-DOMINIO/api/webhooks/whatsapp` y ese token. Suscribe solo el campo `messages`.
+3. Asocia el identificador del número (phone_number_id) a la tienda. Aún no hay pantalla para hacerlo, así que hasta agregarla los eventos se aceptan y se descartan.
 
 ## Resultados de clientes
 

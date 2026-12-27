@@ -319,6 +319,7 @@ model MessagingChannel {
   sendingEnabled Boolean  @default(false)
   createdAt      DateTime @default(now())
   conversations  Conversation[]
+  deliveries     DeliveryStatus[]
 
   @@unique([provider, externalId])
   @@unique([businessId, id])
@@ -363,4 +364,16 @@ model Message {
   @@unique([channelId, externalId])
   @@unique([businessId, requestKey])
   @@index([conversationId, sentAt])
+}
+
+/// Último estado de entrega informado por el canal. Puede llegar antes de guardar el envío.
+model DeliveryStatus {
+  channelId  String
+  externalId String
+  businessId String
+  channel    MessagingChannel @relation(fields: [businessId, channelId], references: [businessId, id], onDelete: Cascade)
+  status     String
+  occurredAt DateTime
+
+  @@id([channelId, externalId])
 }

@@ -148,3 +148,13 @@
 - **Prueba móvil.** Chromium emulado a 360 × 800, SQLite independiente y datos sintéticos insertados en la base. En modo desarrollo con el simulador se perdió a propósito la respuesta HTTP y al reintentar quedó un solo mensaje. Con la compilación de producción el simulador quedó bloqueado y sin formulario. Sin desbordamiento y con margen lateral.
 - **Límites.** Los mensajes nuevos se ven al pulsar Actualizar. Sin fotos, estados de entrega ni control del agente. Un envío sin confirmar no se concilia. Sin Android físico.
 - **Próxima tarea y aceptación.** F2-02, con developers.facebook.com accesible. Una firma inválida no modifica nada y un evento repetido deja un mensaje.
+
+### 27 de diciembre de 2026 · Fase 2 · F2-02
+
+- **Cambio observable.** Ninguno hasta conectar un número. La bandeja ya puede mostrar Enviado, Entregado, Leído o No se entregó.
+- **Implementación.** /api/webhooks/whatsapp, src/lib/messaging (whatsapp y events, más adapter, inbox, index y simulated), migración 20261227060000_delivery_status, .env.example, pruebas y documentación. Sin dependencias nuevas. Documentación de Meta leída tras autorizar el propietario el dominio.
+- **Comandos y resultados.** Node 22.24.0. Pasaron npm run lint, npm run typecheck, npm test (418/418 en 44 archivos), VERCEL=0 npm run build y git diff --check. Los 10 casos del webhook se repitieron cuatro veces.
+- **Pruebas.** Firma ausente, ajena, alterada o sin secreto con cero cambios. Tres entregas simultáneas con un mensaje. Dos tiendas en un lote, número desconocido, persona sin teléfono, elementos ilegibles, límite de 3 MB, estados en desorden, cambio de número que conserva la baja y error real de SQLite a mitad del lote con reintento sin duplicados. Una prueba inicial falló por espiar el cliente de Prisma y se sustituyó por el error real.
+- **Prueba por HTTP.** Contra la compilación de producción, con firmas de OpenSSL y datos sintéticos, dos recorridos con Chromium emulado a 360 × 800. Sin variables configuradas responde 503.
+- **Límites.** Sin eventos reales de Meta. Los mensajes a un número sin registrar se descartan. Un lote de 1000 elementos no se midió contra Turso, si excede el tiempo Meta reintenta y continúa. Las fotos se guardan como contenido que no es texto. Grupos no contemplados.
+- **Próxima tarea y aceptación.** Alta del número por tienda, con envíos apagados, sin permitir que dos negocios registren el mismo. Después el envío por Cloud API en una cuenta de prueba autorizada.

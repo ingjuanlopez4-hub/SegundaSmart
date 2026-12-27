@@ -25,7 +25,7 @@ const enable = () => db.messagingChannel.updateMany({ where: { businessId: a }, 
 const staff = () => ({ id: "ana", businessId: a });
 
 it("el mismo evento tres veces, seguido o simultáneo, deja un mensaje", async () => {
-  const [message] = simulatedAdapter().parse({ messages: [{ ...event(), sentAt: new Date().toISOString() }] });
+  const { messages: [message] } = simulatedAdapter().parse({ messages: [{ ...event(), sentAt: new Date().toISOString() }] });
   const results = await Promise.all([1, 2, 3].map(() => receiveMessage("simulado", message)));
   expect(results.sort()).toEqual(["duplicado", "duplicado", "guardado"]);
   expect(await receive({ body: "Otro texto" })).toBe("duplicado");

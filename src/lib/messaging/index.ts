@@ -7,9 +7,9 @@ import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./ad
 import { simulatedAdapter } from "./simulated";
 
 export class MessagingConflict extends Error {}
-type Provider = "simulado" | "whatsapp";
+export type Provider = "simulado" | "whatsapp";
 
-/** La integración real queda cerrada hasta implementarla con la documentación de Meta. */
+/** WhatsApp solo recibe por ahora. Su envío queda cerrado hasta implementarlo y probarlo con una cuenta autorizada. */
 export function messagingAdapter(provider: Provider, environment: string | undefined = process.env.NODE_ENV): MessagingAdapter {
   if (provider === "simulado" && environment !== "production") return simulatedAdapter();
   throw new MessagingConflict("Este canal de mensajes no está disponible.");

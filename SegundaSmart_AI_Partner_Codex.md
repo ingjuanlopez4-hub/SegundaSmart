@@ -79,7 +79,7 @@ Si el tiempo se agota, aplaza el chat analítico abierto, los avisos secundarios
 ### Fase 2 · Integrar WhatsApp
 
 - [ ] F2-01 — Definir una interfaz de mensajería con adaptadores simulado y real. Verificar la documentación oficial vigente de Meta antes de implementar el proveedor real.
-- [ ] F2-02 — Validar origen y firma de eventos, identificar el negocio por su canal configurado y guardar cada mensaje una sola vez mediante su identificador externo. Manejar eventos fuera de orden.
+- [x] F2-02 — Validar origen y firma de eventos, identificar el negocio por su canal configurado y guardar cada mensaje una sola vez mediante su identificador externo. Manejar eventos fuera de orden.
 - [ ] F2-03 — Implementar bandeja de entrada, historial, respuesta manual, fotos y estados de entrega. Permitir que el vendedor tome el control y suspenda al agente.
 - [ ] F2-04 — Registrar autorización de contacto por finalidad, origen y fecha, así como su revocación. Comprobar la elegibilidad del mensaje y la plantilla aplicable antes del envío. Mantener los envíos reales desactivados por defecto.
 

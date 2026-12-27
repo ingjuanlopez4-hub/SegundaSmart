@@ -7,7 +7,7 @@ const events = z.object({ messages: z.array(inboundMessage.extend({ sentAt: z.co
 export function simulatedAdapter(respond?: () => SendResult | Promise<SendResult>) {
   const sent: Parameters<MessagingAdapter["send"]>[0][] = [];
   const adapter: MessagingAdapter = {
-    parse: payload => events.parse(payload).messages,
+    parse: payload => ({ messages: events.parse(payload).messages, deliveries: [], identities: [], skipped: 0 }),
     async send(message) {
       sent.push(message);
       return respond ? respond() : { status: "aceptado", externalId: "sim-" + message.requestKey };
