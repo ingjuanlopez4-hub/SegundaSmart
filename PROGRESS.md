@@ -158,3 +158,14 @@
 - **Prueba por HTTP.** Contra la compilación de producción, con firmas de OpenSSL y datos sintéticos, dos recorridos con Chromium emulado a 360 × 800. Sin variables configuradas responde 503.
 - **Límites.** Sin eventos reales de Meta. Los mensajes a un número sin registrar se descartan. Un lote de 1000 elementos no se midió contra Turso, si excede el tiempo Meta reintenta y continúa. Las fotos se guardan como contenido que no es texto. Grupos no contemplados.
 - **Próxima tarea y aceptación.** Alta del número por tienda, con envíos apagados, sin permitir que dos negocios registren el mismo. Después el envío por Cloud API en una cuenta de prueba autorizada.
+
+### 27 de diciembre de 2026 · Fase 2 · Alta del número de WhatsApp
+
+- **Cambio observable.** Con el servidor configurado, Clientes ofrece Mensajes y desde ahí se asocia el número de la tienda. Sin configurar, la pantalla lo explica y no muestra formulario.
+- **Implementación.** src/lib/messaging/channel.ts, input.ts, /api/mensajes/canal, /app/mensajes/canal y accesos desde Mensajes y Clientes. Variable nueva WHATSAPP_LINK_CODE. Sin migración ni dependencias.
+- **Decisión.** El registro es abierto, por lo que un código que solo conoce quien administra el servidor evita reclamar el número de otra tienda. Es suficiente para un piloto. Para altas sin intervención habría que usar el registro oficial de Meta.
+- **Comandos y resultados.** Pasaron npm run lint, npm run typecheck, npm test (424/424 en 45 archivos), VERCEL=0 npm run build y git diff --check.
+- **Navegador.** Compilación de producción, Chromium emulado a 360 × 800 y datos sintéticos. Teléfono en lugar del identificador, código incorrecto, respuesta perdida y reintento, quitar y volver a asociar, número ocupado por otra tienda, mensaje firmado visible solo en la tienda correcta, y servidor sin configurar.
+- **Fallo encontrado.** router.refresh() no aplicaba la respuesta en 4 de 12 altas, sin error. Dentro de una transición falló 14 de 30. Se sustituyó por recarga completa, con 10 de 10 altas correctas y después 12 recorridos seguidos. «Actualizar mensajes», que usa el mismo mecanismo, pasó 15 de 15. Otras pantallas que usan router.refresh() no se midieron.
+- **Límites.** Sin cuenta real de Meta. No hay límite de intentos del código, por eso se exige que sea largo y aleatorio. Un número con conversaciones no se puede quitar desde la pantalla.
+- **Próxima tarea y aceptación.** Recibir desde el número de prueba de Meta en un entorno autorizado. Después el envío por Cloud API.

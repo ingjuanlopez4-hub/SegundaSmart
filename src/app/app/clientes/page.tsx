@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { listOpportunities } from "@/lib/crm";
 import { db } from "@/lib/db";
+import { whatsappReady } from "@/lib/messaging/channel";
 import { dayKey } from "@/lib/report-day";
 import { AmountsToggle } from "@/components/AmountsToggle";
 import { Clients } from "./Clients";
@@ -22,7 +23,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   return <main id="contenido" className="page page-content stack crm">
     <header className="cluster">
       <div><Link href="/app">← Hoy</Link><h1>Clientes</h1></div>
-      {channels > 0 && <Link href="/app/mensajes">Mensajes</Link>}<Link href="/app/resultados">Resultados</Link><AmountsToggle />
+      {(channels > 0 || whatsappReady()) && <Link href="/app/mensajes">Mensajes</Link>}<Link href="/app/resultados">Resultados</Link><AmountsToggle />
     </header>
     <LinkedSales businessId={businessId} />
     <Clients key={businessId} businessId={businessId} rows={rows} products={products} today={dayKey()} initialQuery={typeof q === "string" ? q.slice(0, 60) : ""} />

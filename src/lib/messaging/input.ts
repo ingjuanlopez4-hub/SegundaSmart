@@ -1,7 +1,15 @@
 import { z } from "zod";
+import { mexicoPhone } from "../phone";
 import { requestKey } from "../validation";
 
 export const replyInput = z.object({
   businessId: z.string().cuid(), conversationId: z.string().cuid(), requestKey,
   body: z.string().trim().min(1, "Escribe un mensaje").max(4000, "Usa hasta 4000 caracteres"),
+}).strict();
+
+const phoneNumberId = z.string().trim().regex(/^\d{5,30}$/, "El identificador tiene solo números")
+  .refine(value => !mexicoPhone(value.replace(/^521(?=\d{10}$)/, "52")), "Escribe el identificador del número, no el teléfono");
+export const unlinkInput = z.object({ businessId: z.string().cuid(), externalId: phoneNumberId }).strict();
+export const channelInput = unlinkInput.extend({
+  code: z.string().trim().min(1, "Escribe el código de alta").max(200, "El código de alta no es válido"),
 }).strict();
