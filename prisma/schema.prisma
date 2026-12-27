@@ -192,6 +192,7 @@ model ProductRequest {
 }
 
 model Customer {
+  consents CustomerConsent[]
   id            String @id @default(cuid())
   businessId    String
   business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -244,4 +245,22 @@ model ContactEvent {
 
   @@id([businessId, requestKey])
   @@index([businessId, opportunityId, createdAt])
+}
+
+model CustomerConsent {
+  id         Int      @id @default(autoincrement())
+  businessId String
+  customerId String
+  customer   Customer @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Cascade)
+  purpose    String
+  granted    Boolean
+  source     String
+  actorId    String
+  owner      String
+  createdAt  DateTime @default(now())
+  requestKey String
+  previousId Int?
+
+  @@unique([businessId, requestKey])
+  @@index([businessId, customerId, purpose, id])
 }

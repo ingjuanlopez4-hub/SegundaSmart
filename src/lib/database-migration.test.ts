@@ -489,12 +489,27 @@ it("agrega el CRM a una tienda con ventas y repite ambos ejecutores sin cambiar 
   await legacyFixture();
   await migrateWithClient(client);
   const before = await sales();
-  await client.executeMultiple("DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
+  await client.executeMultiple("DROP TABLE CustomerConsent; DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
   expect(await ensureReservations(client)).toEqual({ changed: true });
   await client.execute("INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz')");
   expect(await ensureReservations(client)).toEqual({ changed: false });
   expect((await migrateWithClient(client)).changed).toBe(false);
   expect((await client.execute("SELECT id FROM Customer")).rows).toEqual([{id:"c"}]);
+  expect(await sales()).toEqual(before);
+  expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
+});
+
+it("actualiza clientes existentes sin conceder permisos y conserva las bajas", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  await client.execute("DROP TABLE CustomerConsent");
+  await client.execute("INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz')");
+  const before = await sales();
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  expect((await client.execute("SELECT * FROM CustomerConsent")).rows).toEqual([]);
+  await client.execute("INSERT INTO CustomerConsent (businessId, customerId, purpose, granted, source, actorId, owner, requestKey) VALUES ('b','c','Seguimiento',0,'Mostrador','u','Ana','r')");
+  expect((await migrateWithClient(client)).changed).toBe(false);
+  expect((await client.execute("SELECT granted FROM CustomerConsent")).rows).toEqual([{ granted: 0 }]);
   expect(await sales()).toEqual(before);
   expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
 });

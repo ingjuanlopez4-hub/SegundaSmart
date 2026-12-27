@@ -6,7 +6,11 @@ export const stages = ["Nueva", "Contactada", "Interesada", "En negociación", "
 export const channels = ["Mostrador", "WhatsApp", "Facebook", "Teléfono", "Otro"] as const;
 const common = { requestKey, businessId: z.string().cuid() };
 const note = z.string().trim().min(2, "Escribe al menos dos caracteres").max(160);
+export const purposes = ["Seguimiento", "Promociones"] as const;
 export const crmInput = z.discriminatedUnion("action", [
+  z.object({ ...common, action: z.literal("consent"), customerId: z.string().cuid(),
+    purpose: z.enum(purposes), granted: z.boolean(), source: z.enum(channels),
+    previousId: z.number().int().positive().max(2147483647).nullable() }).strict(),
   z.object({ ...common, action: z.literal("create"), productId: z.string().cuid("Elige una pieza"),
     name: z.string().trim().min(2, "Escribe el nombre").max(60),
     phone: z.string().max(30).transform(mexicoPhone).pipe(z.string().min(1, "Usa un teléfono mexicano de 10 dígitos")),

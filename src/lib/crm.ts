@@ -2,9 +2,24 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { db } from "./db";
-import { closed, type crmInput } from "./crm-input";
+import { closed, type purposes, type crmInput } from "./crm-input";
 
 export class CrmConflict extends Error {}
+
+type Purpose = typeof purposes[number];
+
+async function latestConsent(tx: Prisma.TransactionClient, businessId: string, customerId: string, purpose: Purpose) {
+  return tx.customerConsent.findFirst({
+    where: { businessId, customerId, purpose }, orderBy: { id: "desc" },
+    select: { id: true, granted: true },
+  });
+}
+
+// Consultar de nuevo dentro de la transacción que programe o despache un seguimiento.
+export async function requireConsent(tx: Prisma.TransactionClient, businessId: string, customerId: string, purpose: Purpose) {
+  if (!(await latestConsent(tx, businessId, customerId, purpose))?.granted)
+    throw new CrmConflict("Falta autorización vigente para este propósito.");
+}
 
 export async function recordContact(user: {id: string; businessId: string; name: string}, input: z.output<typeof crmInput>) {
   const { businessId, name: owner, id: actorId } = user;
@@ -12,6 +27,29 @@ export async function recordContact(user: {id: string; businessId: string; name:
   const fingerprint = createHash("sha256").update(JSON.stringify([actorId, input])).digest("hex");
   return db.$transaction(async tx => {
     const prior = await tx.contactEvent.findUnique({ where: { businessId_requestKey: { businessId, requestKey } } });
+    const decision = await tx.customerConsent.findUnique({ where: { businessId_requestKey: { businessId, requestKey } } });
+    if (input.action === "consent") {
+      const { customerId, purpose, source, granted, previousId } = input;
+      if (prior || (decision && (decision.actorId !== actorId || decision.customerId !== customerId ||
+          decision.purpose !== purpose || decision.source !== source || decision.granted !== granted ||
+          decision.previousId !== previousId))) throw new CrmConflict("La solicitud ya se usó con otros datos.");
+      if (decision) return customerId;
+      const customer = await tx.customer.findFirst({ where: { businessId, id: customerId }, select: { id: true } });
+      if (!customer) throw new CrmConflict("Cliente no disponible.");
+      const last = await latestConsent(tx, businessId, customerId, purpose);
+      if ((last?.id ?? null) !== previousId || last?.granted === granted)
+        throw new CrmConflict("El permiso cambió. Actualiza la página.");
+      await tx.customerConsent.create({ data: {
+        businessId, customerId, purpose, source, granted, previousId, actorId, owner, requestKey,
+      } });
+      // Una primera autorización tampoco reactiva pendientes previos a la migración.
+      if (purpose === "Seguimiento" && (!granted || !last)) {
+        await tx.opportunity.updateMany({ where: { businessId, customerId, status: "Seguimiento pendiente" },
+          data: { status: "Contactada", nextAction: null } });
+      }
+      return customerId;
+    }
+    if (decision) throw new CrmConflict("La solicitud ya se usó con otros datos.");
     if (prior) {
       if (prior.fingerprint !== fingerprint) throw new CrmConflict("La solicitud ya se usó con otros datos.");
       return prior.opportunityId;
@@ -50,6 +88,8 @@ export async function recordContact(user: {id: string; businessId: string; name:
       } else {
         if (product.status !== "AVAILABLE" || product.reservation || input.version !== current.updatedAt.toISOString())
           throw new CrmConflict("La pieza o la oportunidad cambió. Actualiza la página.");
+        if (input.status === "Seguimiento pendiente")
+          await requireConsent(tx, businessId, current.customerId, "Seguimiento");
         opportunity = await tx.opportunity.update({ where: { id, businessId },
           data: { owner, status: input.status, nextAction: closed(input.status) ? null : note,
             lossReason: closed(input.status) ? note : null } });
@@ -62,11 +102,13 @@ export async function recordContact(user: {id: string; businessId: string; name:
   });
 }
 
-export function listOpportunities(businessId: string) {
+export function listOpportunities(businessId: string, scope: { customerId: string } | { id: string } | undefined = undefined) {
   return db.opportunity.findMany({
-    where: { businessId }, orderBy: { updatedAt: "desc" },
+    where: { ...scope, businessId }, orderBy: { updatedAt: "desc" },
     include: {
-      customer: { select: { phone: true, name: true } },
+      customer: { select: { phone: true, name: true,
+        consents: { where: { businessId }, orderBy: { id: "desc" },
+          select: { id: true, purpose: true, granted: true, source: true, owner: true, createdAt: true } } } },
       product: { select: { name: true, reference: true, status: true, reservation: { select: { productId: true } },
         sale: { select: { id: true, amountCents: true, opportunity: { select: { id: true } } } } } },
       events: { where: { businessId }, orderBy: { createdAt: Prisma.SortOrder.desc },
