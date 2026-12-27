@@ -6,7 +6,7 @@ La numeración corresponde al encargo actual. TASKS.md conserva los identificado
 |---|---|
 | 0 | Auditoría local en AUDITORIA.md. Repetir en Android, HTTPS externo y restauración Turso y Blob de prueba. |
 | 1 | CRM manual aislado y deduplicado. Permisos manuales por propósito disponibles. Vinculación explícita de apartados y ventas disponible. Agenda interna por fecha disponible. Preferencias por categoría y presupuesto disponibles. Dos negocios con el mismo teléfono deben conservar historias independientes. |
-| 2 | Interfaz, simulador, almacenamiento y bandeja con respuesta manual disponibles. Webhook firmado con mensajes y estados, y alta del número por tienda. Falta el envío por Cloud API y probar un canal autorizado. Un evento repetido produce un solo mensaje y una baja bloquea envíos. |
+| 2 | Interfaz, simulador, almacenamiento y bandeja con respuesta manual disponibles. Webhook firmado con mensajes y estados, y alta del número por tienda. Envío de texto por Cloud API implementado. Falta probar un canal autorizado. Un evento repetido produce un solo mensaje y una baja bloquea envíos. |
 | 3 | Vendedor con datos públicos, recuperación, cobranza, rotación, reactivación y analista. Probar instrucciones hostiles, fallas, límites y transferencia humana sin cambios económicos. |
 | 4 | Clientes, Hoy y Resultados con navegación móvil y acceso secundario a administración. Verificar teclado, privacidad y prioridad por urgencia e importe. |
 | 5 | Registrar intervenciones desde el primer canal. Conciliar cada cifra por periodo, descontar devoluciones y distinguir margen asociado de incrementalidad antes de mostrar ROI. |

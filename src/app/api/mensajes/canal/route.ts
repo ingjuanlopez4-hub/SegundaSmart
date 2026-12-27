@@ -2,8 +2,8 @@ import type { z } from "zod";
 import { requireApiUser } from "@/lib/auth";
 import { apiError, handleApiError } from "@/lib/http";
 import { MessagingConflict } from "@/lib/messaging";
-import { linkWhatsApp, unlinkWhatsApp } from "@/lib/messaging/channel";
-import { channelInput, unlinkInput } from "@/lib/messaging/input";
+import { linkWhatsApp, setSending, unlinkWhatsApp } from "@/lib/messaging/channel";
+import { channelInput, sendingInput, unlinkInput } from "@/lib/messaging/input";
 
 async function handle<T extends { businessId: string }>(request: Request, schema: z.ZodType<T>, action: (input: T) => Promise<void>) {
   const user = await requireApiUser();
@@ -22,4 +22,5 @@ async function handle<T extends { businessId: string }>(request: Request, schema
 }
 
 export const POST = (request: Request) => handle(request, channelInput, input => linkWhatsApp(input.businessId, input));
+export const PATCH = (request: Request) => handle(request, sendingInput, input => setSending(input.businessId, input.externalId, input.sendingEnabled));
 export const DELETE = (request: Request) => handle(request, unlinkInput, input => unlinkWhatsApp(input.businessId, input.externalId));

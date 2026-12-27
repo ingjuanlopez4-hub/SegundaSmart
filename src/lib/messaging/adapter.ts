@@ -18,6 +18,8 @@ export type InboundMessage = z.infer<typeof inboundMessage>;
 export const deliveryUpdate = z.object({
   channelExternalId: z.string().min(1).max(200), externalId: z.string().min(1).max(500),
   status: z.enum(["enviado", "fallido", "entregado", "leído"]), occurredAt: z.date(),
+  /** Clave del envío, si el canal la devuelve. Permite resolver un resultado incierto. */
+  requestKey: z.string().max(200).optional(),
 }).strict();
 export type DeliveryUpdate = z.infer<typeof deliveryUpdate>;
 
@@ -35,7 +37,7 @@ export type ChannelEvents = {
 };
 
 /** Un error lanzado por send significa resultado incierto: pudo haberse entregado. */
-export type SendResult = { status: "aceptado"; externalId: string } | { status: "rechazado" };
+export type SendResult = { status: "aceptado"; externalId: string } | { status: "rechazado"; reason?: string };
 
 export interface MessagingAdapter {
   /** Traduce un evento cuyo origen ya fue verificado. */

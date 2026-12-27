@@ -13,6 +13,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const conversation = await getConversation(businessId, (await params).id);
   if (!conversation) notFound();
   const { id, customer, name, phone, blocked, messages, older } = conversation;
+  const unconfirmed = messages.some(m => m.direction === "saliente" && ["pendiente", "incierto"].includes(m.status));
   const title = customer?.name ?? name ?? phone ?? "Sin nombre";
   return <main id="contenido" className="page page-content stack inbox">
     <header className="stack"><Link href="/app/mensajes">← Mensajes</Link><h1>{title}</h1>
@@ -29,6 +30,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         <small>{messageDate.format(message.sentAt)}{own && " · " + statusLabel(message.status)}</small>
       </li>;
     })}</ol>
+    {unconfirmed && <p role="status" className="panel">Hay una respuesta sin confirmar. Pudo haber llegado, revisa el canal antes de repetirla.</p>}
     {blocked ? <p role="status" className="panel"><strong>No puedes responder desde aquí.</strong> {blocked}</p>
       : <ReplyForm businessId={businessId} conversationId={id} />}
   </main>;

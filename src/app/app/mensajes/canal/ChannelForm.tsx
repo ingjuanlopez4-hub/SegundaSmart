@@ -7,7 +7,7 @@ function useChannel() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  async function send(method: "POST" | "DELETE", body: object) {
+  async function send(method: "POST" | "PATCH" | "DELETE", body: object) {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
@@ -55,5 +55,14 @@ export function UnlinkButton({ businessId, externalId }: { businessId: string; e
   return <><button type="button" className="button secondary" disabled={busy} onClick={() => {
     if (window.confirm(`¿Quitar el número ${externalId}? Los mensajes que le lleguen dejarán de guardarse.`)) void send("DELETE", { businessId, externalId });
   }}>{busy ? "Quitando…" : "Quitar número"}</button>
+  {error && <p role="alert" className="field-error">{error}</p>}</>;
+}
+
+export function SendingSwitch({ businessId, externalId, enabled }: { businessId: string; externalId: string; enabled: boolean }) {
+  const { error, busy, send } = useChannel();
+  return <><button type="button" className={enabled ? "button secondary" : "button"} disabled={busy} onClick={() => {
+    if (enabled || window.confirm("¿Activar los envíos? Las respuestas llegarán a clientes reales y Meta puede cobrarlas."))
+      void send("PATCH", { businessId, externalId, sendingEnabled: !enabled });
+  }}>{busy ? "Guardando…" : enabled ? "Desactivar envíos" : "Activar envíos"}</button>
   {error && <p role="alert" className="field-error">{error}</p>}</>;
 }

@@ -169,3 +169,14 @@
 - **Fallo encontrado.** router.refresh() no aplicaba la respuesta en 4 de 12 altas, sin error. Dentro de una transición falló 14 de 30. Se sustituyó por recarga completa, con 10 de 10 altas correctas y después 12 recorridos seguidos. «Actualizar mensajes», que usa el mismo mecanismo, pasó 15 de 15. Otras pantallas que usan router.refresh() no se midieron.
 - **Límites.** Sin cuenta real de Meta. No hay límite de intentos del código, por eso se exige que sea largo y aleatorio. Un número con conversaciones no se puede quitar desde la pantalla.
 - **Próxima tarea y aceptación.** Recibir desde el número de prueba de Meta en un entorno autorizado. Después el envío por Cloud API.
+
+### 27 de diciembre de 2026 · Fase 2 · Envío de respuestas por WhatsApp
+
+- **Cambio observable.** Con permiso del servidor y los envíos activados por la tienda, la bandeja contesta por WhatsApp. Sin ambos sigue solo recibiendo.
+- **Implementación.** whatsappAdapter, conciliación en events.ts, interruptor en /app/mensajes/canal, motivo de rechazo y aviso de respuestas sin confirmar. Variable nueva WHATSAPP_ACCESS_TOKEN. Sin migración ni dependencias.
+- **Comandos y resultados.** Pasaron npm run lint, npm run typecheck, npm test (440/440 en 46 archivos), VERCEL=0 npm run build y git diff --check.
+- **Pruebas.** Contrato exacto de la solicitud, clave repetida a la vez, destinatario por ID o teléfono, seis códigos de rechazo, cinco resultados inciertos sin reenvío y confirmados por el webhook, aviso anterior a la respuesta, otra tienda y registros sin datos privados.
+- **Navegador.** Compilación de producción, Chromium emulado a 360 × 800 y Meta sustituido dentro del servidor. No salió ningún mensaje a la red.
+- **Fallo corregido.** Con router.refresh() la respuesta enviada no apareció en 9 de 19 casos y el vendedor podía repetirla. Con recarga completa apareció en 20 de 20.
+- **Límites.** Sin cuenta real de Meta. Solo texto. Un único permiso para todos los números del servidor. Quien pidió la baja sigue bloqueado aunque escriba, pendiente de decisión del propietario. Otras pantallas con router.refresh() no se midieron.
+- **Próxima tarea y aceptación.** Recibir y contestar con el número de prueba de Meta en un entorno autorizado, y medir las pantallas restantes con router.refresh().
