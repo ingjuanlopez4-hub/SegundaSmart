@@ -114,7 +114,16 @@ model Sale {
   @@index([businessId, soldAt])
 }
 
+model ReservationLink {
+  productId     String @id
+  businessId    String
+  opportunityId String
+  reservation   Reservation @relation(fields: [productId], references: [productId], onDelete: Cascade)
+  opportunity   Opportunity @relation(fields: [businessId, productId, opportunityId], references: [businessId, productId, id], onDelete: Cascade)
+}
+
 model Reservation {
+  link      ReservationLink?
   productId String @id
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   holder    String
@@ -224,6 +233,9 @@ model Opportunity {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   events      ContactEvent[]
+  reservationLinks ReservationLink[]
+
+  @@unique([businessId, productId, id])
 
   @@unique([businessId, customerId, productId])
   @@unique([businessId, id])

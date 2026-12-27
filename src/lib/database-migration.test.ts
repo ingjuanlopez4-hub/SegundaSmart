@@ -489,7 +489,7 @@ it("agrega el CRM a una tienda con ventas y repite ambos ejecutores sin cambiar 
   await legacyFixture();
   await migrateWithClient(client);
   const before = await sales();
-  await client.executeMultiple("DROP TABLE CustomerConsent; DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
+  await client.executeMultiple("DROP TABLE ReservationLink; DROP TABLE CustomerConsent; DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
   expect(await ensureReservations(client)).toEqual({ changed: true });
   await client.execute("INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz')");
   expect(await ensureReservations(client)).toEqual({ changed: false });
@@ -510,6 +510,29 @@ it("actualiza clientes existentes sin conceder permisos y conserva las bajas", a
   await client.execute("INSERT INTO CustomerConsent (businessId, customerId, purpose, granted, source, actorId, owner, requestKey) VALUES ('b','c','Seguimiento',0,'Mostrador','u','Ana','r')");
   expect((await migrateWithClient(client)).changed).toBe(false);
   expect((await client.execute("SELECT granted FROM CustomerConsent")).rows).toEqual([{ granted: 0 }]);
+  expect(await sales()).toEqual(before);
+  expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
+});
+
+it("agrega vínculos sin atribuir apartados existentes ni modificar saldos", async () => {
+  await legacyFixture();
+  await migrateWithClient(client);
+  await client.executeMultiple(`
+    DROP TABLE ReservationLink;
+    DROP INDEX Opportunity_businessId_productId_id_key;
+    INSERT INTO Product (id, businessId, name, category, condition, description, photoPath,
+      costCents, priceCents, reference, updatedAt)
+      VALUES ('otra', 'b', 'Silla', 'Hogar', 'Usada', 'Silla usada', '/foto.jpg', 100, 500, 'S', CURRENT_TIMESTAMP);
+    INSERT INTO Reservation (productId, holder, paidCents, version) VALUES ('otra','Luz',200,'v');
+  `);
+  const before = await sales();
+  expect(await ensureReservations(client)).toEqual({ changed: true });
+  expect(await ensureReservations(client)).toEqual({ changed: false });
+  expect(await migrateWithClient(client)).toEqual({ changed: false });
+  expect((await client.execute("SELECT * FROM ReservationLink")).rows).toEqual([]);
+  expect((await client.execute("SELECT * FROM Reservation")).rows).toEqual([
+    { productId: "otra", holder: "Luz", paidCents: 200, version: "v" },
+  ]);
   expect(await sales()).toEqual(before);
   expect((await client.execute("PRAGMA foreign_key_check")).rows).toEqual([]);
 });

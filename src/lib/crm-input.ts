@@ -17,6 +17,7 @@ export const crmInput = z.discriminatedUnion("action", [
     origin: z.enum(channels), note }).strict(),
   z.object({ ...common, action: z.literal("update"), id: z.string().cuid(),
     version: z.string().datetime(), status: z.enum(stages), note }).strict(),
+  z.object({ ...common, action: z.literal("linkReservation"), id: z.string().cuid(), version: z.string().uuid() }).strict(),
   z.object({ ...common, action: z.literal("link"), id: z.string().cuid(), saleId: z.string().min(1).max(128) }).strict(),
 ]);
 

@@ -14,7 +14,8 @@ export async function POST(request: Request) {
   try {
     const id = await recordContact(user, input.data);
     if (input.data.action === "link") return Response.json({ id });
-    const scope = input.data.action === "consent" ? { customerId: id } : { id };
+    const scope = input.data.action === "consent" ? { customerId: id } :
+      input.data.action === "linkReservation" ? { sameProductAs: id } : { id };
     const rows = await listOpportunities(user.businessId, scope);
     return Response.json({ id, rows }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
