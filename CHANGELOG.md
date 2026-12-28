@@ -7,4 +7,5 @@
 - **Sugerir respuesta** prepara un borrador editable en Mensajes con precio, disponibilidad y datos publicados. Nada se envía sin que el vendedor lo apruebe. Si la pieza cambia, el envío se detiene.
 - Resultados muestra **Ventas asistidas**, su margen y la conversación de origen. También avisa qué ventas tienen interesados sin comprador confirmado.
 - Un cliente puede escribir BAJA para que se cancelen sus seguimientos y se bloqueen las respuestas.
+- La tienda puede activar IA para entender mejor los mensajes. Está apagada de inicio, tiene límite diario y muestra su consumo.
 - El Resumen muestra **Por responder** con el tiempo que queda para contestar por WhatsApp.

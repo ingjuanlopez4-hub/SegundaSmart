@@ -11,6 +11,8 @@ export const replyInput = z.object({
 
 export const draftInput = z.object({ businessId: z.string().cuid(), conversationId: z.string().cuid() }).strict();
 
+export const assistantInput = z.object({ businessId: z.string().cuid(), readsMessages: z.boolean() }).strict();
+
 export const inquiryInput = z.object({
   businessId: z.string().cuid(), conversationId: z.string().cuid(), productId: z.string().cuid(),
 }).strict();

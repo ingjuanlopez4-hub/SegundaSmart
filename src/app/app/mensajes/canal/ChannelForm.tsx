@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { channelInput } from "@/lib/messaging/input";
 
-function useChannel() {
+function useChannel(url = "/api/mensajes/canal") {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -13,7 +13,7 @@ function useChannel() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/mensajes/canal", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       // router.refresh() a veces nunca aplica la respuesta en Next 15.5. La recarga siempre muestra lo guardado.
       if (response.ok) return window.location.reload();
       setError((await response.json().catch(() => ({})) as { error?: string }).error ?? "No se pudo guardar.");
@@ -64,5 +64,14 @@ export function SendingSwitch({ businessId, externalId, enabled }: { businessId:
     if (enabled || window.confirm("¿Activar los envíos? Las respuestas llegarán a clientes reales y Meta puede cobrarlas."))
       void send("PATCH", { businessId, externalId, sendingEnabled: !enabled });
   }}>{busy ? "Guardando…" : enabled ? "Desactivar envíos" : "Activar envíos"}</button>
+  {error && <p role="alert" className="field-error">{error}</p>}</>;
+}
+
+export function AssistantSwitch({ businessId, enabled }: { businessId: string; enabled: boolean }) {
+  const { error, busy, send } = useChannel("/api/mensajes/asistente");
+  return <><button type="button" className="button secondary" disabled={busy} onClick={() => {
+    if (enabled || window.confirm("¿Enviar a OpenAI el texto de los mensajes por responder? Se quitan teléfonos, correos y enlaces."))
+      void send("PATCH", { businessId, readsMessages: !enabled });
+  }}>{busy ? "Guardando…" : enabled ? "Dejar de usar IA" : "Usar IA para entender mensajes"}</button>
   {error && <p role="alert" className="field-error">{error}</p>}</>;
 }

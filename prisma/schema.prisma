@@ -10,6 +10,8 @@ datasource db {
 
 model Business {
   profile BusinessProfile?
+  assistant AssistantSettings?
+  aiCalls AiCall[]
   messagingChannels MessagingChannel[]
   customers Customer[]
   bales Bale[]
@@ -35,6 +37,28 @@ model BusinessProfile {
   delivery     String?
   payment      String?
   reservations String?
+}
+
+/// Cada tienda decide si sus mensajes se interpretan con un proveedor externo.
+model AssistantSettings {
+  businessId    String   @id
+  business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  readsMessages Boolean  @default(false)
+}
+
+/// Consumo del proveedor de IA. Nunca guarda el texto enviado.
+model AiCall {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  model        String
+  ok           Boolean
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  latencyMs    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([businessId, createdAt])
 }
 
 model User {

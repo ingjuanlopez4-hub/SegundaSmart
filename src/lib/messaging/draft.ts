@@ -21,7 +21,7 @@ const toPiece = ({ id, name, reference, category, condition, defects, priceCents
 const unanswered = 5;
 
 export type Reading = { topics: Topic[]; words: string[]; source: "reglas" | "ia" };
-const readWithRules = async (text: string): Promise<Reading> => ({ topics: readTopics(text), words: searchWords(text), source: "reglas" });
+export const readWithRules = async (text: string): Promise<Reading> => ({ topics: readTopics(text), words: searchWords(text), source: "reglas" });
 
 /** Propone una respuesta a los últimos mensajes sin contestar. No envía ni cambia el inventario. */
 export async function draftReply(businessId: string, conversationId: string, absolute: (path: string) => string,

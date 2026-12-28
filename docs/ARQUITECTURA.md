@@ -36,6 +36,20 @@ BusinessProfile guarda solo datos públicos de la tienda. askUrl prepara el mens
 
 lib/messaging/assistant.ts es puro: readTopics y searchWords interpretan, composeReply escribe. draft.ts reúne los últimos cinco mensajes sin contestar y busca la pieza por referencia, luego por palabras y al final en la consulta abierta. Solo selecciona campos públicos. ReplyDraft guarda el texto y, en facts, el precio y la disponibilidad afirmados. sendReply llama a claimDraft dentro de su transacción: compara facts con el inventario y marca el borrador como usado una sola vez. edited indica si el vendedor cambió el texto.
 
+### Interpretación opcional con IA
+
+`src/lib/messaging/reader.ts`. Está apagada hasta que la tienda la activa en Mensajes, Número. Requiere `OPENAI_API_KEY`. Se envían el texto por responder, sin teléfonos, correos ni enlaces, y las categorías publicadas. No se envían el nombre registrado, los costos ni los precios. Si el cliente escribe su nombre o domicilio dentro del mensaje, ese texto sí sale.
+
+La lectura del modelo se suma a la de las reglas y nunca quita un aviso. Si el proveedor falla o tarda más de 8 segundos quedan las reglas. `AiCall` guarda modelo, resultado, tokens y duración, sin el texto. La fila se crea antes de llamar para que `AI_DAILY_LIMIT` se respete con solicitudes simultáneas. Las rutas de publicación y sugerencia de altas todavía no se miden ahí.
+
+### Ventas asistidas
+
+`findAssists` en `src/lib/results.ts` une venta, pieza, oportunidad, consulta y respuesta enviada por identificador, dentro de `assistDays`. Una venta con interesados sin comprador confirmado se muestra aparte y no se suma.
+
+### Bajas y pendientes
+
+`captureOptOut` interpreta BAJA como mensaje completo, registra la revocación y cancela seguimientos. Si el canal no comparte el teléfono no hay cliente al cual aplicarla. `pending.ts` ordena las conversaciones sin responder por el cierre de la ventana de 24 horas.
+
 ### Recepción de WhatsApp
 
 /api/webhooks/whatsapp responde el desafío de Meta con WHATSAPP_VERIFY_TOKEN y valida cada POST con HMAC-SHA256 de los bytes originales y WHATSAPP_APP_SECRET. Sin configurar responde 503 y con firma inválida 401, sin tocar la base. El negocio sale de phone_number_id. Cada elemento se guarda en su transacción y se responde 200 al terminar el lote. Una falla responde 500, Meta reintenta hasta siete días y lo ya guardado se omite. Los elementos ilegibles y los números sin registrar se cuentan en el registro, sin contenido, y se pierden.

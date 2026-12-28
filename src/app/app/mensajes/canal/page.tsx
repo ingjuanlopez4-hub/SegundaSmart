@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { canSend, getWhatsAppChannel, whatsappReady } from "@/lib/messaging/channel";
 import { messageDate } from "../labels";
-import { LinkForm, SendingSwitch, UnlinkButton } from "./ChannelForm";
+import { aiReady, assistantStatus } from "@/lib/messaging/reader";
+import { AssistantSwitch, LinkForm, SendingSwitch, UnlinkButton } from "./ChannelForm";
 import "../mensajes.css";
 
 export const metadata = { title: "Número de WhatsApp" };
@@ -11,6 +12,7 @@ export default async function ChannelPage() {
   const { businessId, business } = await requireUser();
   const channel = await getWhatsAppChannel(businessId);
   const ready = whatsappReady();
+  const assistant = channel && await assistantStatus(businessId);
   return <main id="contenido" className="page page-content stack inbox">
     <header><Link href="/app/mensajes">← Mensajes</Link><h1>Número de WhatsApp</h1></header>
     {channel && <section className="panel stack">
@@ -21,6 +23,14 @@ export default async function ChannelPage() {
       {(channel.sendingEnabled || canSend()) && <>
         <small className="muted">Meta informa 1000 mensajes de atención gratis al mes por número. Después cobra cada uno que entrega.</small>
         <SendingSwitch key={String(channel.sendingEnabled)} businessId={businessId} externalId={channel.externalId} enabled={channel.sendingEnabled} /></>}
+    </section>}
+    {assistant && (aiReady() || assistant.readsMessages) && <section className="panel stack">
+      <h2>Sugerencias con IA</h2>
+      <p>{!assistant.readsMessages ? "Desactivado. Las sugerencias usan reglas del servidor y ningún mensaje sale de SegundaSmart."
+        : aiReady() ? "Activado. La IA identifica de qué trata el mensaje. El precio, la disponibilidad y el texto los pone SegundaSmart."
+        : "Activado, pero el servidor no tiene IA configurada. Se usan las reglas locales."}</p>
+      {assistant.calls > 0 && <p className="muted">Este mes: {assistant.calls} {assistant.calls === 1 ? "consulta" : "consultas"}, {assistant.failures} con falla, {assistant.tokens} tokens, {(assistant.averageMs / 1000).toFixed(1)} s en promedio. Límite diario: {assistant.limit}.</p>}
+      <AssistantSwitch key={String(assistant.readsMessages)} businessId={businessId} enabled={assistant.readsMessages} />
     </section>}
     {channel ? <section className="panel stack">
       <h2>Número asociado</h2>

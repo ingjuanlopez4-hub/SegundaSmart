@@ -8,3 +8,4 @@
 6. Quien interpreta un mensaje solo elige temas y palabras de búsqueda. El servidor escribe la respuesta con plantillas y datos leídos en ese momento. Así un modelo no puede inventar un precio, prometer un apartado ni revelar un costo, porque su texto nunca llega al cliente. El costo es una redacción menos variada, que el vendedor puede editar.
 7. Un mensaje entrante que nombra una pieza disponible crea cliente y oportunidad, igual que una captura manual. No crea permisos y no reabre oportunidades que el vendedor cerró.
 8. La ventana de asistencia es de 7 días y vive en `assistDays`. Es un valor inicial por acordar con el propietario. La unión usa pieza, oportunidad, conversación y mensaje, nunca nombres ni horarios parecidos.
+9. La interpretación con IA requiere que cada tienda la active. El texto de un cliente no sale a un tercero solo porque el servidor tenga una clave configurada.
