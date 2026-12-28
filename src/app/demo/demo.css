@@ -285,3 +285,4 @@
 .demo-chat li.demo-reply { justify-self: end; background: var(--archive-soft); }
 .demo-chat p { margin: 0; white-space: pre-wrap; }
 .demo-chat img { display: block; width: 100%; max-width: 12rem; height: auto; border-radius: .6rem; }
+.demo-chat fieldset label.field { display: grid; }

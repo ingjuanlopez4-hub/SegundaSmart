@@ -7,7 +7,8 @@ import { getAssistance } from "@/lib/messaging/assistant";
 import { listScheduled, schedulerReady } from "@/lib/messaging/scheduled";
 import { Interest } from "./Interest";
 import { MessagePhoto } from "./MessagePhoto";
-import { DraftNote, RefreshMessages, ReplyForm } from "./ReplyForm";
+import { DraftNote } from "@/components/DraftNote";
+import { RefreshMessages, ReplyForm } from "./ReplyForm";
 import "../mensajes.css";
 
 export const metadata = { title: "Conversación" };

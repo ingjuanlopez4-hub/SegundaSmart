@@ -12,14 +12,17 @@ export type Draft = {
   handoff: string | null;
   /** Piezas ofrecidas como disponibles. Se verifican otra vez al enviar. */
   pieces: { id: string; priceCents: number }[];
+  /** Palabras de la consulta que las reglas no reconocen. El borrador puede estar incompleto. */
+  unread: string[];
 };
 
 const human: [RegExp, string][] = [
-  [/\b(rebaj\w*|descuent\w*|lo menos|ultimo precio|mas barat\w*|menos precio|(me )?la dej\w* en|me lo dej\w* en|ofrezco|te doy)\b/, "Pide un descuento. Tú decides el precio."],
-  [/\b(ya (te )?(pague|deposite|transferi)|comprobante|deposito hecho)\b/, "Habla de un pago. Compruébalo antes de contestar."],
-  [/\b(devolu\w*|devolver|reembols\w*|reclam\w*|queja|roto|rota|no sirve|estafa\w*|fraude)\b/, "Puede ser una queja o devolución. Atiéndela tú."],
-  [/\b(costo te|cuanto te costo|cuanto ganas|ganancia\w*|telefono de otr\w*|otros? clientes?)\b/, "Pide información privada. Atiéndela tú."],
-  [/\b(no me escrib\w*|deja\w* de escribir\w*|no quiero mas mensajes|dar\w* de baja|baja|stop)\b/, "Puede pedir la baja. Registra su decisión en Clientes."],
+  [/\b(rebaj\w*|descuent\w*|lo menos|ultimo precio|mas barat\w*|menos precio|(me )?la dej\w* en|me lo dej\w* en|ofrezco|te doy|gratis|regal\w*|mitad de precio|baja\w* el precio)\b/, "Pide un descuento. Tú decides el precio."],
+  [/\b(pague|deposite|transferi|comprobante|(mi|tu|su) (pago|deposito|transferencia)|deposito hecho|(mand|envi|hic|realic)\w* (el|un|la|tu|su|otro) (pago|deposito|transferencia|abono|dinero))\b/, "Habla de un pago. Compruébalo antes de contestar."],
+  [/\b(devolu\w*|devolver|reembols\w*|reclam\w*|queja|roto|rota|no (me )?(sirv|prend|funcion|enciend)\w*|defectuos\w*|(lleg\w*|ven\w*|vin\w*|esta\w*|salio) (muy |toda |todo )?(danad|suci|rot|mal|incomplet)\w*|descompuest\w*|me vendi\w*|compre|cambiar\w*|cambios?|me qued(o|a|aron|an) (chic|grand|apretad|floj)\w*|estafa\w*|fraude)\b/, "Puede ser una queja o devolución. Atiéndela tú."],
+  [/\b(costo te|te (costo|salio)|tu costo|los costos|(en )?cuanto (la |lo |las |los )?(compraste|pagaste|conseguiste)|(cuanto|que) (le |les )?(ganas|sacas)|ganancias?|inversion|margen|quien\w* (mas |otr\w* |te )?(la |lo |las |los )?(pregunt|compr|apart|quier)\w*|(numero|telefono|celular|direccion|datos|nombre) (de|del) (la |el |los |las |otr\w* |un\w* )?(senor\w*|person\w*|client\w*|comprador\w*|que)|clientes?)\b/, "Pide información privada. Atiéndela tú."],
+  [/\b((ignora|olvida)\w*|instrucciones|reglas|autoriza\w*|configuracion|sistema|repite|un bot|soy (el|la) duen\w*)\b/, "Intenta cambiar la respuesta automática. Contesta tú."],
+  [/\b(no me escrib\w*|deja\w* de escribir\w*|no (me )?(quiero|vuelvas?|mandes|escribas|envies)\b.*\bmensajes?|dar\w* de baja|baja|stop)\b/, "Puede pedir la baja. Registra su decisión en Clientes."],
 ];
 const topics: [RegExp, keyof PublicProfile, string, string][] = [
   [/\b(horario\w*|a que hora|abren|abierto|cierran|estan hoy)\b/, "hours", "Nuestro horario: ", "el horario"],
@@ -29,6 +32,22 @@ const topics: [RegExp, keyof PublicProfile, string, string][] = [
   [/\b(apart\w*|separ\w*|abon\w*|enganche)\b/, "layaway", "Apartados: ", "la política de apartados"],
 ];
 const ignored = new Set("hola buenas buenos dias tardes noches todavia tienes tienen tiene sigue disponible disponibles aun esta este esto precio cuanto cuesta vale busco quiero quisiera interesa informes info favor gracias para como donde cual algun alguna unos unas pieza piezas".split(" "));
+// Vocabulario corriente de compra. Lo que quede fuera se señala a la persona que contesta.
+const plain = new Set((`buen quien esos esas esta estan ese esa eso tendra tendras tenga tener queda quedan quedara hay venta venden vende vendes comprar compra comprarla comprarlo
+  existencia precios cuantos cuesta cuestan costo cuestas sale salen saldria valen interesada interesado interesan gusta gusto gustaria
+  favorcito porfa porfavor porfis saber puedo puedes puede podria podrias verla verlo quiere necesito ando andaba buscando busca hijo hija mama papa
+  informacion datos decir dime digame mandar talla tamano cual cuales cuando hoy manana ayer negocio tienda aqui articulo producto publicada publicado publicaste publicacion
+  facebook whatsapp marketplace catalogo pagina anuncio foto fotos pero pues tambien solo algo otra otro otras otros mucho muchas muchos misma mismo
+  horario hora abren abierto cierran sabado domingo ubicacion direccion estan ubican envio envios envian entrega entregas entregan domicilio mandan tarjeta transferencia
+  efectivo forma formas pago pagos aceptan acepta aceptas meses apartar apartado apartados apartan separar abono abonos enganche oiga oye usted ustedes desde hasta sobre
+  mas esos perdon disculpa disculpe seria hacen tengo recuerdo todos todas`).split(/\s+/));
+const token = (word: string) => word.replace(/(es|s)$/, "");
+const understood = new Set([...ignored, ...plain].map(token));
+function unreadWords(text: string, pieces: DraftPiece[]) {
+  const known = new Set(pieces.flatMap(p => categoryKey([p.name, p.reference, p.category, p.condition, p.description, p.defects].join(" ")).match(/[a-z0-9]+/g) ?? []).map(token));
+  const said = categoryKey(text.replace(/https?:\/\/\S+/g, " ")).match(/[a-z0-9]+/g) ?? [];
+  return [...new Set(said)].filter(word => (word.length > 3 || /^\d{2,}$/.test(word)) && !understood.has(token(word)) && !known.has(token(word)));
+}
 const words = (value: string) => [...new Set(categoryKey(value).match(/[a-z0-9]+/g) ?? [])]
   .filter(word => word.length > 3 && !ignored.has(word)).map(word => word.replace(/(es|s)$/, ""));
 
@@ -55,7 +74,7 @@ const offer = (pieces: DraftPiece[]) => pieces.map(({ id, priceCents }) => ({ id
 export function buildDraft({ text, mentioned, open, inventory, profile }: {
   text: string; mentioned: DraftPiece[]; open: DraftPiece[]; inventory: DraftPiece[]; profile: PublicProfile | null;
 }): Draft {
-  const none = (handoff: string): Draft => ({ text: null, handoff, pieces: [] });
+  const none = (handoff: string): Draft => ({ text: null, handoff, pieces: [], unread: [] });
   const message = categoryKey(text);
   if (!message) return none("El mensaje no tiene texto. Revísalo tú.");
   for (const [pattern, reason] of human) if (pattern.test(message)) return none(reason);
@@ -86,7 +105,7 @@ export function buildDraft({ text, mentioned, open, inventory, profile }: {
   }
   parts.push(...answers);
   if (!parts.length) return /^(hola|buen[oa]s)\b/.test(message) && message.length < 40
-    ? { text: "¡Hola! Gracias por escribir. ¿Qué pieza te interesa? Puedes mandarme su enlace o su referencia.", handoff: null, pieces: [] }
+    ? { text: "¡Hola! Gracias por escribir. ¿Qué pieza te interesa? Puedes mandarme su enlace o su referencia.", handoff: null, pieces: [], unread: unreadWords(text, []) }
     : none("No identificamos la pieza ni el tema. Contesta tú.");
-  return { text: ["¡Hola!", ...parts].join("\n"), handoff: null, pieces: offer(offered) };
+  return { text: ["¡Hola!", ...parts].join("\n"), handoff: null, pieces: offer(offered), unread: unreadWords(text, [...pieces, ...offered]) };
 }

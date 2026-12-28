@@ -23,6 +23,7 @@ import {
 import { Sale, Intake, mx, DemoCost, DemoReceipts } from "./forms";
 import { transact } from "./store";
 import { DemoMessages } from "./DemoMessages";
+import { DemoTour } from "./DemoTour";
 import { Interested } from "./Interested";
 import { leadRows } from "@/lib/demo-leads";
 import "./demo.css";
@@ -31,6 +32,7 @@ const tabs = ["Inicio", "Inventario", "Ventas", "Catálogo"] as const;
 type View =
   | (typeof tabs)[number]
   | "Mensajes"
+  | "Recorrido"
   | "Interesados"
   | "Agregar pieza"
   | "Editar pieza"
@@ -39,7 +41,7 @@ type View =
 export default function Demo() {
   const [shop, setShop] = useState<Shop>();
   const [view, setView] = useState<View>("Inicio");
-  const [lead, setLead] = useState<{ id: string; name: string }>();
+  const [lead, setLead] = useState<{ id: string; name: string; from: "Interesados" | "Recorrido" }>();
   const [selected, setSelected] = useState<Piece>();
   const [hidden, setHidden] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,7 +59,7 @@ export default function Demo() {
   const session = useRef("");
   function go(next: View, piece?: Piece) {
     const url = new URL(window.location.href);
-    if (next === "Mensajes") url.searchParams.set("vista", "mensajes");
+    if (next === "Mensajes" || next === "Recorrido") url.searchParams.set("vista", next.toLowerCase());
     else url.searchParams.delete("vista");
     window.history.replaceState(null, "", url);
     setView(next);
@@ -73,7 +75,9 @@ export default function Demo() {
     window.scrollTo(0, 0);
   }
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("vista") === "mensajes") setView("Mensajes");
+    const linked = new URLSearchParams(window.location.search).get("vista");
+    if (linked === "mensajes") setView("Mensajes");
+    if (linked === "recorrido") setView("Recorrido");
     let alive = true;
     function refresh() {
       transact()
@@ -122,7 +126,7 @@ export default function Demo() {
         setHidden(false);
         return true;
       }
-      if (change.type === "message") return true;
+      if (change.type === "message" || change.type === "tour") return true;
       if (change.type === "inquiry") {
         setNotice("Consulta guardada. Seguimiento actualizado.");
         window.scrollTo(0, 0);
@@ -260,6 +264,17 @@ export default function Demo() {
             {error}
           </div>
         )}
+        {home && !emptyShop && (
+          <button className="demo-messages-link" onClick={() => go("Recorrido")}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M4 12h14M13 6l6 6-6 6" />
+            </svg>
+            <span><strong>Recorrido de una venta</strong>
+              <small>{shop.tour ? "Continuar con Eva" : "De la pregunta al resultado en 5 pasos"}</small>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+        )}
         {home && (
           <button className="demo-messages-link" onClick={() => go("Mensajes")}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -272,6 +287,11 @@ export default function Demo() {
             <span aria-hidden="true">→</span>
           </button>
         )}
+        {view === "Recorrido" && <DemoTour shop={shop} busy={busy} hidden={hidden} commit={commit} add={() => go("Agregar pieza")}
+          sell={(piece, id, name) => {
+            go("Registrar venta", piece);
+            setLead({ id, name, from: "Recorrido" });
+          }} />}
         {view === "Mensajes" && <DemoMessages chat={shop.chat} busy={busy} commit={commit} />}
         {home && emptyShop && (
           <FirstPiece
@@ -547,16 +567,19 @@ export default function Demo() {
           <Interested shop={shop} busy={busy} commit={commit}
             sell={(piece, id, name) => {
               go("Registrar venta", piece);
-              setLead({ id, name });
+              setLead({ id, name, from: "Interesados" });
             }} />
         )}
         {view === "Registrar venta" && selected && (
           <>
             {lead && <p className="panel">Venta para <strong>{lead.name}</strong></p>}
             <Sale piece={selected} hidden={hidden} busy={busy}
-              cancel={() => go(lead ? "Interesados" : "Inventario")}
-              commit={change => commit(change.type === "sell" && lead
-                ? { ...change, opportunityId: lead.id } : change)} />
+              cancel={() => go(lead ? lead.from : "Inventario")}
+              commit={async change => {
+                const saved = await commit(change.type === "sell" && lead ? { ...change, opportunityId: lead.id } : change);
+                if (saved && lead?.from === "Recorrido") go("Recorrido");
+                return saved;
+              }} />
           </>
         )}
         {(view === "Agregar pieza" || view === "Editar pieza") && (

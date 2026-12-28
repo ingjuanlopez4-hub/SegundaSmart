@@ -133,3 +133,15 @@ Se aceptan números mexicanos de diez dígitos con prefijo 52 opcional. La hora 
 5. Toca «Reiniciar conversación» para repetir la prueba sin cambiar el inventario ni las ventas.
 
 El ejemplo usa dos imágenes WebP de la demo y un límite simulado que pasa de 48 a 96 KiB para mostrar el aviso con dos fotos. Esta acción solo cambia el ejercicio local en IndexedDB. La cuota privada del servidor se administra por separado. Usa texto ficticio. El ejercicio no llama al webhook, a la bandeja privada ni a Meta.
+
+## Recorrido de una venta
+
+Abre `/demo?vista=recorrido` o toca «Recorrido de una venta» en Inicio.
+
+1. Elige una pieza y una pregunta. Eva Ejemplo queda en Interesados.
+2. Usa o edita el borrador y simula la respuesta. Un descuento se deja a una persona.
+3. Confirma el permiso, aprueba el seguimiento y adelanta cuatro horas. Se cancela si Eva contesta, cambia el precio o la pieza deja de estar disponible.
+4. Registra la venta. La pieza sale del catálogo.
+5. Revisa la venta asistida y su margen. «Empezar otro recorrido» conserva ventas e interesados.
+
+Todo queda en IndexedDB. No llama a la API de la aplicación ni a Meta, y no mide envíos reales.

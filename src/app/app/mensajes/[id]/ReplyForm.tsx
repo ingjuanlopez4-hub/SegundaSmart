@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { replyInput } from "@/lib/messaging/input";
+import { DraftNote } from "@/components/DraftNote";
 import type { Draft } from "@/lib/messaging/draft";
 import { newRequestKey } from "@/lib/request-key";
 
@@ -14,13 +15,6 @@ export function RefreshMessages() {
     setBusy(true);
     window.location.reload();
   }}>{busy ? "Actualizando…" : "Actualizar mensajes"}</button>;
-}
-
-/** El asistente propone o explica por qué debe contestar una persona. Nunca envía. */
-export function DraftNote({ draft }: { draft: Draft | null }) {
-  if (!draft) return null;
-  return draft.text ? <section className="inbox-draft" aria-label="Borrador sugerido"><small>Borrador sugerido con tu inventario</small><p>{draft.text}</p></section>
-    : <p role="status"><strong>Contesta tú.</strong> {draft.handoff}</p>;
 }
 
 export function ReplyForm({ businessId, conversationId, draft }: { businessId: string; conversationId: string; draft: Draft | null }) {
