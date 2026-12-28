@@ -32,6 +32,10 @@ sendReply comprueba en transacción canal encendido, 24 horas desde el último m
 
 BusinessProfile guarda solo datos públicos de la tienda. askUrl prepara el mensaje del catálogo con referencia y enlace. storeMessage llama a captureInquiry (lib/messaging/inquiry.ts) en la misma transacción que guarda el mensaje, por lo que una reentrega no repite el registro. Se reconocen como máximo tres piezas por mensaje, por referencia o por enlace con el slug de la propia tienda. Inquiry relaciona conversación y oportunidad con claves compuestas por negocio. El evento usa la clave `mensaje:ID:PIEZA`. linkInquiry aplica las mismas reglas cuando el vendedor elige la pieza.
 
+### Borradores del asistente
+
+lib/messaging/assistant.ts es puro: readTopics y searchWords interpretan, composeReply escribe. draft.ts reúne los últimos cinco mensajes sin contestar y busca la pieza por referencia, luego por palabras y al final en la consulta abierta. Solo selecciona campos públicos. ReplyDraft guarda el texto y, en facts, el precio y la disponibilidad afirmados. sendReply llama a claimDraft dentro de su transacción: compara facts con el inventario y marca el borrador como usado una sola vez. edited indica si el vendedor cambió el texto.
+
 ### Recepción de WhatsApp
 
 /api/webhooks/whatsapp responde el desafío de Meta con WHATSAPP_VERIFY_TOKEN y valida cada POST con HMAC-SHA256 de los bytes originales y WHATSAPP_APP_SECRET. Sin configurar responde 503 y con firma inválida 401, sin tocar la base. El negocio sale de phone_number_id. Cada elemento se guarda en su transacción y se responde 200 al terminar el lote. Una falla responde 500, Meta reintenta hasta siete días y lo ya guardado se omite. Los elementos ilegibles y los números sin registrar se cuentan en el registro, sin contenido, y se pierden.

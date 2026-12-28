@@ -4,6 +4,7 @@ import { db } from "../db";
 import { customerPhone } from "../customer-phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
+import { claimDraft } from "./draft";
 import { captureInquiry } from "./inquiry";
 import { recoverPhoto } from "./photo";
 import { simulatedAdapter } from "./simulated";
@@ -129,7 +130,7 @@ export async function replyBlock(tx: Prisma.TransactionClient, conversation: Con
  */
 export async function sendReply(user: { id: string; businessId: string }, input: Omit<z.input<typeof replyInput>, "businessId">,
   adapterFor: AdapterFor = messagingAdapter) {
-  const { conversationId, requestKey, body } = replyInput.omit({ businessId: true }).parse(input);
+  const { conversationId, requestKey, body, draftId } = replyInput.omit({ businessId: true }).parse(input);
   const { businessId, id: actorId } = user;
   const where = { businessId_requestKey: { businessId, requestKey } };
   const replay = async (tx: Prisma.TransactionClient) => {
@@ -149,6 +150,7 @@ export async function sendReply(user: { id: string; businessId: string }, input:
     const adapter = adapterFor(channel.provider as Provider);
     const message = await tx.message.create({ data: { businessId, channelId: channel.id, conversationId, requestKey, actorId, body,
       direction: "saliente", status: "pendiente", sentAt: new Date() } });
+    if (draftId) await claimDraft(tx, { businessId, conversationId, draftId, messageId: message.id, body });
     return { message, adapter, channelExternalId: channel.externalId, externalUserId };
   }).catch(async error => {
     // Otra solicitud con la misma clave pudo ganar entre la lectura y la escritura.

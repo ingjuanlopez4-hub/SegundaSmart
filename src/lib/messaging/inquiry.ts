@@ -12,7 +12,7 @@ const available = { status: "AVAILABLE", reservation: null } as const;
 export function mentionsIn(body: string | null, slug: string) {
   const text = body ?? "";
   const ids = (text.match(/https?:\/\/[^\s<>"]+/gi) ?? []).flatMap(url => getProductIdFromPublicUrl(url.replace(/[).,;!?]+$/, ""), slug) ?? []);
-  const references = (text.match(/\bPZ-?[A-Z0-9]{6,40}\b/gi) ?? []).map(normalizeProductReference);
+  const references = (text.match(/\bPZ[- ]?[A-Z0-9]{6,40}\b/gi) ?? []).map(normalizeProductReference);
   return { ids: [...new Set(ids)].slice(0, maxPieces), references: [...new Set(references)].slice(0, maxPieces) };
 }
 

@@ -621,6 +621,12 @@ En **Catálogo → Contacto y datos de la tienda** escribe el WhatsApp público 
 
 Cuando llega ese mensaje al canal conectado, se registra al cliente con su teléfono y una oportunidad Nueva por la pieza. Una reentrega no duplica nada. No se registran piezas vendidas, apartadas o de otra tienda, ni personas cuyo teléfono no comparte el canal. Una oportunidad cerrada no se reabre. Escribir no concede permisos de contacto. Si el mensaje no nombra la pieza, elígela en la conversación con **Vincular otra pieza**.
 
+### Sugerencias de respuesta
+
+En una conversación con mensajes por responder, toca **Sugerir respuesta**. El borrador reemplaza el campo solo si lo confirmas y puedes cambiarlo por completo. Usa el precio, el estado y los detalles públicos de la pieza, y lo que escribiste en Información para clientes. Si varias piezas coinciden, pregunta cuál. Si la pieza ya no está, ofrece hasta dos de la misma categoría. Un descuento, una queja o un apartado se avisan para que decidas tú. La sugerencia nunca aparta, cobra ni cambia precios.
+
+Al enviar un borrador se comprueban de nuevo el precio y la disponibilidad de las piezas que nombra. Si cambiaron, el mensaje no sale y se pide otra sugerencia.
+
 ## Resultados de clientes
 
 En /app/resultados consulta hoy, semana desde lunes, mes, mes anterior o fechas inclusivas de Hermosillo. El indicador compacto de las tres vistas suma ventas del mes vinculadas de forma explícita. Es un subconjunto del total antes de reembolsos. El desglose muestra referencia, fecha, ID, precio y margen con costo conocido. Consulta /app/reporte para movimientos y devoluciones. El cálculo de ROI en src/lib/results.ts requiere un margen incremental independiente. La pantalla no sustituye ese dato con las ventas vinculadas.

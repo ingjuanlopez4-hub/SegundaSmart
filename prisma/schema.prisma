@@ -355,6 +355,7 @@ model Conversation {
   createdAt      DateTime  @default(now())
   messages       Message[]
   inquiries      Inquiry[]
+  drafts         ReplyDraft[]
 
   @@unique([businessId, id])
   @@unique([channelId, externalUserId])
@@ -374,7 +375,30 @@ model Inquiry {
   @@id([conversationId, opportunityId])
 }
 
+/// Borrador propuesto. sentMessageId lo relaciona con la respuesta que aprobó el vendedor.
+model ReplyDraft {
+  id             String   @id @default(cuid())
+  businessId     String
+  conversationId String
+  conversation   Conversation @relation(fields: [businessId, conversationId], references: [businessId, id], onDelete: Cascade)
+  messageId      String
+  answers        Message  @relation("DraftAnswers", fields: [messageId], references: [id], onDelete: Cascade)
+  /// "reglas" o "ia". En ambos casos el servidor escribe el texto.
+  source         String
+  body           String
+  /// JSON con el precio y la disponibilidad que se afirmaron.
+  facts          String
+  sentMessageId  String?  @unique
+  sent           Message? @relation("DraftSent", fields: [sentMessageId], references: [id], onDelete: Cascade)
+  edited         Boolean?
+  createdAt      DateTime @default(now())
+
+  @@index([businessId, conversationId])
+}
+
 model Message {
+  draftsAnswering ReplyDraft[] @relation("DraftAnswers")
+  draftSent       ReplyDraft?  @relation("DraftSent")
   photo          MessagePhoto?
   id             String   @id @default(cuid())
   businessId     String

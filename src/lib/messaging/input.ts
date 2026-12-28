@@ -4,8 +4,12 @@ import { requestKey } from "../validation";
 
 export const replyInput = z.object({
   businessId: z.string().cuid(), conversationId: z.string().cuid(), requestKey,
+  /** Borrador que el vendedor revisó antes de enviar. */
+  draftId: z.string().cuid().optional(),
   body: z.string().trim().min(1, "Escribe un mensaje").max(4000, "Usa hasta 4000 caracteres"),
 }).strict();
+
+export const draftInput = z.object({ businessId: z.string().cuid(), conversationId: z.string().cuid() }).strict();
 
 export const inquiryInput = z.object({
   businessId: z.string().cuid(), conversationId: z.string().cuid(), productId: z.string().cuid(),
