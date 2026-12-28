@@ -254,3 +254,34 @@
   cursor: auto;
 }
 .demo-inquiry select { max-width: 100%; }
+.demo-messages-link {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .75rem;
+  padding: .9rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--archive-soft);
+  color: var(--archive-dark);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.demo-messages-link small { display: block; margin-top: .25rem; }
+.demo-chat .panel { gap: .6rem; }
+.demo-chat progress { width: 100%; accent-color: var(--archive); }
+.demo-chat ol { display: grid; gap: .65rem; list-style: none; padding: 0; margin: 0; }
+.demo-chat li {
+  display: grid;
+  gap: .55rem;
+  justify-self: start;
+  max-width: 94%;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--sheet);
+  padding: .75rem;
+}
+.demo-chat li.demo-reply { justify-self: end; background: var(--archive-soft); }
+.demo-chat p { margin: 0; white-space: pre-wrap; }
+.demo-chat img { display: block; width: 100%; max-width: 12rem; height: auto; border-radius: .6rem; }

@@ -194,3 +194,24 @@ it("incluye anticipos y devoluciones de apartados sin contar dos veces la liquid
   expect(result).toMatchObject({ received: 52000, returned: 10000, net: 42000 });
   expect(result.rows.map(row => row.label)).toEqual(["Abono", "Anticipo", "Devolución", "Anticipo"]);
 });
+
+it("la demo conserva el lote, respeta la cuota y recupera la segunda foto al ampliarla", () => {
+  let shop = example();
+  const before = structuredClone(shop.pieces);
+  const retry = { type: "message", action: "recover", photo: "chamarra" } as const;
+  shop = changeShop(shop, retry);
+  shop = changeShop(shop, retry);
+  expect(shop.chat?.photos).toEqual(["chamarra"]);
+  const second = { ...retry, photo: "bolsa" } as const;
+  expect(() => changeShop(shop, second)).toThrow(/espacio/);
+  shop = changeShop(shop, { type: "message", action: "expand" });
+  shop = changeShop(shop, second);
+  expect(shop.chat?.photos).toEqual(["chamarra", "bolsa"]);
+  expect(() => changeShop(shop, { type: "message", action: "reply", body: " " })).toThrow();
+  shop = changeShop(shop, { type: "message", action: "reply", body: "  Voy a revisar. " });
+  expect(shop.chat?.replies).toEqual(["Voy a revisar."]);
+  shop = changeShop(shop, { type: "message", action: "restart" });
+  expect(shop.chat?.photos).toEqual([]);
+  expect(shop.chat?.replies).toEqual([]);
+  expect(shop.pieces).toEqual(before);
+});

@@ -1,3 +1,4 @@
+import { initialChat, updateChat, type Chat, type ChatChange } from "./demo-chat";
 import { recordInquiry, type Customer, type Inquiry } from "./demo-leads";
 import {
   calculateReservation,
@@ -47,7 +48,7 @@ export type Piece = z.output<typeof draftSchema> & {
   sale?: Deal;
   movements?: Entry[];
 };
-export type Shop = { session: string; pieces: Piece[]; customers?: Customer[] };
+export type Shop = { chat?: Chat; session: string; pieces: Piece[]; customers?: Customer[] };
 
 export function example(empty = false): Shop {
   const item = (
@@ -173,6 +174,7 @@ export function demoBalance(piece: Piece) {
 }
 
 export type Change =
+  | ChatChange
   | { type: "cost"; piece: Piece; cost: string }
   | { type: "movement"; piece: Piece; movement: z.input<typeof movementSchema> }
   | { type: "inquiry"; piece: Piece; input: Inquiry }
@@ -180,6 +182,7 @@ export type Change =
   | { type: "reserve"; piece: Piece; operation: Operation }
   | { type: "save"; piece?: Piece; draft: z.input<typeof draftSchema> };
 export function changeShop(shop: Shop, change: Change): Shop {
+  if (change.type === "message") return { ...shop, chat: updateChat(shop.chat ?? initialChat(), change) };
   const current = shop.pieces.find((p) => p.code === change.piece?.code);
   if (
     change.piece &&

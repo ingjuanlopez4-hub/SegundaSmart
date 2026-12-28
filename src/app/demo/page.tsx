@@ -22,6 +22,7 @@ import {
 } from "@/lib/demo";
 import { Sale, Intake, mx, DemoCost, DemoReceipts } from "./forms";
 import { transact } from "./store";
+import { DemoMessages } from "./DemoMessages";
 import { Interested } from "./Interested";
 import { leadRows } from "@/lib/demo-leads";
 import "./demo.css";
@@ -29,6 +30,7 @@ import "./demo.css";
 const tabs = ["Inicio", "Inventario", "Ventas", "Catálogo"] as const;
 type View =
   | (typeof tabs)[number]
+  | "Mensajes"
   | "Interesados"
   | "Agregar pieza"
   | "Editar pieza"
@@ -54,6 +56,10 @@ export default function Demo() {
   const channel = useRef<BroadcastChannel | null>(null);
   const session = useRef("");
   function go(next: View, piece?: Piece) {
+    const url = new URL(window.location.href);
+    if (next === "Mensajes") url.searchParams.set("vista", "mensajes");
+    else url.searchParams.delete("vista");
+    window.history.replaceState(null, "", url);
     setView(next);
     setLead(undefined);
     setSelected(piece);
@@ -67,6 +73,7 @@ export default function Demo() {
     window.scrollTo(0, 0);
   }
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("vista") === "mensajes") setView("Mensajes");
     let alive = true;
     function refresh() {
       transact()
@@ -115,6 +122,7 @@ export default function Demo() {
         setHidden(false);
         return true;
       }
+      if (change.type === "message") return true;
       if (change.type === "inquiry") {
         setNotice("Consulta guardada. Seguimiento actualizado.");
         window.scrollTo(0, 0);
@@ -232,7 +240,7 @@ export default function Demo() {
       <main id="contenido" className="stack">
         <div className="spread">
           <Brand href="/demo" />
-          {view !== "Catálogo" && (
+          {view !== "Catálogo" && view !== "Mensajes" && (
             <button className="link-button" onClick={() => setHidden(!hidden)}>
               {hidden ? "Ver importes" : "Ocultar importes"}
             </button>
@@ -252,6 +260,19 @@ export default function Demo() {
             {error}
           </div>
         )}
+        {home && (
+          <button className="demo-messages-link" onClick={() => go("Mensajes")}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4zM6 8h12M6 12h8" />
+            </svg>
+            <span><strong>Mensajes · WhatsApp simulado</strong>
+              <small>{shop.chat?.photos.length === 2 ? "Ver conversación con Luz" :
+                shop.chat?.photos.length ? "1 foto pendiente · Revisar espacio" : "2 fotos pendientes · Probar recuperación"}</small>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+        )}
+        {view === "Mensajes" && <DemoMessages chat={shop.chat} busy={busy} commit={commit} />}
         {home && emptyShop && (
           <FirstPiece
             action={
