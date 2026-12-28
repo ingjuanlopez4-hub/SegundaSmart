@@ -346,6 +346,7 @@ model Conversation {
 }
 
 model Message {
+  photo          MessagePhoto?
   id             String   @id @default(cuid())
   businessId     String
   channelId      String
@@ -356,7 +357,7 @@ model Message {
   externalId     String?
   requestKey     String?
   actorId        String?
-  /// Nulo si el mensaje recibido no es de texto.
+  /// Texto o pie de foto, si existe.
   body           String?
   sentAt         DateTime
   createdAt      DateTime @default(now())
@@ -376,4 +377,12 @@ model DeliveryStatus {
   occurredAt DateTime
 
   @@id([channelId, externalId])
+}
+
+/// La tienda se determina por el mensaje. El historial consulta solo available.
+model MessagePhoto {
+  messageId String  @id
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  available Boolean @default(false)
+  jpeg      Bytes?
 }

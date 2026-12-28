@@ -1,3 +1,7 @@
+import sharp from "sharp";
+import { simulatedAdapter } from "@/lib/messaging/simulated";
+import { processEvents } from "@/lib/messaging/events";
+import { GET } from "./[id]/foto/route";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { receiveMessage, sendReply } from "@/lib/messaging";
@@ -76,4 +80,42 @@ it("pagina las conversaciones por mensaje reciente sin repetirlas", async () => 
   expect([first.rows.length, first.more, second.rows.length, second.more]).toEqual([inboxPageSize, true, 1, false]);
   expect(first.rows[0].id).toBe(conversationId);
   expect(new Set([...first.rows, ...second.rows].map(r => r.id)).size).toBe(inboxPageSize + 1);
+});
+
+it("guarda una sola foto privada aunque se repita el evento en paralelo", async () => {
+  const png = await sharp({ create: { width: 1600, height: 800, channels: 3, background: "blue" } }).png().toBuffer();
+  const download = vi.fn(async () => png);
+  const adapter = simulatedAdapter(undefined, download);
+  const events = adapter.parse({ messages: [{ channelExternalId: channel, externalId: "foto1",
+    externalUserId: "persona", phone: null, name: null, body: "¿En azul?", sentAt: new Date(), photoId: "azul" }] });
+  await Promise.all([1, 2, 3].map(() => processEvents("simulado", events, adapter.downloadPhoto)));
+  expect(download).toHaveBeenCalledExactlyOnceWith(channel, "azul");
+  const history = (await getConversation(a, conversationId))!.messages;
+  expect(history).toHaveLength(2);
+  const photo = history.find(m => m.externalId === "foto1")!;
+  expect(photo.photo).toEqual({ available: true });
+  expect(photo.body).toBe("¿En azul?");
+  const read = () => GET(new Request("http://localhost"), { params: Promise.resolve({ id: photo.id }) });
+  const response = await read();
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(await sharp(Buffer.from(await response.arrayBuffer())).metadata()).toMatchObject({ format: "jpeg", width: 1280 });
+  auth.mockResolvedValueOnce({ businessId: b }).mockResolvedValueOnce(null);
+  expect((await read()).status).toBe(404);
+  expect((await read()).status).toBe(401);
+});
+
+it("conserva el historial y la descripción si falla la descarga o el archivo es inválido", async () => {
+  const adapter = simulatedAdapter(undefined, async (_, id) => {
+    if (id === "caída") throw new Error("sin conexión");
+    return Buffer.from("<svg/>");
+  });
+  const events = adapter.parse({ messages: ["caída", "inválido"].map(photoId => ({
+    channelExternalId: channel, externalId: photoId, externalUserId: "persona", phone: null, name: null,
+    body: "Talla M", sentAt: new Date(), photoId,
+  })) });
+  await processEvents("simulado", events, adapter.downloadPhoto);
+  const history = (await getConversation(a, conversationId))!.messages;
+  expect(history).toHaveLength(3);
+  for (const m of history.filter(m => m.photo)) expect(m).toMatchObject({ body: "Talla M", photo: { available: false } });
+  expect(history.filter(m => m.photo)).toHaveLength(2);
 });

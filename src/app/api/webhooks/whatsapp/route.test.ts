@@ -177,3 +177,9 @@ it("respeta la baja internacional de la tienda aunque Meta omita el signo +", as
   expect((await getConversation(a, row.id))?.blocked).toContain("baja");
   expect(await conversations(b)).toMatchObject([{ phone, customerId: null }]);
 });
+
+it("conserva el pie de foto sin descargar archivos de Meta", async () => {
+  const payload = { messages: [text({ type: "image", text: undefined, image: { id: "123", caption: "En azul" } })] };
+  expect((await send(payload)).status).toBe(200);
+  expect((await conversations())[0].messages).toMatchObject([{ body: "En azul" }]);
+});

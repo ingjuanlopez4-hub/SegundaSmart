@@ -629,3 +629,11 @@ npm run typecheck
 node_modules/.bin/vitest run
 npm run build
 ```
+
+### Fotos privadas en Mensajes (simulador)
+
+La bandeja identifica la foto y muestra su descripción. Toca la imagen en la conversación para ampliarla. Si la descarga falla, el historial conserva el texto y muestra «Foto no disponible». En WhatsApp solo se recibe la referencia a la foto y su descripción. Consulta el original en la aplicación del canal. No se envían fotos.
+
+Para reproducir con SQLite desechable, ejecuta `npm run db:generate` y `npm test -- src/app/api/mensajes src/app/api/webhooks src/lib/messaging`. La prueba de la bandeja inyecta un PNG en el simulador y repite el evento tres veces en paralelo.
+
+Antes de aplicar `20261228000000_message_photo`, respalda la base y ensaya en una copia. Verifica que se conserven los recuentos de Message, Conversation y Sale, que MessagePhoto empiece vacía y que `PRAGMA foreign_key_check` no devuelva filas. Protege los respaldos porque incluirán imágenes privadas. Para volver al código anterior conserva la tabla nueva. Si falla la integridad, detén las escrituras y restaura el respaldo.

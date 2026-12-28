@@ -9,8 +9,9 @@ export const inboundMessage = z.object({
   externalUserId: z.string().min(1).max(200),
   phone: z.string().max(30).nullable(),
   name: z.string().max(200).nullable(),
-  /** Nulo si el mensaje no es de texto. */
+  /** Texto o pie de foto. */
   body: z.string().max(20_000).nullable(),
+  photoId: z.string().trim().min(1).max(200).optional(),
   sentAt: z.date(),
 }).strict();
 export type InboundMessage = z.infer<typeof inboundMessage>;
@@ -40,6 +41,7 @@ export type ChannelEvents = {
 export type SendResult = { status: "aceptado"; externalId: string } | { status: "rechazado"; reason?: string };
 
 export interface MessagingAdapter {
+  downloadPhoto?: (channelExternalId: string, photoId: string) => Promise<Uint8Array>;
   /** Traduce un evento cuyo origen ya fue verificado. */
   parse(payload: unknown): ChannelEvents;
   send(message: { channelExternalId: string; externalUserId: string; body: string; requestKey: string }): Promise<SendResult>;

@@ -15,6 +15,7 @@ const contact = z.object({ wa_id: text.optional(), user_id: text.optional(), pro
 const message = z.object({
   id: text, timestamp: time, type: text, from: text.optional(), from_user_id: text.optional(),
   text: z.object({ body: z.string() }).optional(),
+  image: z.object({ id: text.max(200), caption: z.string().optional() }).optional().catch(undefined),
   system: z.object({ type: text, user_id: text.optional(), previous_user_id: text.optional(), wa_id: text.optional() }).optional(),
 });
 const status = z.object({ id: text, timestamp: time, status: text, biz_opaque_callback_data: z.string().optional() });
@@ -63,11 +64,13 @@ export function parseWhatsApp(payload: unknown): ChannelEvents {
           previousUserId: system?.previous_user_id, phone: phoneOf(system?.wa_id) }));
         continue;
       }
+      const image = item.data.type === "image" ? item.data.image : undefined;
       const person = contacts.find(c => from_user_id ? c.user_id === from_user_id : c.wa_id === from);
       keep(events.messages, inboundMessage.safeParse({ channelExternalId, externalId: id,
         // El teléfono solo identifica a la persona si el evento no trae su ID.
         externalUserId: from_user_id ?? person?.user_id ?? from, phone: phoneOf(from ?? person?.wa_id),
-        name: person?.profile?.name ?? null, body: item.data.type === "text" ? item.data.text?.body ?? null : null, sentAt: timestamp }));
+        name: person?.profile?.name ?? null, sentAt: timestamp, photoId: image?.id,
+        body: (item.data.type === "text" ? item.data.text?.body : image?.caption) ?? null }));
     }
     for (const raw of value.statuses) {
       const item = status.safeParse(raw);

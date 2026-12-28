@@ -1,6 +1,6 @@
 import { db } from "../db";
 import { linkedCustomer, receiveMessage, type Provider } from ".";
-import type { ChannelEvents, DeliveryUpdate, IdentityChange } from "./adapter";
+import type { ChannelEvents, DeliveryUpdate, IdentityChange, MessagingAdapter } from "./adapter";
 
 // Un estado atrasado no reemplaza a uno posterior. Entregado y leído prueban que no falló.
 const order: DeliveryUpdate["status"][] = ["enviado", "fallido", "entregado", "leído"];
@@ -49,10 +49,10 @@ async function changeIdentity(provider: Provider, change: IdentityChange) {
 }
 
 /** Cada elemento se confirma por separado. Si uno falla, el reintento del lote omite los ya guardados. */
-export async function processEvents(provider: Provider, events: ChannelEvents) {
+export async function processEvents(provider: Provider, events: ChannelEvents, downloadPhoto?: MessagingAdapter["downloadPhoto"]) {
   let unknown = 0;
   for (const change of events.identities) if (!await changeIdentity(provider, change)) unknown += 1;
-  for (const message of events.messages) if (await receiveMessage(provider, message) === "canal desconocido") unknown += 1;
+  for (const message of events.messages) if (await receiveMessage(provider, message, downloadPhoto) === "canal desconocido") unknown += 1;
   for (const update of events.deliveries) if (!await recordDelivery(provider, update)) unknown += 1;
   return { unknown, skipped: events.skipped };
 }

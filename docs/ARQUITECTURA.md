@@ -63,3 +63,11 @@ La misma suspensión afectaba a los enlaces. La respuesta llegaba y React dejaba
 ReservationLink tiene una clave primaria por pieza y referencias a Reservation y a la terna negocio, pieza y oportunidad. El servidor obtiene la pieza de la oportunidad y compara la versión del apartado con la confirmada en pantalla dentro de la transacción del evento. Cada abono cambia la versión y conserva la fila activa. Al borrar el apartado, la eliminación en cascada retira el vínculo. El evento conserva la decisión y su autor. La liquidación requiere confirmar la atribución de venta por separado.
 
 Abrir o cancelar un apartado y vender retiran en la misma transacción los estados Seguimiento pendiente de la pieza y negocio, incluso si el apartado era anterior a la migración. El historial y los permisos se conservan.
+
+### Fotos de mensajes entrantes
+
+MessagePhoto usa el ID del mensaje como clave primaria y se elimina en cascada. La tienda se determina por Message.businessId. La transacción de recepción crea el mensaje con el pie de foto y una fila sin bytes. Solo la solicitud que lo creó llama al descargador inyectado tras confirmar la transacción. El simulador recibe bytes por canal e ID de medio. El webhook de WhatsApp admite el pie de foto pero aún no descarga medios.
+
+Sharp admite JPEG o PNG hasta 5 MiB y 25 millones de píxeles. Corrige orientación, reduce el lado mayor a 1280 px y guarda un JPEG sin metadatos de hasta 512 KiB en la base privada. La lista y el historial solo consultan available. GET /api/mensajes/[id]/foto valida la sesión y filtra por negocio y dirección entrante. La imagen se sirve directamente con private, no-store, sin el optimizador compartido de Next.
+
+Una interrupción tras guardar el mensaje deja la foto no disponible. Los duplicados no reintentan la descarga. Antes de habilitar medios reales hay que definir recuperación, retención y límites por tienda, limitar la lectura de red y validar el origen de descarga del proveedor.
