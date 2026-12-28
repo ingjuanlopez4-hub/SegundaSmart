@@ -123,3 +123,13 @@ En /demo entra en **Inicio → Interesados → Nueva consulta**. Usa solo datos 
 4. Regresa a Interesados. La chamarra mostrará **Venta concretada** para Luz y **Pieza vendida** para la otra persona. La bolsa seguirá pendiente. Una venta desde Inventario deja la pieza vendida sin atribuir la compra a nadie. Un apartado pausa las acciones hasta que se libere o se liquide la pieza.
 
 Se aceptan números mexicanos de diez dígitos con prefijo 52 opcional. La hora corresponde a Hermosillo. El registro es manual y local en IndexedDB. No envía mensajes, programa avisos ni da consentimiento para contactar al cliente. Los datos de contacto se mantienen fuera del catálogo.
+
+## Mensajes en la tienda de ejemplo
+
+1. Abre `/demo` y toca «Mensajes · WhatsApp simulado» arriba de Hoy. También puedes ir a `/demo?vista=mensajes`.
+2. Luz pregunta por una chamarra y una bolsa. Verifica que su última pregunta ya se puede leer mientras las dos fotos están pendientes.
+3. Escribe una respuesta de prueba y toca «Reintentar foto» en cualquiera de las dos. El borrador se conserva. El espacio de prueba alcanza para una foto.
+4. Toca «Ampliar cuota de prueba», recupera la segunda foto y pulsa «Simular respuesta». Recarga para comprobar que las dos fotos y la respuesta siguen en el historial.
+5. Toca «Reiniciar conversación» para repetir la prueba sin cambiar el inventario ni las ventas.
+
+El ejemplo usa dos imágenes WebP de la demo y un límite simulado que pasa de 48 a 96 KiB para mostrar el aviso con dos fotos. Esta acción solo cambia el ejercicio local en IndexedDB. La cuota privada del servidor se administra por separado. Usa texto ficticio. El ejercicio no llama al webhook, a la bandeja privada ni a Meta.

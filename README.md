@@ -176,6 +176,8 @@ vercel --prod
 
 ## Demostración móvil
 
+En `/demo`, toca **Mensajes · WhatsApp simulado** o abre [la conversación de prueba](https://segunda-smart.vercel.app/demo?vista=mensajes). Prueba la recuperación de fotos, el aviso de espacio insuficiente y la respuesta local. La simulación usa fotos de ejemplo y se guarda en el navegador.
+
 Consulta [la revisión inicial, el recorrido de prueba y la configuración de recuperación](DEMO.md).
 
 ## Apartados y abonos
