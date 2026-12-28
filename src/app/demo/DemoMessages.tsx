@@ -1,12 +1,14 @@
 import Image from "next/image";
 import { useState } from "react";
-import { fits, initialChat, photoKeys, quota, replyText, samples, usedBytes, type Chat, type ChatChange } from "@/lib/demo-chat";
+import { fits, initialChat, photoKeys, questions, quota, replyText, samples, suggestReply, usedBytes, type Chat, type ChatChange } from "@/lib/demo-chat";
 
-type Props = { chat?: Chat; busy: boolean; commit: (change: ChatChange) => Promise<boolean> };
+type Props = { pieces: Parameters<typeof suggestReply>[1]; chat?: Chat; busy: boolean; commit: (change: ChatChange) => Promise<boolean> };
 
-export function DemoMessages({ chat = initialChat(), busy, commit }: Props) {
+export function DemoMessages({ pieces, chat = initialChat(), busy, commit }: Props) {
   const [draft, setDraft] = useState("");
   const [failed, setFailed] = useState<string[]>([]);
+  const [question, setQuestion] = useState(questions[0]);
+  const [notices, setNotices] = useState<string[] | null>(null);
   const used = usedBytes(chat);
   const limit = quota(chat);
   const full = photoKeys.some(key => !chat.photos.includes(key) && !fits(chat, key));
@@ -47,9 +49,27 @@ export function DemoMessages({ chat = initialChat(), busy, commit }: Props) {
         <small>Tu respuesta · Simulada</small><p>{reply}</p>
       </li>)}
     </ol>
+    <div className="panel stack">
+      <label className="field">Luz pregunta
+        <select value={question} onChange={e => { setQuestion(e.target.value); setNotices(null); }}>
+          {questions.map(text => <option key={text}>{text}</option>)}
+        </select>
+      </label>
+      <button type="button" className="button secondary" disabled={busy} onClick={() => {
+        if (draft.trim() && !window.confirm("¿Reemplazar lo que escribiste?")) return;
+        const reply = suggestReply(question, pieces);
+        setDraft(reply.body);
+        setNotices(reply.notices);
+      }}>Sugerir respuesta</button>
+      <div role="status">{notices && <p>Revisa la sugerencia antes de enviarla. {notices.join(" ")}</p>}</div>
+      <small className="muted">Usa el precio y la disponibilidad de tus piezas de prueba. Vende o aparta una y vuelve a pedirla.</small>
+    </div>
     <form className="stack" onSubmit={async event => {
       event.preventDefault();
-      if (await commit({ type: "message", action: "reply", body: draft })) setDraft("");
+      if (await commit({ type: "message", action: "reply", body: draft })) {
+        setDraft("");
+        setNotices(null);
+      }
     }}>
       <label className="field">Tu respuesta
         <textarea required disabled={busy} maxLength={4000} rows={2} value={draft} onChange={e => setDraft(e.target.value)} />
@@ -60,6 +80,7 @@ export function DemoMessages({ chat = initialChat(), busy, commit }: Props) {
       if (window.confirm("¿Restaurar solo esta conversación de ejemplo?") && await commit({ type: "message", action: "restart" })) {
         setFailed([]);
         setDraft("");
+        setNotices(null);
         window.scrollTo(0, 0);
       }
     }}>Reiniciar conversación</button>

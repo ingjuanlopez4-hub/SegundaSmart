@@ -28,3 +28,11 @@
 | 11 | ROI-002 | Costos por mes en centavos junto al margen asistido. El ROI sigue «no calculable» sin periodo de referencia. |
 | 12 | AUT-002 | Horario y espera por tienda. Se comprobaron todas las combinaciones contra la ventana de 24 horas. |
 | 13 | SEC-002 | vitest 5. `npm audit` queda sin críticas, incluido desarrollo. |
+| 14 | LAND-001 | Página `/conoce` con calculadora. Usa la misma fórmula que Resultados y muestra pérdidas. No publica precios ni promedios. |
+| 15 | DEMO-001 | La demo sugiere respuestas con el motor real, dentro del navegador. |
+
+## Revisión crítica de la iteración 15
+
+- **Regresiones.** Doce recorridos repetidos sobre la compilación final, 183 comprobaciones, sin errores en el servidor. Ninguna prueba retirada. Dos expectativas se ampliaron por campos nuevos.
+- **Riesgo de despliegue.** El acceso ahora necesita la tabla `Attempt`. Producción la crea al compilar. Una vista previa de Vercel conectada a una base sin migrar no permitiría entrar.
+- **Valor.** El recorrido de consulta a resultado está completo en local. Más funciones aportan menos que probarlo con un canal real, así que lo siguiente es BLK-001 y BLK-007.

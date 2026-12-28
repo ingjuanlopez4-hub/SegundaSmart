@@ -1,3 +1,4 @@
+import { questions, suggestReply } from "./demo-chat";
 import { expect, it } from "vitest";
 import { dailyReceipts, catalog, changeShop, demoBalance, example, totals, status } from "./demo";
 it("negocia #024 sin tocar el precio publicado ni duplicar la venta", () => {
@@ -214,4 +215,14 @@ it("la demo conserva el lote, respeta la cuota y recupera la segunda foto al amp
   expect(shop.chat?.photos).toEqual([]);
   expect(shop.chat?.replies).toEqual([]);
   expect(shop.pieces).toEqual(before);
+});
+
+it("la demo sugiere con el motor real y deja de ofrecer lo que se vende", () => {
+  const shop = example();
+  const price = suggestReply(questions[0], catalog(shop));
+  expect(price.body).toContain("Bolsa negra (#023) está disponible en $280.00 MXN.");
+  expect(suggestReply(questions[3], catalog(shop)).notices).toEqual([expect.stringContaining("descuento")]);
+  for (const question of questions) expect(suggestReply(question, catalog(shop)).body).not.toMatch(/150\.00|210\.00|Jeans|Cliente de ejemplo/);
+  const sold = { ...shop, pieces: shop.pieces.map(p => p.code === "#023" ? { ...p, held: true } : p) };
+  expect(suggestReply(questions[0], catalog(sold)).body).not.toContain("280.00");
 });

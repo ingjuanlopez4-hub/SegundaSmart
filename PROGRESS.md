@@ -6,11 +6,11 @@
 
 ## Iteración actual
 
-11 completadas. Detalle en [docs/LOOP_LOG.md](docs/LOOP_LOG.md).
+15 completadas. Detalle en [docs/LOOP_LOG.md](docs/LOOP_LOG.md).
 
 ## Fase activa
 
-P1 cerrada en local. P2 iniciada.
+P1 cerrada en local. P2 y P4 parciales.
 
 ## Objetivo actual
 
@@ -27,7 +27,7 @@ Dejar el recorrido de consulta, respuesta, recordatorio, venta y resultado listo
 
 ## Última tarea verificada
 
-ROI-002.
+DEMO-001.
 
 ## Tareas completadas
 
@@ -43,6 +43,10 @@ ROI-002.
 | COB-001, REA-001 | VERIFIED | «Por cobrar» y «Tienes lo que buscan» |
 | WA-002 | VERIFIED | Caducidad configurable de referencias de fotos |
 | ROI-002 | VERIFIED | Costos mensuales junto al margen asistido |
+| AUT-002 | VERIFIED | Horario y espera de recordatorios por tienda |
+| SEC-002 | VERIFIED | vitest 5, sin vulnerabilidades críticas |
+| LAND-001 | VERIFIED | Página `/conoce` con calculadora |
+| DEMO-001 | VERIFIED | Respuesta sugerida en la demo |
 
 ## Tareas en progreso
 
@@ -52,11 +56,11 @@ Ninguna.
 
 | ID | Prioridad | Estado | Tarea |
 |---|---|---|---|
-| AUT-002 | P2 | TODO | Plazos y horario de recordatorios por tienda |
-| RES-001 | P2 | TODO | Vencimiento acordado de apartados. Requiere definir la regla con el propietario |
-| SEC-002 a SEC-005 | P2 | TODO | Versiones mayores de vitest, zod, @vercel/blob y Next |
-| DEMO-001 | P4 | TODO | Demo con asistente, recordatorios y volumen de la hoja de ruta |
-| LAND-001 | P4 | TODO | Página comercial con calculadora |
+| RES-001 | P2 | TODO | Vencimiento de apartados. Requiere que el propietario defina plazo y qué pasa con los abonos |
+| WA-005 | P2 | TODO | Decidir si quien pidió la baja y vuelve a escribir debe aparecer en «Por responder» |
+| ANA-001 | P2 | TODO | Analista de resultados de la fase 3 |
+| SEC-003 a SEC-005 | P2 | TODO | Versiones mayores de zod, @vercel/blob y Next |
+| DEMO-002 | P4 | TODO | Volumen de datos de la hoja de ruta en la demo |
 
 ## Tareas bloqueadas
 
@@ -64,7 +68,7 @@ BLK-001 a BLK-007 en [docs/BLOCKERS.md](docs/BLOCKERS.md).
 
 ## Pruebas ejecutadas
 
-Lint, tipos y compilación correctos. 534 pruebas en 55 archivos. Nueve recorridos en Chromium a 360 y 390 px con 157 comprobaciones, contra `next start`. Los recorridos son guiones temporales de la sesión y no están en el repositorio.
+Lint, tipos y compilación correctos. 538 pruebas en 55 archivos. Doce recorridos en Chromium a 360 y 390 px con 183 comprobaciones, contra `next start`. Los recorridos son guiones temporales de la sesión y no están en el repositorio.
 
 ## Errores pendientes
 
@@ -78,15 +82,15 @@ Lint, tipos y compilación correctos. 534 pruebas en 55 archivos. Nueve recorrid
 
 ## Archivos modificados
 
-`git diff --stat origin/main`. Siete migraciones nuevas, de `20261228020000` a `20261228080000`, todas aditivas. Se ensayó la actualización de una base creada con las migraciones de `main` y con datos: filas intactas, integridad correcta y segunda ejecución sin cambios. Al compilar, `scripts/deploy-reservations.mjs` aplica las que falten en la base configurada. Respaldar antes de fusionar.
+`git diff --stat origin/main`. Siete migraciones nuevas, de `20261228020000` a `20261228080000`, todas aditivas. Se ensayó la actualización de una base creada con las migraciones de `main` y con datos: filas intactas, integridad correcta y segunda ejecución sin cambios. Al compilar, `scripts/deploy-reservations.mjs` aplica las que falten en la base configurada. Respaldar antes de fusionar. El acceso depende de la tabla `Attempt`: una vista previa conectada a una base sin migrar no permite entrar.
 
 ## Próxima tarea ejecutable
 
-AUT-002.
+SEC-003: evaluar `zod` 4 en una copia. Lo de mayor valor es BLK-001, que depende del propietario.
 
 ## Criterios de aceptación pendientes
 
-Cada tienda elige a qué hora empieza y termina el contacto y cuánto se espera. Se valida en ambos lados. Ninguna combinación programa fuera de las 24 horas. Lo ya programado conserva su hora.
+Todas las pruebas pasan sin cambiar expectativas. Los mensajes de error en español no cambian. Si `@vercel/blob` exige otra versión, no quedan dos copias vulnerables.
 
 # Registro de avance
 

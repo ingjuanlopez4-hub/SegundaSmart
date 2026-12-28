@@ -12,7 +12,7 @@ La numeración corresponde al encargo actual. TASKS.md conserva los identificado
 | 5 | Registrar intervenciones desde el primer canal. Conciliar cada cifra por periodo, descontar devoluciones y distinguir margen asociado de incrementalidad antes de mostrar ROI. **Estado:** ventas asistidas disponibles. El ROI incremental sigue sin calcularse por falta de referencia y costos. |
 | 6 | Reglas y cola por negocio. Probar dos trabajadores, interrupciones, vencimiento de bloqueos, baja y presupuesto antes de habilitar envíos. **Estado:** cola con un tipo de aviso, apagada por defecto. Probada con tres procesos e interrupciones. Faltan reglas y plazos por tienda. |
 | 7 | Checkout y acciones del catálogo. Probar conflictos de pieza única, pagos tardíos y reembolsos en sandbox. |
-| 8 | Conversación local en `/demo?vista=mensajes` con reintento de fotos, cuota y respuestas simuladas. Extender /demo con 50 piezas, 25 clientes, 15 oportunidades, 10 apartados y circuito reiniciable sin red comercial. |
-| 9 | Página comercial con calculadora, planes configurados, demo y contacto autorizado. Publicar solo resultados sustentados. |
+| 8 | Conversación local en `/demo?vista=mensajes` con reintento de fotos, cuota y respuestas simuladas. Extender /demo con 50 piezas, 25 clientes, 15 oportunidades, 10 apartados y circuito reiniciable sin red comercial. **Estado:** la demo ya sugiere respuestas. Falta el volumen de datos. |
+| 9 | Página comercial con calculadora, planes configurados, demo y contacto autorizado. Publicar solo resultados sustentados. **Estado:** `/conoce` con calculadora. Faltan planes y contacto, que define el propietario. |
 
 Antes del piloto real se requieren roles, bitácora, límites por comercio, revisión de privacidad y retención, pruebas del canal y autorización de despliegue. Ver PROGRESS.md para evidencia y pendientes.

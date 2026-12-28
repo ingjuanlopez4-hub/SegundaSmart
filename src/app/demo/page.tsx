@@ -272,7 +272,7 @@ export default function Demo() {
             <span aria-hidden="true">→</span>
           </button>
         )}
-        {view === "Mensajes" && <DemoMessages chat={shop.chat} busy={busy} commit={commit} />}
+        {view === "Mensajes" && <DemoMessages chat={shop.chat} pieces={catalog(shop)} busy={busy} commit={commit} />}
         {home && emptyShop && (
           <FirstPiece
             action={

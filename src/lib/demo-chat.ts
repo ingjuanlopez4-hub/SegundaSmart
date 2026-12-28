@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bestMatches, composeReply, maxOptions, readTopics, searchWords } from "./messaging/assistant";
 
 // Ejercicio local con las fotos de ejemplo de public/demo. Tamaños en bytes.
 export const samples = {
@@ -35,4 +36,14 @@ export function updateChat(chat: Chat, change: ChatChange): Chat {
       return { ...chat, photos: [...chat.photos, key] };
     }
   }
+}
+
+export const questions = ["¿Cuánto cuesta la bolsa negra?", "¿En qué estado está la chamarra de mezclilla?", "¿Todavía tienes la chamarra?", "¿Me haces un descuento en la bolsa?"];
+
+/** El mismo motor de reglas de Mensajes, con las piezas de este navegador. Sin red. */
+export function suggestReply(question: string, catalog: { code: string; name: string; description: string; price: number }[]) {
+  const stock = catalog.map(({ code, name, description, price }) => ({ id: code, reference: code, name, description, category: "", condition: description || "Sin detalles registrados",
+    defects: null, priceCents: price, available: true }));
+  const pieces = bestMatches(searchWords(question), stock).slice(0, maxOptions);
+  return composeReply({ name: "Luz", topics: readTopics(question), pieces, chosen: pieces.length === 1, alternatives: [], profile: null, link: piece => `(enlace de ${piece.name} en tu catálogo)` });
 }

@@ -57,6 +57,9 @@ Abre [http://localhost:3000](http://localhost:3000), crea una cuenta y registra 
 | `BLOB_READ_WRITE_TOKEN` | En Vercel | Guarda fotografías en Vercel Blob. |
 | `OPENAI_API_KEY` | No | Activa sugerencias con OpenAI. Nunca se envía al navegador. |
 | `OPENAI_MODEL` | No | Modelo de chat; por defecto `gpt-4o-mini`. |
+| `AI_DAILY_LIMIT` | No | Consultas diarias a la IA por tienda. 100 si falta. Cero o un valor inválido las detiene. |
+| `CRON_SECRET` | No | Secreto de 16 caracteres o más para ejecutar los recordatorios. Sin él no se envía ninguno. |
+| `MESSAGE_PHOTO_REFERENCE_DAYS` | No | Días que se conserva la referencia de una foto sin descargar. Vacío la conserva sin plazo. |
 
 `.env.example` no contiene secretos. `.env` y las bases SQLite están ignoradas por Git.
 
@@ -626,6 +629,14 @@ Cuando llega ese mensaje al canal conectado, se registra al cliente con su telé
 Un mensaje que solo dice «baja», «stop» o «no me escriban» registra la baja de Seguimiento y Promociones, retira sus fechas y bloquea las respuestas desde SegundaSmart. Si la persona no estaba registrada se crea una ficha mínima para conservar la baja. Otra frase no cuenta: regístrala a mano en Clientes. Un mensaje atrasado no cancela un permiso posterior.
 
 El Resumen muestra **Por responder** cuando el último mensaje es del cliente. Ordena primero lo que está por perder la ventana de 24 horas y omite lo que tenga más de 7 días.
+
+### Recordatorios automáticos
+
+1. Define `CRON_SECRET` en el servidor y programa una llamada `GET /api/tareas/recordatorios` cada 15 a 60 minutos con el encabezado `Authorization: Bearer` y ese secreto.
+2. En Mensajes, Número de WhatsApp, pulsa Activar recordatorios y elige horario y espera.
+3. Registra el permiso de seguimiento del cliente en Clientes.
+
+A partir de ahí, cada respuesta enviada con Sugerir respuesta programa un recordatorio por pieza. Se ve y se cancela en la conversación. Cada aviso es un mensaje real y Meta puede cobrarlo.
 
 ### Sugerencias de respuesta
 

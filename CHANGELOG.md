@@ -16,4 +16,5 @@
 - El Resumen muestra **Por cobrar**, con los apartados que llevan más días sin abonos, y **Tienes lo que buscan**, para clientes que aceptaron avisos.
 - El servidor puede retirar referencias de fotos sin descargar después de un plazo configurado.
 - Resultados permite registrar el costo mensual del servicio y lo compara con el margen de las ventas asistidas.
+- La página `/conoce` presenta el servicio con una calculadora. La demo permite probar **Sugerir respuesta**.
 - El Resumen muestra **Por responder** con el tiempo que queda para contestar por WhatsApp.
