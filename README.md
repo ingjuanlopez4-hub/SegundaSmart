@@ -637,3 +637,9 @@ La bandeja identifica la foto y muestra su descripción. Toca la imagen en la co
 Para reproducir con SQLite desechable, ejecuta `npm run db:generate` y `npm test -- src/app/api/mensajes src/app/api/webhooks src/lib/messaging`. La prueba de la bandeja inyecta un PNG en el simulador y repite el evento tres veces en paralelo.
 
 Antes de aplicar `20261228000000_message_photo`, respalda la base y ensaya en una copia. Verifica que se conserven los recuentos de Message, Conversation y Sale, que MessagePhoto empiece vacía y que `PRAGMA foreign_key_check` no devuelva filas. Protege los respaldos porque incluirán imágenes privadas. Para volver al código anterior conserva la tabla nueva. Si falla la integridad, detén las escrituras y restaura el respaldo.
+
+### Recuperar una foto en el simulador
+
+Si falla la descarga, vuelve a entregar el evento con el mismo canal, remitente e identificador de mensaje y con la foto indicada. Una vez recuperada, toca «Actualizar mensajes» para verla junto al texto original. Actualizar la pantalla por sí solo no inicia la descarga. El simulador deja de intentar al tercer error del proveedor o al recibir un archivo que no puede procesar. En ambos casos conserva el texto. Las pruebas anteriores incluyen dos reentregas simultáneas y la recuperación de un intento interrumpido. Este flujo aún no descarga archivos de WhatsApp.
+
+Antes de aplicar `20261228010000_pending_photo`, respalda la base con las escrituras detenidas y ensaya en una copia. Compara los recuentos y el contenido previo, incluidas las fotos. PendingPhoto debe empezar vacía, sin referencias reconstruidas. Comprueba `PRAGMA integrity_check` y `PRAGMA foreign_key_check`. Protege también las referencias en los respaldos. Para revertir, conserva la tabla al volver al código anterior. Los reintentos quedarán suspendidos. Si falla la integridad, restaura la copia antes de reanudar las escrituras.

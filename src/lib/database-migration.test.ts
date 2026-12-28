@@ -584,7 +584,7 @@ it("agrega preferencias vacías a clientes existentes y las borra con el cliente
 it("agrega mensajería vacía y apagada, y rechaza cruces entre negocios", async () => {
   await legacyFixture();
   await migrateWithClient(client);
-  await client.executeMultiple("DROP TABLE MessagePhoto; DROP TABLE DeliveryStatus; DROP TABLE Message; DROP TABLE Conversation; DROP TABLE MessagingChannel;");
+  await client.executeMultiple("DROP TABLE PendingPhoto; DROP TABLE MessagePhoto; DROP TABLE DeliveryStatus; DROP TABLE Message; DROP TABLE Conversation; DROP TABLE MessagingChannel;");
   await client.executeMultiple(`
     INSERT INTO Business (id, name, slug) VALUES ('otro', 'Otro', 'otro');
     INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz');
@@ -606,10 +606,12 @@ it("agrega mensajería vacía y apagada, y rechaza cruces entre negocios", async
     INSERT INTO Message (id, businessId, channelId, conversationId, direction, status, sentAt)
       VALUES ('foto','otro','m','x','entrante','recibido',1);
     INSERT INTO MessagePhoto (messageId) VALUES ('foto');
+    INSERT INTO PendingPhoto (messageId, mediaId) VALUES ('foto','medio');
   `);
   await expect(client.execute("INSERT INTO MessagePhoto (messageId) VALUES ('foto')")).rejects.toThrow(/UNIQUE/);
   await expect(client.execute("UPDATE MessagePhoto SET available=1, jpeg=zeroblob(524289)")).rejects.toThrow(/CHECK/);
   await client.execute("DELETE FROM Message WHERE id='foto'");
+  expect((await client.execute("SELECT * FROM PendingPhoto")).rows).toEqual([]);
   expect((await client.execute("SELECT * FROM MessagePhoto")).rows).toEqual([]);
   await expect(client.execute("INSERT INTO DeliveryStatus VALUES ('m','w','b','enviado',1)")).rejects.toThrow(/FOREIGN KEY/);
   await expect(client.execute("INSERT INTO DeliveryStatus VALUES ('m','w','otro','sent',1)")).rejects.toThrow(/CHECK/);

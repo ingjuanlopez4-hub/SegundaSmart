@@ -48,7 +48,7 @@ async function changeIdentity(provider: Provider, change: IdentityChange) {
   });
 }
 
-/** Cada elemento se confirma por separado. Si uno falla, el reintento del lote omite los ya guardados. */
+/** Cada elemento se confirma por separado. Una reentrega puede recuperar una foto pendiente sin duplicar el mensaje. */
 export async function processEvents(provider: Provider, events: ChannelEvents, downloadPhoto?: MessagingAdapter["downloadPhoto"]) {
   let unknown = 0;
   for (const change of events.identities) if (!await changeIdentity(provider, change)) unknown += 1;

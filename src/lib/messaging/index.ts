@@ -4,7 +4,7 @@ import { db } from "../db";
 import { customerPhone } from "../customer-phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
-import { preparePhoto } from "./photo";
+import { recoverPhoto } from "./photo";
 import { simulatedAdapter } from "./simulated";
 import { whatsappAdapter } from "./whatsapp";
 
@@ -38,11 +38,19 @@ export async function receiveMessage(provider: Provider, input: InboundMessage, 
       create: { businessId, channelId, externalUserId }, update: { externalUserId },
     });
     const key = { channelId, externalId };
-    if (await tx.message.findUnique({ where: { channelId_externalId: key }, select: { id: true } })) return "duplicado" as const;
+    const existing = await tx.message.findUnique({
+      where: { channelId_externalId: key }, select: { id: true, conversationId: true },
+    });
+    if (existing) {
+      if (existing.conversationId !== conversation.id) return "duplicado" as const;
+      return { businessId, messageId: existing.id, status: "duplicado" as const };
+    }
     // Un reloj adelantado no debe ampliar la ventana de atención.
     const sentAt = new Date(Math.min(message.sentAt.getTime(), Date.now()));
     const saved = await tx.message.create({ data: { ...key, businessId, conversationId: conversation.id,
-      photo: message.photoId ? { create: {} } : undefined,
+      photo: message.photoId ? { create: {
+        pending: provider === "simulado" ? { create: { mediaId: message.photoId } } : undefined,
+      } } : undefined,
       direction: "entrante", status: "recibido", body, sentAt } });
     // Los eventos pueden llegar en desorden: solo el más reciente actualiza el contacto.
     if (!conversation.lastInboundAt || sentAt >= conversation.lastInboundAt) {
@@ -54,15 +62,13 @@ export async function receiveMessage(provider: Provider, input: InboundMessage, 
         customerId: conversation.customerId ?? customer?.id,
       } });
     }
-    return { messageId: saved.id };
+    return { businessId, messageId: saved.id, status: "guardado" as const };
   });
   if (typeof result === "string") return result;
-  // Solo quien creó el mensaje descarga la foto, sin retener el bloqueo de escritura.
   if (message.photoId && downloadPhoto) {
-    const jpeg = await preparePhoto(downloadPhoto, message.channelExternalId, message.photoId);
-    if (jpeg) await db.messagePhoto.update({ where: result, data: { jpeg, available: true } });
+    await recoverPhoto(result.businessId, result.messageId, provider, downloadPhoto);
   }
-  return "guardado" as const;
+  return result.status;
 }
 
 export const serviceWindowMs = 24 * 60 * 60 * 1000;
