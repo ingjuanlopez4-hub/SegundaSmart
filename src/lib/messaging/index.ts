@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { db } from "../db";
-import { mexicoPhone } from "../phone";
+import { customerPhone } from "../customer-phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
 import { simulatedAdapter } from "./simulated";
@@ -44,7 +44,7 @@ export async function receiveMessage(provider: Provider, input: InboundMessage) 
       direction: "entrante", status: "recibido", body, sentAt } });
     // Los eventos pueden llegar en desorden: solo el más reciente actualiza el contacto.
     if (!conversation.lastInboundAt || sentAt >= conversation.lastInboundAt) {
-      const phone = mexicoPhone(message.phone ?? "") || conversation.phone;
+      const phone = customerPhone(message.phone ?? "") || conversation.phone;
       const customer = phone && !conversation.customerId
         ? await tx.customer.findUnique({ where: { businessId_phone: { businessId, phone } }, select: { id: true } }) : null;
       await tx.conversation.update({ where: { id: conversation.id }, data: {
@@ -82,6 +82,14 @@ export async function replyBlock(tx: Prisma.TransactionClient, conversation: Con
     where: { businessId, customerId: customer.id, purpose: "Seguimiento" }, orderBy: { id: "desc" }, select: { granted: true },
   });
   if (consent?.granted === false) return "El cliente solicitó la baja de seguimiento.";
+  // Un cambio de número conserva la ficha anterior. Si el destino ya tiene
+  // otra ficha, no podemos asumir que sus permisos sean los del cliente original.
+  if (customer && conversation.phone && customer.phone !== conversation.phone) {
+    const other = await tx.customer.findUnique({
+      where: { businessId_phone: { businessId, phone: conversation.phone } }, select: { id: true },
+    });
+    if (other) return "El número actual pertenece a otra ficha. Revisa el contacto en Clientes.";
+  }
   try {
     adapterFor(channel.provider as Provider);
   } catch (error) {

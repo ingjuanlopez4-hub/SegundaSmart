@@ -8,13 +8,14 @@ La [hoja de ruta](SegundaSmart_AI_Partner_Codex.md) conserva el calendario y los
 | F0-02 | Verificada localmente | F0-01 | Aislamiento, reintentos, venta única, abonos, cancelación y catálogo cubiertos abajo. Repetir ante cambios de persistencia. |
 | F0-03 | Parcial | F0-02 | Venta sin red y reintento verificados en Chromium. Restauración local de SQLite y fotos comprobada. Conflicto entre clientes simulado. Restauración automática A y B, sesiones 401/403 y QR con HTTPS local probados. Faltan HTTPS externo, Android físico y almacenamiento remoto. |
 | F0-04 | Revisada localmente | F0-01 | Datos de ejemplo, CI y requisitos de Meta en DEMO.md. Pruebas de cobrado neto en src/lib/demo.test.ts. Canal real pendiente de autorización y configuración. |
-| F1-01 y F1-02 | CRM manual parcial en /app/clientes | F0 | Persistencia por tienda, teléfono mexicano, historial, permisos, agenda y preferencias. Faltan otros países. |
+| F1-01 | CRM persistente | F0 | Historial, permisos, agenda, preferencias y conversaciones. Falta atribuir una consulta de Mensajes a una oportunidad concreta. |
+| F1-02 | Verificada localmente | F1-01 | Captura mexicana e internacional. Reintentos, dos piezas y dos tiendas en app/api/clientes/route.test.ts. Baja internacional en app/api/webhooks/whatsapp/route.test.ts. |
 | F1-03 | Verificada localmente | F1-01 parcial | Lista móvil con pieza, último contacto, responsable, próxima acción con fecha y estado. Búsqueda, detalle, registro manual y agenda. `app/api/clientes/route.test.ts` y `lib/agenda.test.ts`. Repetir en Android físico. |
 | F1-04 | Verificada localmente en CRM manual | F1-01 a F1-03 parciales | Pérdida con motivo y confirmación de apartado o venta por identificador. Al apartar o vender se retiran los seguimientos de la pieza. Probar también la cancelación de tareas cuando exista la cola. |
 | F2-01 | Verificada localmente | F1-01 | `lib/messaging`. Tres entregas del mismo evento dejan un mensaje. Envío de texto por Cloud API en `whatsapp-send.test.ts`, apagado por defecto. Falta enviar desde un canal autorizado. |
 | F2-02 | Verificada localmente | F2-01 | /api/webhooks/whatsapp y `route.test.ts`. Firma, duplicados, desorden, aislamiento, cambio de número y reintento tras fallar la base. Alta del número en /app/mensajes/canal con código de servidor. Falta recibir desde un canal autorizado. |
 | F2-03 | Parcial | F2-01 | /app/mensajes con lista, historial, respuesta manual y resultado del envío. `app/api/mensajes/route.test.ts`. Muestra estados de entrega. Faltan fotos y suspender al agente, que se agregará con F3-03. |
-| F2-04 | Parcial | F1-01 | Permisos manuales y bajas por propósito en Clientes. Pendientes reglas de canal, plantilla y verificación previa al envío. |
+| F2-04 | Parcial | F1-01 | Permisos manuales y bajas por propósito en Clientes. Se revisan baja, canal y ventana de 24 horas antes de responder. Bloqueo de teléfonos en conflicto en lib/messaging/messaging.test.ts. Pendientes plantillas y canal real. |
 | F3-01 a F7-04 | Pendientes | Cierre de la fase anterior | Seguir la hoja de ruta por orden. |
 
 ## Mapa de la aplicación

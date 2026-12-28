@@ -113,3 +113,22 @@ it("cierra el proveedor real y el simulador en producción", () => {
   expect(() => messagingAdapter("simulado", "production")).toThrow("no está disponible");
   expect(messagingAdapter("simulado", "test")).toBeDefined();
 });
+
+it("bloquea la respuesta si el nuevo teléfono pertenece a otra ficha de la tienda", async () => {
+  const phone = "+12025550123";
+  await db.customer.create({ data: { businessId: a, name: "Luz", phone: "+526620000000" } });
+  await db.customer.create({ data: { businessId: b, name: "Ana", phone } });
+  await enable();
+  await receive();
+  await receive({ externalId: "nuevo", phone });
+  const { id: conversationId } = await only(a);
+  const adapter = simulatedAdapter();
+  const reply = () => sendReply(staff(), { conversationId, requestKey: crypto.randomUUID(), body: "Hola" }, () => adapter);
+  expect((await reply()).status).toBe("aceptado");
+  const { id: customerId } = await db.customer.create({ data: { businessId: a, name: "Ana", phone } });
+  await db.customerConsent.create({ data: { businessId: a, customerId, purpose: "Seguimiento",
+    granted: false, source: "WhatsApp", actorId: "ana", owner: "Ana", requestKey: crypto.randomUUID() } });
+  await expect(reply()).rejects.toThrow("otra ficha");
+  expect(adapter.sent).toHaveLength(1);
+  expect((await only(a)).messages).toHaveLength(3);
+});

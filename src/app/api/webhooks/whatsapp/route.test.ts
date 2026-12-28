@@ -162,3 +162,18 @@ it("responde 500 ante una falla temporal y el reintento completa sin duplicar", 
   expect((await send(value)).status).toBe(200);
   expect((await conversations())[0].messages).toHaveLength(2);
 });
+
+it("respeta la baja internacional de la tienda aunque Meta omita el signo +", async () => {
+  const phone = "+12025550123";
+  const customer = await db.customer.create({ data: { businessId: a, name: "Luz", phone } });
+  await db.customerConsent.create({ data: { businessId: a, customerId: customer.id, purpose: "Seguimiento",
+    granted: false, source: "WhatsApp", actorId: "ana", owner: "Ana", requestKey: crypto.randomUUID() } });
+  await db.messagingChannel.updateMany({ where: { businessId: a }, data: { sendingEnabled: true } });
+  const messages = [text({ from: phone.slice(1) })];
+  await send({ messages });
+  await send({ messages }, phoneB);
+  const [row] = await conversations();
+  expect(row).toMatchObject({ phone, customerId: customer.id });
+  expect((await getConversation(a, row.id))?.blocked).toContain("baja");
+  expect(await conversations(b)).toMatchObject([{ phone, customerId: null }]);
+});

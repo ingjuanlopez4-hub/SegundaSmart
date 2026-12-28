@@ -212,7 +212,7 @@ function ContactForm({ businessId, row, products }: { businessId: string; row?: 
       {products && <>
         <div className="crm-fields">
           <label className="field">Nombre<input name="name" required minLength={2} maxLength={60} autoComplete="off" /></label>
-          <label className="field">Teléfono en México<input name="phone" type="tel" required maxLength={30} autoComplete="off" placeholder="10 dígitos" /></label>
+          <label className="field">Teléfono<input name="phone" type="tel" required maxLength={30} autoComplete="off" placeholder="10 dígitos en México" /><small>Para otros países incluye + y el código de país.</small></label>
           <label className="field">Pieza<select name="productId" required defaultValue=""><option value="">Elige una pieza</option>
             {products.map(p => <option key={p.id} value={p.id}>{p.name} · {p.reference}</option>)}</select></label>
           <label className="field">Canal<select name="origin">{channels.map(c => <option key={c}>{c}</option>)}</select></label>

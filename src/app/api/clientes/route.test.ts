@@ -377,3 +377,27 @@ it("limita las preferencias y permite editar al llegar al máximo", async () => 
   expect((await save("categoria 3")).status).toBe(200);
   expect(await db.customerInterest.count({ where: { customerId } })).toBe(10);
 });
+
+it("agrupa formatos internacionales por tienda sin mezclar historiales", async () => {
+  const phone = "+12025550123";
+  const requestKey = crypto.randomUUID();
+  expect((await create({ phone: "+1 (202) 555-0123", requestKey })).status).toBe(200);
+  expect((await create({ phone, requestKey })).status).toBe(200);
+  expect((await create({ phone, productId: two })).status).toBe(200);
+  const rows = await listOpportunities(a);
+  expect(rows).toHaveLength(2);
+  expect(rows[0].customerId).toBe(rows[1].customerId);
+  expect(rows.flatMap(r => r.events)).toHaveLength(2);
+  auth.mockResolvedValue(user(b));
+  expect((await create({ businessId: b, productId: foreign, name: "Ana", phone })).status).toBe(200);
+  const other = await listOpportunities(b);
+  expect(other).toMatchObject([{ customer: { phone, name: "Ana" }, productId: foreign }]);
+  expect(other[0].customerId).not.toBe(rows[0].customerId);
+  expect((await listOpportunities(a)).map(r => r.customer.name)).toEqual(["Luz", "Luz"]);
+});
+
+it("rechaza prefijos desconocidos, números incompletos, extensiones y texto", async () => {
+  for (const phone of ["+999123456789", "+1202555", "12025550123", "+12025550123 ext 2", "tel +34612345678", "+52662000000"])
+    expect((await create({ phone })).status).toBe(422);
+  expect(await listOpportunities(a)).toEqual([]);
+});
