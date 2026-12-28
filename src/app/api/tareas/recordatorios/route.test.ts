@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { receiveMessage, sendReply } from "@/lib/messaging";
 import { draftReply } from "@/lib/messaging/draft";
+import { reminderHours } from "@/lib/messaging/input";
 import { moved, reminderTime, runReminders, stoppedBySeller } from "@/lib/messaging/reminders";
 import { simulatedAdapter } from "@/lib/messaging/simulated";
 import { DELETE, PATCH } from "../../mensajes/recordatorio/route";
@@ -69,8 +70,22 @@ it("elige una hora de día dentro de las 24 horas", () => {
     expect(at.getTime() - inbound.getTime()).toBeGreaterThanOrEqual(3 * hour);
     expect(at.getTime() - inbound.getTime()).toBeLessThanOrEqual(20 * hour);
   }
+  // Escribió a las 10:00. Si contestas tarde se usa la apertura siguiente, y después ya no alcanza.
   const inbound = new Date("2026-12-31T17:00:00Z");
-  expect(reminderTime(inbound, new Date(inbound.getTime() + 18 * hour))).toBeNull();
+  expect(reminderTime(inbound, new Date(inbound.getTime() + 18 * hour))?.toISOString()).toBe("2027-01-01T16:00:00.000Z");
+  expect(reminderTime(inbound, new Date(inbound.getTime() + 21 * hour))).toBeNull();
+});
+
+it("ninguna combinación de horario sale de las 24 horas ni de lo elegido", () => {
+  for (const opensAt of reminderHours.opensAt) for (const closesAt of reminderHours.closesAt) for (const waitHours of reminderHours.waitHours)
+    for (let h = 0; h < 24; h++) for (const delay of [0, 5, 12, 19]) {
+      const inbound = new Date(Date.UTC(2026, 11, 31, h, 30)), now = new Date(inbound.getTime() + delay * hour);
+      const at = reminderTime(inbound, now, { opensAt, closesAt, waitHours });
+      if (!at) continue;
+      const local = (at.getUTCHours() + 17) % 24;
+      if (local < opensAt || local >= closesAt || at.getTime() - now.getTime() < 3 * hour || at.getTime() - inbound.getTime() > 23 * hour)
+        throw new Error(JSON.stringify({ opensAt, closesAt, waitHours, h, delay, at }));
+    }
 });
 
 it("no programa nada sin activarlo o sin permiso del cliente", async () => {
@@ -186,4 +201,18 @@ it("la cola exige su secreto y activar exige que exista", async () => {
   expect((await enable(false)).status).toBe(200);
   mocks.user.mockResolvedValue(null);
   expect((await enable()).status).toBe(401);
+});
+
+it("respeta el horario de cada tienda y rechaza otros valores", async () => {
+  const set = (schedule: unknown, businessId = a) => PATCH(request({ businessId, reminders: true, schedule }));
+  for (const bad of [{ opensAt: 3, closesAt: 20, waitHours: 20 }, { opensAt: 9, closesAt: 23, waitHours: 20 }, { opensAt: 9, closesAt: 20, waitHours: 30 }, { opensAt: 9 }, "9"]) expect((await set(bad)).status).toBe(422);
+  expect((await set({ opensAt: 12, closesAt: 16, waitHours: 3 })).status).toBe(200);
+  await consent(true); await answer();
+  expect((await reminder())!.dueAt.getUTCHours()).toBe(22);
+  await due();
+  expect(await run(new Date(noon().getTime() + 5 * hour))).toMatchObject({ enviado: 0, cancelado: 0 });
+  expect(await reminder()).toMatchObject({ status: "programado" });
+  await enable();
+  expect(await db.automation.findUnique({ where: { businessId: a } })).toMatchObject({ opensAt: 12, waitHours: 3 });
+  expect(await run()).toMatchObject({ enviado: 1 });
 });

@@ -18,7 +18,6 @@ No son bloqueos externos. Requieren un cambio de versión mayor y una sesión pr
 
 | ID | Paquete | Alcance |
 |---|---|---|
-| SEC-002 | `vitest` 3 y `tinypool`, críticas | Solo desarrollo. No se publican. |
-| SEC-003 | `zod` 3, agotamiento de memoria con colecciones muy grandes | Las rutas limitan el tamaño del cuerpo o exigen sesión. Falta revisar cada una. |
+| SEC-003 | `zod` 3, agotamiento de memoria con colecciones muy grandes | Exposición baja. Acceso, registro y recuperación solo validan textos. El webhook limita el tamaño antes de leer. El resto exige sesión. |
 | SEC-004 | `@vercel/blob` 2, por su dependencia de `zod` | Producción. Probar con un almacenamiento de prueba. |
 | SEC-005 | `postcss` incluido en Next 15 | Se usa al compilar con estilos propios. Se corrige con Next 16. |

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { channelInput } from "@/lib/messaging/input";
+import { channelInput, reminderHours } from "@/lib/messaging/input";
 import { confirmDiscard } from "../[id]/ReplyForm";
 
 function useChannel(url = "/api/mensajes/canal") {
@@ -93,4 +93,21 @@ export function CancelReminder({ businessId, id }: { businessId: string; id: str
     if (confirmDiscard()) void send("DELETE", { businessId, id });
   }}>{busy ? "Cancelando…" : "Cancelar recordatorio"}</button>
   {error && <p role="alert" className="field-error">{error}</p>}</>;
+}
+
+const clock = (hour: number) => `${hour}:00`;
+export function ScheduleForm({ businessId, enabled, schedule }: { businessId: string; enabled: boolean; schedule: Record<keyof typeof reminderHours, number> }) {
+  const { error, busy, send } = useChannel("/api/mensajes/recordatorio");
+  const fields = [["opensAt", "Escribir desde", clock], ["closesAt", "Escribir hasta", clock], ["waitHours", "Esperar", (hours: number) => `${hours} horas`]] as const;
+  return <details><summary>Cambiar horario y espera</summary><form className="stack" onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void send("PATCH", { businessId, reminders: enabled, schedule: Object.fromEntries(fields.map(([name]) => [name, Number(data.get(name))])) });
+  }}>
+    {fields.map(([name, label, show]) => <label className="field" key={name}>{label}<select name={name} defaultValue={schedule[name]}>
+      {reminderHours[name].map(hour => <option key={hour} value={hour}>{show(hour)}</option>)}</select></label>)}
+    <small className="muted">Hora de Hermosillo. Lo ya programado conserva su hora.</small>
+    <button className="button secondary" disabled={busy}>{busy ? "Guardando…" : "Guardar horario"}</button>
+    {error && <p role="alert" className="field-error">{error}</p>}
+  </form></details>;
 }

@@ -1,6 +1,9 @@
 CREATE TABLE "Automation" (
     "businessId" TEXT NOT NULL PRIMARY KEY,
     "reminders" BOOLEAN NOT NULL DEFAULT false,
+    "opensAt" INTEGER NOT NULL DEFAULT 9,
+    "closesAt" INTEGER NOT NULL DEFAULT 20,
+    "waitHours" INTEGER NOT NULL DEFAULT 20,
     "actorId" TEXT NOT NULL,
     "owner" TEXT NOT NULL,
     "updatedAt" DATETIME NOT NULL,

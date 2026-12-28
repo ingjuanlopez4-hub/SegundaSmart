@@ -5,8 +5,8 @@ import { messageDate } from "../labels";
 import { assistantStatus } from "@/lib/messaging/reader";
 import { aiReady } from "@/lib/openai";
 import { db } from "@/lib/db";
-import { runnerSecret } from "@/lib/messaging/reminders";
-import { AssistantSwitch, LinkForm, ReminderSwitch, SendingSwitch, UnlinkButton } from "./ChannelForm";
+import { defaultSchedule, runnerSecret } from "@/lib/messaging/reminders";
+import { AssistantSwitch, LinkForm, ReminderSwitch, ScheduleForm, SendingSwitch, UnlinkButton } from "./ChannelForm";
 import "../mensajes.css";
 
 export const metadata = { title: "Número de WhatsApp" };
@@ -17,6 +17,7 @@ export default async function ChannelPage() {
   const ready = whatsappReady();
   const assistant = channel && await assistantStatus(businessId);
   const automation = channel && await db.automation.findUnique({ where: { businessId } });
+  const { opensAt, closesAt, waitHours } = automation ?? defaultSchedule;
   return <main id="contenido" className="page page-content stack inbox">
     <header><Link href="/app/mensajes">← Mensajes</Link><h1>Número de WhatsApp</h1></header>
     {channel && <section className="panel stack">
@@ -39,8 +40,9 @@ export default async function ChannelPage() {
     {channel && (runnerSecret() || automation?.reminders) && <section className="panel stack">
       <h2>Recordatorios automáticos</h2>
       <p>{!automation?.reminders ? "Apagados." : runnerSecret() ? `Activados por ${automation.owner}.` : "Activados, pero el servidor no tiene quien los envíe. Avisa a quien lo administra."}</p>
-      <p>Si envías una respuesta sugerida y el cliente no contesta, SegundaSmart le escribe una sola vez por pieza, entre las 9:00 y las 20:00 y antes de que pasen 24 horas. Solo a quien tiene permiso de seguimiento en Clientes.</p>
+      <p>Si envías una respuesta sugerida y el cliente no contesta, SegundaSmart le escribe una sola vez por pieza, unas {waitHours} horas después de su último mensaje, entre las {opensAt}:00 y las {closesAt}:00 y antes de que pasen 24 horas. Solo a quien tiene permiso de seguimiento en Clientes.</p>
       <ReminderSwitch key={String(automation?.reminders)} businessId={businessId} enabled={automation?.reminders ?? false} />
+      {automation?.reminders && <ScheduleForm businessId={businessId} enabled schedule={{ opensAt, closesAt, waitHours }} />}
     </section>}
     {channel ? <section className="panel stack">
       <h2>Número asociado</h2>

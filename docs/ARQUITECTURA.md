@@ -48,7 +48,7 @@ La lectura del modelo se suma a la de las reglas y nunca quita un aviso. Si el p
 
 ### Recordatorios automáticos
 
-`src/lib/messaging/reminders.ts`. Apagados hasta que la tienda los activa en Mensajes, Número, y el servidor define `CRON_SECRET`. Al aceptarse una respuesta sugerida se programa uno por pieza y conversación, entre 9:00 y 20:00 de Hermosillo y dentro de las 24 horas. `GET /api/tareas/recordatorios` procesa la cola con `Authorization: Bearer`. El repositorio no incluye un programador que la llame.
+`src/lib/messaging/reminders.ts`. Apagados hasta que la tienda los activa en Mensajes, Número, y el servidor define `CRON_SECRET`. Al aceptarse una respuesta sugerida se programa uno por pieza y conversación, dentro de las 24 horas. Cada tienda elige horario y espera. De inicio son de 9:00 a 20:00 de Hermosillo y 20 horas. `GET /api/tareas/recordatorios` procesa la cola con `Authorization: Bearer`. El repositorio no incluye un programador que la llame.
 
 Cada recordatorio lo toma un solo proceso y su identificador es la clave del envío, así que repetir no duplica. En la misma transacción se comprueban activación, permiso de seguimiento, ventana, silencio del cliente y del vendedor, etapa, precio y disponibilidad. Un resultado incierto no se repite. Lo que cancela el vendedor no se vuelve a programar.
 

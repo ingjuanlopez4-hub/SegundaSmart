@@ -8,7 +8,8 @@ import { dayKey, midnight, parts } from "../report-day";
 
 type Tx = Prisma.TransactionClient;
 const hour = 3_600_000;
-const opens = 9, closes = 20;
+type Schedule = { opensAt: number; closesAt: number; waitHours: number };
+export const defaultSchedule: Schedule = { opensAt: 9, closesAt: 20, waitHours: 20 };
 const staleMs = 5 * 60_000;
 const maxAttempts = 3;
 /** Secreto del programador. Uno corto equivale a no tenerlo. */
@@ -23,16 +24,16 @@ const paused = "Los recordatorios automáticos están apagados.";
 
 const localHour = (date: Date) => Number(parts(date).hour);
 /** Horario de contacto en Hermosillo. */
-export const awake = (date: Date) => localHour(date) >= opens && localHour(date) < closes;
+const awake = (date: Date, { opensAt, closesAt }: Schedule) => localHour(date) >= opensAt && localHour(date) < closesAt;
 
-/** Unas 20 horas después del último mensaje, de día y antes de que cierre la ventana de WhatsApp. */
-export function reminderTime(inboundAt: Date, now: Date) {
-  let due = new Date(inboundAt.getTime() + 20 * hour);
-  if (!awake(due)) {
-    const day = Date.parse(dayKey(due, localHour(due) < opens ? -1 : 0));
-    due = new Date(midnight(day) + (closes - 1) * hour);
-  }
-  return due.getTime() - now.getTime() >= 3 * hour ? due : null;
+/** Tras la espera, dentro del horario, al menos 3 horas después de responder y antes de que cierre la ventana de WhatsApp. */
+export function reminderTime(inboundAt: Date, now: Date, schedule: Schedule = defaultSchedule) {
+  const due = new Date(inboundAt.getTime() + schedule.waitHours * hour);
+  const at = (days: number, clock: number) => new Date(midnight(Date.parse(dayKey(due, days))) + clock * hour);
+  // De noche se prefiere el cierre anterior y, si ya no alcanza, la apertura siguiente.
+  const early = localHour(due) < schedule.opensAt;
+  const options = awake(due, schedule) ? [due] : [at(early ? -1 : 0, schedule.closesAt - 1), at(early ? 0 : 1, schedule.opensAt)];
+  return options.find(option => option.getTime() - now.getTime() >= 3 * hour && option.getTime() - inboundAt.getTime() <= 23 * hour) ?? null;
 }
 
 const granted = async (tx: Tx, businessId: string, customerId: string) =>
@@ -40,13 +41,14 @@ const granted = async (tx: Tx, businessId: string, customerId: string) =>
 
 /** Después de responder una sugerencia. Un recordatorio como máximo por pieza y conversación. */
 export async function planReminder(tx: Tx, { businessId, conversationId, opportunityId }: { businessId: string; conversationId: string; opportunityId: string }) {
-  if (!(await tx.automation.findUnique({ where: { businessId } }))?.reminders) return;
+  const automation = await tx.automation.findUnique({ where: { businessId } });
+  if (!automation?.reminders) return;
   const [conversation, opportunity] = await Promise.all([
     tx.conversation.findFirstOrThrow({ where: { businessId, id: conversationId }, select: { lastInboundAt: true } }),
     tx.opportunity.findFirstOrThrow({ where: { businessId, id: opportunityId }, select: { customerId: true } }),
   ]);
   const scheduledAt = new Date(), inboundAt = conversation.lastInboundAt;
-  const dueAt = inboundAt && reminderTime(inboundAt, scheduledAt);
+  const dueAt = inboundAt && reminderTime(inboundAt, scheduledAt, automation);
   if (!dueAt || !(await granted(tx, businessId, opportunity.customerId))) return;
   const plan = { status: "programado", reason: null, dueAt, inboundAt, scheduledAt, attempts: 0 };
   const pair = { conversationId, opportunityId };
@@ -55,10 +57,10 @@ export async function planReminder(tx: Tx, { businessId, conversationId, opportu
   else await tx.reminder.updateMany({ where: { businessId, ...pair, OR: [{ status: "programado" }, { status: "cancelado", reason: moved }] }, data: plan });
 }
 
-export async function setReminders(user: { id: string; name: string; businessId: string }, reminders: boolean) {
+export async function setReminders(user: { id: string; name: string; businessId: string }, reminders: boolean, schedule?: Schedule) {
   const { businessId, id: actorId, name: owner } = user;
   await db.$transaction(async tx => {
-    await tx.automation.upsert({ where: { businessId }, create: { businessId, reminders, actorId, owner }, update: { reminders, actorId, owner } });
+    await tx.automation.upsert({ where: { businessId }, create: { businessId, reminders, ...schedule, actorId, owner }, update: { reminders, ...schedule, actorId, owner } });
     if (!reminders) await tx.reminder.updateMany({ where: { businessId, status: "programado" }, data: { status: "cancelado", reason: paused } });
   });
 }
@@ -134,11 +136,13 @@ export async function runReminders(absolute: (path: string) => string, { now = n
   // Sin ventana ya no puede salir, aunque la vuelta caiga de noche.
   totals.cancelado += (await db.reminder.updateMany({ where: { status: "programado", inboundAt: { lte: new Date(now.getTime() - serviceWindowMs) } },
     data: { status: "cancelado", reason: "Pasaron 24 horas desde el último mensaje del cliente." } })).count;
-  if (!awake(now)) return totals;
   const started = Date.now();
-  const due = await db.reminder.findMany({ where: { status: "programado", dueAt: { lte: now } }, orderBy: { dueAt: "asc" }, take: 20, select: { id: true } });
-  for (const { id } of due) {
+  const due = await db.reminder.findMany({ where: { status: "programado", dueAt: { lte: now } }, orderBy: { dueAt: "asc" }, take: 100, select: { id: true, businessId: true } });
+  const schedules = new Map((await db.automation.findMany({ where: { businessId: { in: due.map(r => r.businessId) } } })).map(row => [row.businessId, row]));
+  for (const { id, businessId } of due) {
     if (Date.now() - started > budgetMs) break;
+    // Fuera de horario espera a la siguiente vuelta.
+    if (!awake(now, schedules.get(businessId) ?? defaultSchedule)) continue;
     const { count } = await db.reminder.updateMany({ where: { id, status: "programado" }, data: { status: "enviando", claimedAt: now, attempts: { increment: 1 } } });
     if (count) totals[await deliver(id, absolute, adapterFor)]++;
   }

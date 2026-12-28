@@ -23,9 +23,9 @@ async function handle<T extends { businessId: string }>(request: Request, schema
 }
 
 /** Activar requiere quien ejecute la cola. Apagar siempre se puede y retira lo programado. */
-export const PATCH = (request: Request) => handle(request, remindersInput, async (user, { reminders }) => {
+export const PATCH = (request: Request) => handle(request, remindersInput, async (user, { reminders, schedule }) => {
   if (reminders && !runnerSecret()) throw new MessagingConflict("Los recordatorios no están configurados en este servidor.");
-  await setReminders(user, reminders);
+  await setReminders(user, reminders, schedule);
 });
 
 export const DELETE = (request: Request) => handle(request, cancelInput, (user, { id }) => cancelReminder(user.businessId, id));

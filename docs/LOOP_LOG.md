@@ -26,3 +26,5 @@
 | Iteración | Tarea | Resultado medible |
 |---|---|---|
 | 11 | ROI-002 | Costos por mes en centavos junto al margen asistido. El ROI sigue «no calculable» sin periodo de referencia. |
+| 12 | AUT-002 | Horario y espera por tienda. Se comprobaron todas las combinaciones contra la ventana de 24 horas. |
+| 13 | SEC-002 | vitest 5. `npm audit` queda sin críticas, incluido desarrollo. |

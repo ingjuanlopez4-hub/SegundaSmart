@@ -69,6 +69,10 @@ model Automation {
   businessId String   @id
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   reminders  Boolean  @default(false)
+  /// Horas de Hermosillo entre las que se puede escribir y horas de espera.
+  opensAt    Int      @default(9)
+  closesAt   Int      @default(20)
+  waitHours  Int      @default(20)
   actorId    String
   owner      String
   updatedAt  DateTime @updatedAt

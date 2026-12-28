@@ -13,7 +13,11 @@ export const draftInput = z.object({ businessId: z.string().cuid(), conversation
 
 export const assistantInput = z.object({ businessId: z.string().cuid(), readsMessages: z.boolean() }).strict();
 
-export const remindersInput = z.object({ businessId: z.string().cuid(), reminders: z.boolean() }).strict();
+/** Opciones del formulario. El servidor acepta solo estas. */
+export const reminderHours = { opensAt: [7, 8, 9, 10, 11, 12], closesAt: [16, 17, 18, 19, 20, 21], waitHours: [3, 6, 12, 20] } as const;
+const oneOf = (hours: readonly number[]) => z.number().refine(value => hours.includes(value));
+export const scheduleInput = z.object({ opensAt: oneOf(reminderHours.opensAt), closesAt: oneOf(reminderHours.closesAt), waitHours: oneOf(reminderHours.waitHours) }).strict();
+export const remindersInput = z.object({ businessId: z.string().cuid(), reminders: z.boolean(), schedule: scheduleInput.optional() }).strict();
 export const cancelInput = z.object({ businessId: z.string().cuid(), id: z.string().uuid() }).strict();
 
 export const inquiryInput = z.object({
