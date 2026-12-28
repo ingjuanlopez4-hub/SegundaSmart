@@ -5,6 +5,7 @@ import { paymentEvents, reportPeriod, timestamp } from "./monthly-report";
 import { readFacts } from "./messaging/draft";
 import { midnight, parts, todayRange } from "./report-day";
 
+export { estimateReturn } from "./estimate-return";
 export const periods = ["Hoy", "Esta semana", "Este mes", "Mes anterior", "Personalizado"] as const;
 const custom = z.object({ desde: z.string().date(), hasta: z.string().date() });
 type Params = Record<string, string | string[] | undefined>;
@@ -109,17 +110,4 @@ export function summarize(deals: Deal[]) {
     else assisted.margin += net - deal.cost;
   }
   return { total, linked, gross, pending, unconfirmed, assisted };
-}
-
-export function estimateReturn(input: {
-  monthly: number; ai: number; messaging: number; infrastructure: number; incrementalMargin: number | null;
-}) {
-  const costs = [input.monthly, input.ai, input.messaging, input.infrastructure];
-  const cost = costs.reduce((sum, value) => sum + value, 0);
-  const margin = input.incrementalMargin;
-  if (costs.some(c => !Number.isSafeInteger(c) || c < 0) || !Number.isSafeInteger(cost) ||
-    (margin !== null && (!Number.isSafeInteger(margin) || !Number.isSafeInteger(margin - cost))))
-    throw new RangeError("Importes inválidos en centavos");
-  const net = margin === null ? null : margin - cost;
-  return { cost, net, roi: net === null || cost === 0 ? null : 100 * (net / cost) };
 }

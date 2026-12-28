@@ -22,6 +22,7 @@ export default async function LoginPage() {
       <Link className="button secondary" href="/demo">
         Probar sin registro
       </Link>
+      <Link href="/conoce">Conoce SegundaSmart</Link>
       <div className="spread">
         <Link href="/recuperar">Olvidé mi contraseña</Link>
         <Link href="/registro">Crear cuenta</Link>

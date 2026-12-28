@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { simulateReturn } from "./estimate-return";
 import { estimateReturn, resultRange, summarize } from "./results";
 
 it("corta los periodos en Hermosillo y rechaza rangos inválidos", () => {
@@ -27,4 +28,12 @@ it("solo estima retorno con costo positivo y margen incremental explicitado", ()
   expect(estimateReturn({ ...data, incrementalMargin: null }).roi).toBeNull();
   expect(estimateReturn({ ...data, monthly: 0, ai: 0, messaging: 0, infrastructure: 0 }).roi).toBeNull();
   expect(() => estimateReturn({ ...data, ai: 1.5 })).toThrow();
+});
+
+it("la calculadora redondea ventas hacia abajo y muestra pérdidas", () => {
+  const input = { missed: 40, share: 10, price: 35000, cost: 20000, monthly: 30000 };
+  expect(simulateReturn(input)).toEqual({ sales: 4, margin: 60000, cost: 30000, net: 30000, roi: 100 });
+  expect(simulateReturn({ ...input, missed: 9 })).toMatchObject({ sales: 0, net: -30000, roi: -100 });
+  expect(simulateReturn({ ...input, price: 10000 })).toMatchObject({ margin: -40000, net: -70000 });
+  expect(simulateReturn({ ...input, monthly: 0 }).roi).toBeNull();
 });
