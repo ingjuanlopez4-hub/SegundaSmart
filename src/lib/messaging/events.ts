@@ -1,5 +1,6 @@
 import { db } from "../db";
-import { linkedCustomer, receiveMessage, type Provider } from ".";
+import { linkedCustomer, storeMessage, type Provider } from ".";
+import { recoverPhoto } from "./photo";
 import type { ChannelEvents, DeliveryUpdate, IdentityChange, MessagingAdapter } from "./adapter";
 
 // Un estado atrasado no reemplaza a uno posterior. Entregado y leído prueban que no falló.
@@ -49,10 +50,22 @@ async function changeIdentity(provider: Provider, change: IdentityChange) {
 }
 
 /** Cada elemento se confirma por separado. Una reentrega puede recuperar una foto pendiente sin duplicar el mensaje. */
-export async function processEvents(provider: Provider, events: ChannelEvents, downloadPhoto?: MessagingAdapter["downloadPhoto"]) {
+export async function processEvents(provider: Provider, events: ChannelEvents, downloadPhoto?: MessagingAdapter["downloadPhoto"],
+  startBefore = Infinity) {
+  const photos = new Map<string, string>();
   let unknown = 0;
   for (const change of events.identities) if (!await changeIdentity(provider, change)) unknown += 1;
-  for (const message of events.messages) if (await receiveMessage(provider, message, downloadPhoto) === "canal desconocido") unknown += 1;
+  for (const message of events.messages) {
+    const result = await storeMessage(provider, message, !!downloadPhoto);
+    if (result === "canal desconocido") unknown += 1;
+    else if (downloadPhoto && typeof result !== "string" && result.photo)
+      photos.set(result.photo.messageId, result.photo.businessId);
+  }
   for (const update of events.deliveries) if (!await recordDelivery(provider, update)) unknown += 1;
+  // Confirmar primero todos los eventos. Como máximo un intento por mensaje en este lote.
+  if (downloadPhoto) for (const [messageId, businessId] of photos) {
+    if (performance.now() >= startBefore) break;
+    await recoverPhoto(businessId, messageId, provider, downloadPhoto, { startBefore });
+  }
   return { unknown, skipped: events.skipped };
 }

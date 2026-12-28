@@ -634,14 +634,26 @@ npm run build
 
 La bandeja identifica la foto y muestra su descripción. Toca la imagen en la conversación para ampliarla. Si la descarga falla, el historial conserva el texto y muestra «Foto no disponible». No se envían fotos.
 
-En WhatsApp la descarga está apagada por defecto. Con el permiso de envío configurado también permanece apagada. Para una prueba autorizada de recepción con todas las tiendas del servidor, configura `WHATSAPP_DOWNLOAD_PHOTOS=1` y `WHATSAPP_ACCESS_TOKEN` con permiso `whatsapp_business_messaging`. No hace falta activar envíos. Sin ambos valores se guarda el pie de foto y el aviso, sin conservar el identificador para recuperarlo después. Quitar la bandera detiene las descargas y conserva lo ya guardado. Antes del piloto hay que validar el canal real y acordar límites de almacenamiento y retención.
+En WhatsApp la descarga está apagada por defecto. Con el permiso de envío configurado también permanece apagada. Para una prueba autorizada de recepción con todas las tiendas del servidor, configura `WHATSAPP_DOWNLOAD_PHOTOS=1` y `WHATSAPP_ACCESS_TOKEN` con permiso `whatsapp_business_messaging`. No hace falta activar envíos. Sin ambos valores se guarda el pie de foto y el aviso, sin conservar el identificador para recuperarlo después. Quitar la bandera detiene las descargas y conserva lo ya guardado. Antes del piloto hay que validar el canal real y acordar con cada tienda su cuota y la política de retención.
+
+Si llegan varias fotos juntas, la bandeja puede mostrar primero los textos y el aviso de foto pendiente. El servidor deja de iniciar descargas a los 45 segundos. Las fotos que quedaron sin turno conservan su referencia sin gastar un intento. «Actualizar mensajes» vuelve a consultar el historial.
 
 Para reproducir con SQLite desechable, ejecuta `npm run db:generate` y `npm test -- src/app/api/mensajes src/app/api/webhooks src/lib/messaging`. La prueba de la bandeja inyecta un PNG en el simulador y repite el evento tres veces en paralelo.
 
 Antes de aplicar `20261228000000_message_photo`, respalda la base y ensaya en una copia. Verifica que se conserven los recuentos de Message, Conversation y Sale, que MessagePhoto empiece vacía y que `PRAGMA foreign_key_check` no devuelva filas. Protege los respaldos porque incluirán imágenes privadas. Para volver al código anterior conserva la tabla nueva. Si falla la integridad, detén las escrituras y restaura el respaldo.
 
+### Espacio para fotos de Mensajes
+
+Cada negocio dispone inicialmente de 100 MiB (104857600 bytes) para los JPEG privados de Mensajes. El límite incluye fotos anteriores de todos sus canales. Las fotos de inventario quedan fuera de este cálculo.
+
+En el servidor, configura `MESSAGE_PHOTO_QUOTA_BYTES` para cambiar la cuota predeterminada por tienda. Para una excepción usa `MESSAGE_PHOTO_QUOTA_BYTES_<idDelNegocio>`, sustituyendo el marcador completo por el ID interno exacto del negocio. Por ejemplo, el valor `52428800` asigna 50 MiB. Usa enteros en bytes, sin unidades ni separadores. Un cero o un valor inválido bloquea nuevas descargas para los negocios afectados. Aplica el cambio a todas las instancias y reinícialas.
+
+Al agotarse el espacio se conservan las fotos anteriores, el texto y las referencias pendientes. Si ves «No hay espacio para esta foto», solicita ampliar la cuota, guarda tu borrador antes de actualizar los mensajes y toca «Reintentar foto». El canal aún debe tener el archivo. Si queda algo de espacio, el servidor solo puede determinar si cabe la imagen después de convertirla.
+
 ### Recuperar una foto pendiente
 
-Si falla la descarga, vuelve a entregar el evento con el mismo canal, remitente e identificador de mensaje y con la foto indicada. Una vez recuperada, toca «Actualizar mensajes» para verla junto al texto original. Actualizar la pantalla por sí solo no inicia la descarga. El servidor deja de intentar al tercer error del proveedor o al recibir un archivo que no puede procesar. En ambos casos conserva el texto. Las pruebas anteriores incluyen dos reentregas simultáneas y la recuperación de un intento interrumpido. En WhatsApp se probó con HTTP simulado. El webhook confirma el mensaje aunque falle la foto. No se garantiza otra entrega ni hay reintentos programados.
+En Mensajes, abre la conversación de WhatsApp y toca «Reintentar foto». El botón aparece cuando la descarga está habilitada y se conserva una referencia pendiente. La foto aparece junto al texto sin recargar la página ni borrar el borrador de respuesta. Si ya se está descargando, espera unos segundos y vuelve a tocar el botón.
+
+También se puede recuperar la foto si el canal vuelve a entregar el mismo evento. En ese caso, toca «Actualizar mensajes» para verla. Actualizar la pantalla por sí solo no inicia la descarga. Los dos caminos comparten el mismo límite. El servidor deja de intentar al tercer error del proveedor o al recibir un archivo que no puede procesar. En ambos casos conserva el texto. Las pruebas anteriores incluyen dos reentregas simultáneas y la recuperación de un intento interrumpido. En WhatsApp se probó con HTTP simulado. El webhook confirma el mensaje aunque falle la foto. No se garantiza otra entrega ni hay reintentos programados.
 
 Antes de aplicar `20261228010000_pending_photo`, respalda la base con las escrituras detenidas y ensaya en una copia. Compara los recuentos y el contenido previo, incluidas las fotos. PendingPhoto debe empezar vacía, sin referencias reconstruidas. Comprueba `PRAGMA integrity_check` y `PRAGMA foreign_key_check`. Protege también las referencias en los respaldos. Para revertir, conserva la tabla al volver al código anterior. Los reintentos quedarán suspendidos. Si falla la integridad, restaura la copia antes de reanudar las escrituras.

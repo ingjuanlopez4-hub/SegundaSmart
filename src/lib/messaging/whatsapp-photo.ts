@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { maxPhotoBytes } from "./adapter";
 
+export const photoTimeoutMs = 10_000;
+
 const media = z.object({
   id: z.string(), url: z.string().url(), mime_type: z.enum(["image/jpeg", "image/png"]),
   file_size: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().positive().max(maxPhotoBytes)),
@@ -34,7 +36,7 @@ export async function downloadWhatsAppPhoto(token: string, channel: string, id: 
   if (!/^\d{5,30}$/.test(channel) || !/^\d{1,30}$/.test(id)) return null;
   const options = {
     headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(photoTimeoutMs),
   } satisfies RequestInit;
   const lookup = await fetch(`https://graph.facebook.com/v27.0/${id}?phone_number_id=${channel}`, options);
   const json = await readLimited(lookup, 32 * 1024, "application/json");

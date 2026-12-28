@@ -27,7 +27,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
       const own = message.direction === "saliente";
       return <li key={message.id} className={own ? "inbox-own" : undefined}>
         <span className="sr-only">{own ? "Tu respuesta" : "Cliente"}: </span>
-        {message.photo && <MessagePhoto id={message.id} available={message.photo.available} />}
+        {message.photo && <MessagePhoto storageFull={conversation.storageFull} id={message.id} businessId={businessId} retryFailures={message.retryFailures} available={message.photo.available} />}
         {(!message.photo || message.body) && <p>{messageText(message.body)}</p>}
         <small>{messageDate.format(message.sentAt)}{own && " · " + statusLabel(message.status)}</small>
       </li>;
