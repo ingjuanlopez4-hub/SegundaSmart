@@ -1,3 +1,40 @@
+# SegundaSmart AI Partner — Project State
+
+## Última actualización
+28 de diciembre de 2026
+## Iteración actual
+6 (ver docs/LOOP_LOG.md)
+## Fase activa
+Fases 3 a 6, primer recorrido completo con simulador
+## Objetivo actual
+Preparar el piloto comercial
+## Estado general
+Consulta, captura, borrador, seguimiento, venta, atribución y retorno funcionan en local. Mensajería real sin validar.
+## Última tarea verificada
+UI-001, Hoy con cobros y lista de espera
+## Tareas completadas
+DONE en local: DOC-001, CRM-005, AI-001 (reglas), FOLLOWUP-001, ROI-001, UI-001
+## Tareas en progreso
+Ninguna
+## Tareas pendientes
+TODO: DEMO-001 llevar captura, borrador y resultados a /demo. AI-003 evaluación de 50 conversaciones. FOLLOWUP-002 alerta interna de apartados sin abono reciente. INV-001 rotación por categoría. LAND-001 página comercial con calculadora. OPS-001 roles y bitácora
+## Tareas bloqueadas
+Ver docs/BLOCKERS.md
+## Pruebas ejecutadas
+530 pruebas de Vitest en SQLite, lint, tipos y compilación. Chromium a 360 px con webhook firmado, envío simulado y dos despachos simultáneos. Sin Meta, Turso ni Android reales
+## Errores pendientes
+Ninguno conocido
+## Decisiones técnicas
+docs/DECISIONES.md, 6 a 9
+## Archivos modificados
+src/lib/messaging/{capture,draft,assistant,scheduled,api}.ts, src/lib/{results,profile,profile-input,waitlist}.ts, rutas de ajustes, consulta, seguimiento y procesar, pantallas de Mensajes, Ajustes, Hoy, Resultados y catálogo, esquema y migración
+## Próxima tarea ejecutable
+DEMO-001
+## Criterios de aceptación pendientes
+DEMO-001: recorrido reiniciable en el navegador, sin red comercial, hasta una venta asistida
+
+---
+
 # Registro de avance
 
 ### 22 de diciembre de 2026 · Fase 0

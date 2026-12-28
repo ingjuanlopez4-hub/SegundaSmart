@@ -615,9 +615,23 @@ Para contestar desde SegundaSmart:
 
 Según la página de precios de Meta consultada el 27 de diciembre de 2026, cada número tiene 1000 mensajes de atención gratis al mes. Después cobra los entregados y, sin forma de pago, deja de entregarlos. Confirma el precio vigente.
 
+### Captura, borradores y seguimientos
+
+- **Ajustes de la tienda** (`/app/ajustes`). WhatsApp público, horario, ubicación, entregas, pagos y apartados. Con el WhatsApp guardado, el catálogo muestra «Preguntar por esta pieza» con la referencia y el enlace. Los costos del servicio y la ganancia de referencia son privados.
+- **Captura.** Un mensaje con la referencia o el enlace de una pieza disponible registra al cliente y una oportunidad. Requiere que el canal comparta su teléfono. No concede permisos. En los demás casos el vendedor elige la pieza en la conversación.
+- **Borrador.** Reglas locales, sin proveedor de IA ni datos enviados a terceros. Usa solo campos publicables. Descuentos, pagos, quejas, bajas, datos privados y temas sin configurar se dejan a una persona. Nunca se envía solo. Al enviar se vuelven a comprobar precio y disponibilidad.
+- **Seguimiento programado.** Una persona aprueba el texto y el plazo. Requiere permiso de seguimiento y queda dentro de las 24 horas. Se cancela si el cliente contesta, la tienda escribe, cambia el precio, se vende o aparta la pieza, se cierra la consulta o hay baja. Desactivar los envíos los pone en pausa.
+
+Para activar los seguimientos define `CRON_SECRET` (20 caracteres o más) y llama cada pocos minutos a `GET /api/seguimientos/procesar` con `Authorization: Bearer <CRON_SECRET>`. El repositorio no configura ese programador. Sin la variable la pantalla explica que no está activo.
+
+La migración aditiva `20261228020000_ai_partner` crea BusinessProfile, Intervention y ScheduledMessage vacías. La compilación de producción en Vercel la aplica en Turso, por lo que fusionar a main cambia ese esquema. Respalda antes. Para revertir el código conserva las tablas.
+
 ## Resultados de clientes
 
-En /app/resultados consulta hoy, semana desde lunes, mes, mes anterior o fechas inclusivas de Hermosillo. El indicador compacto de las tres vistas suma ventas del mes vinculadas de forma explícita. Es un subconjunto del total antes de reembolsos. El desglose muestra referencia, fecha, ID, precio y margen con costo conocido. Consulta /app/reporte para movimientos y devoluciones. El cálculo de ROI en src/lib/results.ts requiere un margen incremental independiente. La pantalla no sustituye ese dato con las ventas vinculadas.
+**Ventas asistidas.** Venta vinculada a un cliente al que se contestó sobre la pieza dentro del plazo configurado (7 días al inicio). Excluye mensajes rechazados o no entregados y ventas con reembolso. No afirma causalidad. **Retorno estimado.** Solo para «Mes anterior», con costo del servicio, ganancia de referencia y todos los costos de las piezas vendidas. Si falta un dato se indica cuál.
+
+
+En /app/resultados consulta hoy, semana desde lunes, mes, mes anterior o fechas inclusivas de Hermosillo. El indicador compacto de las tres vistas suma ventas del mes vinculadas de forma explícita. Es un subconjunto del total antes de reembolsos. El desglose muestra referencia, fecha, ID, precio y margen con costo conocido. Consulta /app/reporte para movimientos y devoluciones. El retorno compara el margen del mes con la referencia del propietario, no con las ventas vinculadas.
 
 Para repetir las comprobaciones sin restablecer bases, usa una copia limpia sin credenciales externas, con prisma/test.db reservado solo para pruebas. Vitest borra filas en esa base.
 

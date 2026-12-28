@@ -8,7 +8,7 @@ La [hoja de ruta](SegundaSmart_AI_Partner_Codex.md) conserva el calendario y los
 | F0-02 | Verificada localmente | F0-01 | Aislamiento, reintentos, venta única, abonos, cancelación y catálogo cubiertos abajo. Repetir ante cambios de persistencia. |
 | F0-03 | Parcial | F0-02 | Venta sin red y reintento verificados en Chromium. Restauración local de SQLite y fotos comprobada. Conflicto entre clientes simulado. Restauración automática A y B, sesiones 401/403 y QR con HTTPS local probados. Faltan HTTPS externo, Android físico y almacenamiento remoto. |
 | F0-04 | Revisada localmente | F0-01 | Datos de ejemplo, CI y requisitos de Meta en DEMO.md. Pruebas de cobrado neto en src/lib/demo.test.ts. Canal real pendiente de autorización y configuración. |
-| F1-01 | CRM persistente | F0 | Historial, permisos, agenda, preferencias y conversaciones. Falta atribuir una consulta de Mensajes a una oportunidad concreta. |
+| F1-01 | CRM persistente | F0 | Historial, permisos, agenda, preferencias y conversaciones. Captura automática y manual desde Mensajes en `lib/messaging/capture.test.ts`. |
 | F1-02 | Verificada localmente | F1-01 | Captura mexicana e internacional. Reintentos, dos piezas y dos tiendas en app/api/clientes/route.test.ts. Baja internacional en app/api/webhooks/whatsapp/route.test.ts. |
 | F1-03 | Verificada localmente | F1-01 parcial | Lista móvil con pieza, último contacto, responsable, próxima acción con fecha y estado. Búsqueda, detalle, registro manual y agenda. `app/api/clientes/route.test.ts` y `lib/agenda.test.ts`. Repetir en Android físico. |
 | F1-04 | Verificada localmente en CRM manual | F1-01 a F1-03 parciales | Pérdida con motivo y confirmación de apartado o venta por identificador. Al apartar o vender se retiran los seguimientos de la pieza. Probar también la cancelación de tareas cuando exista la cola. |
@@ -16,7 +16,14 @@ La [hoja de ruta](SegundaSmart_AI_Partner_Codex.md) conserva el calendario y los
 | F2-02 | Verificada localmente | F2-01 | /api/webhooks/whatsapp y `route.test.ts`. Firma, duplicados, desorden, aislamiento, cambio de número y reintento tras fallar la base. Alta del número en /app/mensajes/canal con código de servidor. Falta recibir desde un canal autorizado. |
 | F2-03 | Parcial | F2-01 | /app/mensajes con lista, historial, respuesta manual y resultado del envío. `app/api/mensajes/route.test.ts`. Muestra estados de entrega. Fotos entrantes y recuperación por reentrega verificadas con simulador. Descarga desde Meta y recuperación verificadas con HTTP simulado. Lotes lentos en `app/api/webhooks/whatsapp/route.test.ts` guardan el texto antes de descargar y conservan las referencias sin turno. Reintento manual de fotos de WhatsApp sin reentrega verificado con HTTP simulado. Se descartan archivos inválidos y se detienen los intentos al tercer fallo. Cuota de JPEG por tienda probada con dos descargas concurrentes y recuperación tras ampliarla. Faltan caducidad de referencias, prueba autorizada, envío de fotos y pausa del agente con F3-03. |
 | F2-04 | Parcial | F1-01 | Permisos manuales y bajas por propósito en Clientes. Se revisan baja, canal y ventana de 24 horas antes de responder. Bloqueo de teléfonos en conflicto en lib/messaging/messaging.test.ts. Pendientes plantillas y canal real. |
-| F3-01 a F7-04 | Pendientes | Cierre de la fase anterior | Seguir la hoja de ruta por orden. |
+| F3-01 | Verificada localmente | F2 | /app/ajustes y `app/api/ajustes/route.test.ts`. |
+| F3-02 | Parcial | F3-01 | `lib/messaging/draft.test.ts`. Reglas con campos publicables. Falta proveedor de IA. |
+| F3-03 | Verificada localmente | F3-02 | Borrador, precisión, transferencia y revisión al enviar en `partner.test.ts`. |
+| F4-01, F4-03 y F4-04 | Verificadas con simulador | F3 | `lib/messaging/scheduled.ts`. Falta el programador del entorno. |
+| F4-02 | Parcial | F4-01 | Plazo elegido por seguimiento. Faltan alertas de apartados y mercancía. |
+| F6-02 | Parcial | F4 | Respuestas, cobros, espera y agenda en Hoy. |
+| F6-03 y F6-04 | Parciales | F6-02 | Asistidas y retorno mensual. Falta tiempo ahorrado y acordar supuestos con el propietario. |
+| F3-04, F5, F6-01 y F7 | Pendientes | Fases anteriores | Seguir PROGRESS.md. |
 
 ## Mapa de la aplicación
 

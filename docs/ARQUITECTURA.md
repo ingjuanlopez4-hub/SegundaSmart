@@ -96,3 +96,7 @@ La configuración del servidor se describe en README.md. El límite de 100 MiB e
 Si la cuota está agotada se libera la reserva antes de llamar al proveedor. Si hay espacio, la comprobación definitiva usa el tamaño exacto tras convertir el archivo. La transacción comienza con una escritura condicionada al titular de la reserva para serializar las decisiones de espacio. Una vez liberada la reserva dentro de la transacción, se recalcula el uso. Si cabe la foto, se elimina la referencia y se guarda el JPEG. En caso contrario se confirma solo la liberación, sin consumir intentos. El webhook conserva su confirmación del mensaje.
 
 La suma recorre las fotos de la tienda. Medir su costo con historiales grandes y concurrencia en Turso antes del piloto. Bajar la cuota no elimina archivos. Las referencias pendientes todavía carecen de caducidad local.
+
+### Captura, asistente y seguimientos
+
+`lib/messaging/capture.ts` se ejecuta en la transacción que guarda el mensaje. `draft.ts` es una función pura que recibe piezas sin costo. `assistant.ts` reúne sus datos y registra intereses manuales. `sendReply` comprueba el borrador, ejecuta la última revisión y crea Intervention junto al mensaje. `scheduled.ts` programa, cancela y despacha con esa misma función. `stopFollowUps` cancela los programados al vender, apartar o cambiar el permiso. `getDeals` calcula la asistencia al consultar, de modo que una entrega fallida posterior corrige el resultado.
