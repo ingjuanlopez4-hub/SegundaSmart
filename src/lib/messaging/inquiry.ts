@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { linkedCustomer, MessagingConflict } from ".";
-import { closed } from "../crm-input";
+import { normalize } from "./assistant";
+import { closed, purposes } from "../crm-input";
+import { stopFollowUps } from "../follow-ups";
 import { db } from "../db";
 import { getProductIdFromPublicUrl, normalizeProductReference } from "../product-reference";
 
@@ -29,15 +31,19 @@ export async function mentionedPieces(tx: Tx, businessId: string, body: string |
 type Contact = { id: string; businessId: string; customerId: string | null; phone: string | null; name: string | null };
 type Origin = { requestKey: string; actorId: string; owner: string; note: string; at: Date };
 
+function createCustomer(tx: Tx, { businessId, name: shown }: Contact, phone: string, lastContactAt: Date) {
+  const name = shown?.trim().slice(0, 60) ?? "";
+  return tx.customer.create({ data: { businessId, phone, name: name.length >= 2 ? name : phone, lastContactAt },
+    select: { id: true, name: true, phone: true } });
+}
+
 /** Relaciona una conversación con la oportunidad de la pieza y registra el contacto una sola vez. */
 async function attach(tx: Tx, conversation: Contact, piece: { id: string; priceCents: number }, origin: Origin) {
   const { businessId, id: conversationId, phone } = conversation;
   let customer = await linkedCustomer(tx, conversation);
   if (!customer) {
     if (!phone) return null;
-    const name = conversation.name?.trim().slice(0, 60) ?? "";
-    customer = await tx.customer.create({ data: { businessId, phone, name: name.length >= 2 ? name : phone, lastContactAt: origin.at },
-      select: { id: true, name: true, phone: true } });
+    customer = await createCustomer(tx, conversation, phone, origin.at);
   } else await tx.customer.updateMany({ where: { id: customer.id, businessId, lastContactAt: { lt: origin.at } }, data: { lastContactAt: origin.at } });
   await tx.conversation.updateMany({ where: { id: conversationId, businessId, customerId: null }, data: { customerId: customer.id } });
 
@@ -66,6 +72,30 @@ export async function captureInquiry(tx: Tx, conversation: Contact, message: { i
     const { customerId } = await tx.conversation.findUniqueOrThrow({ where: { id: conversation.id }, select: { customerId: true } });
     await attach(tx, { ...conversation, customerId }, piece, { requestKey: `mensaje:${message.id}:${piece.id}`,
       actorId: "sistema", owner: "Sin asignar", note: "Preguntó por WhatsApp", at: message.sentAt });
+  }
+}
+
+/** Solo un mensaje que no dice otra cosa: «no me des de baja la talla M» no es una baja. */
+export function asksToStop(body: string | null) {
+  const text = normalize(body ?? "").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  return /^(por favor )?(baja|stop|(dame|darme|denme|quiero darme|solicito( la| mi)?) (de )?baja|(ya )?no me (escriban|escribas|contacten|contactes|manden|mandes|envien|envies)( mas)?( mensajes)?( mas)?)( por favor| gracias)?$/.test(text);
+}
+
+/** Registra la baja pedida por escrito en la misma transacción del mensaje y retira los seguimientos. */
+export async function captureOptOut(tx: Tx, conversation: Contact, message: { id: string; body: string | null; sentAt: Date }) {
+  if (!asksToStop(message.body)) return;
+  const { businessId, phone } = conversation;
+  // Sin ficha se crea una mínima: la baja debe seguir vigente si después lo registran a mano.
+  const customer = await linkedCustomer(tx, conversation) ?? (phone && await createCustomer(tx, conversation, phone, message.sentAt));
+  if (!customer) return;
+  await tx.conversation.updateMany({ where: { id: conversation.id, businessId, customerId: null }, data: { customerId: customer.id } });
+  for (const purpose of purposes) {
+    const last = await tx.customerConsent.findFirst({ where: { businessId, customerId: customer.id, purpose }, orderBy: { id: "desc" }, select: { id: true, granted: true, createdAt: true } });
+    // Un evento atrasado no cancela un permiso que el cliente dio después.
+    if (last?.granted === false || (last && last.createdAt > message.sentAt)) continue;
+    await tx.customerConsent.create({ data: { businessId, customerId: customer.id, purpose, granted: false, source: "WhatsApp",
+      actorId: "sistema", owner: "Cliente por WhatsApp", requestKey: `baja:${message.id}:${purpose}`, previousId: last?.id ?? null } });
+    if (purpose === "Seguimiento") await stopFollowUps(tx, businessId, { customerId: customer.id });
   }
 }
 

@@ -621,6 +621,12 @@ En **Catálogo → Contacto y datos de la tienda** escribe el WhatsApp público 
 
 Cuando llega ese mensaje al canal conectado, se registra al cliente con su teléfono y una oportunidad Nueva por la pieza. Una reentrega no duplica nada. No se registran piezas vendidas, apartadas o de otra tienda, ni personas cuyo teléfono no comparte el canal. Una oportunidad cerrada no se reabre. Escribir no concede permisos de contacto. Si el mensaje no nombra la pieza, elígela en la conversación con **Vincular otra pieza**.
 
+### Bajas y consultas por responder
+
+Un mensaje que solo dice «baja», «stop» o «no me escriban» registra la baja de Seguimiento y Promociones, retira sus fechas y bloquea las respuestas desde SegundaSmart. Si la persona no estaba registrada se crea una ficha mínima para conservar la baja. Otra frase no cuenta: regístrala a mano en Clientes. Un mensaje atrasado no cancela un permiso posterior.
+
+El Resumen muestra **Por responder** cuando el último mensaje es del cliente. Ordena primero lo que está por perder la ventana de 24 horas y omite lo que tenga más de 7 días.
+
 ### Sugerencias de respuesta
 
 En una conversación con mensajes por responder, toca **Sugerir respuesta**. El borrador reemplaza el campo solo si lo confirmas y puedes cambiarlo por completo. Usa el precio, el estado y los detalles públicos de la pieza, y lo que escribiste en Información para clientes. Si varias piezas coinciden, pregunta cuál. Si la pieza ya no está, ofrece hasta dos de la misma categoría. Un descuento, una queja o un apartado se avisan para que decidas tú. La sugerencia nunca aparta, cobra ni cambia precios.

@@ -4,7 +4,9 @@ import { listOpportunities, recordContact } from "@/lib/crm";
 import { db } from "@/lib/db";
 import { receiveMessage } from "@/lib/messaging";
 import { getConversation } from "@/lib/messaging/inbox";
-import { mentionsIn } from "@/lib/messaging/inquiry";
+import { asksToStop, mentionsIn } from "@/lib/messaging/inquiry";
+import { pendingReplies } from "@/lib/messaging/pending";
+import { dayKey } from "@/lib/report-day";
 import { PUT } from "../../negocios/perfil/route";
 import { POST } from "./route";
 
@@ -118,4 +120,55 @@ it("publica solo los datos validados de la tienda activa y permite retirarlos", 
   auth.mockResolvedValue(null);
   expect((await save()).status).toBe(401);
   expect(await db.businessProfile.count({ where: { businessId: b } })).toBe(0);
+});
+
+it("reconoce una baja solo si el mensaje no dice otra cosa", () => {
+  for (const body of ["BAJA", "baja.", "Stop", "Dame de baja por favor", "Ya no me escriban", "no me manden más mensajes", "No me contacten más, gracias"]) expect(asksToStop(body), body).toBe(true);
+  for (const body of [null, "", "¿La baja de precio aplica?", "no me des de baja", "La talla baja me queda", "alto", "Ya no me interesa", "No me mandes foto de esa, de la otra sí"]) expect(asksToStop(body), String(body)).toBe(false);
+});
+
+it("la baja escrita retira seguimientos, bloquea respuestas y no afecta a la otra tienda", async () => {
+  const id = await recordContact(ana(), { businessId: a, requestKey: crypto.randomUUID(), action: "create", name: "Luz", phone: "+526620000000", productId: jacket.id, origin: "Mostrador", note: "Llamar" });
+  const { customerId } = await db.opportunity.findUniqueOrThrow({ where: { id } });
+  const consent = (purpose: "Seguimiento" | "Promociones") => recordContact(ana(), { businessId: a, requestKey: crypto.randomUUID(), action: "consent", customerId, purpose, granted: true, source: "Mostrador", previousId: null });
+  await consent("Seguimiento"); await consent("Promociones");
+  const { updatedAt } = await db.opportunity.findUniqueOrThrow({ where: { id } });
+  await recordContact(ana(), { businessId: a, requestKey: crypto.randomUUID(), action: "update", id, version: updatedAt.toISOString(), status: "Seguimiento pendiente", note: "Llamar", dueOn: dayKey(new Date(), 1) });
+  const twin = await db.customer.create({ data: { businessId: b, name: "Luz", phone: "+526620000000" } });
+  const latest = async () => (await listOpportunities(a))[0].customer.consents.slice(0, 2).map(c => [c.purpose, c.granted, c.source, c.owner]);
+  // Un evento anterior al permiso no lo cancela.
+  await receive("BAJA", { sentAt: new Date(Date.now() - 3_600_000) });
+  expect((await latest()).every(([, granted]) => granted)).toBe(true);
+  await Promise.all([1, 2].map(() => receive("Baja", { externalId: "baja" })));
+  await receive("BAJA");
+  expect(await latest()).toEqual([["Promociones", false, "WhatsApp", "Cliente por WhatsApp"], ["Seguimiento", false, "WhatsApp", "Cliente por WhatsApp"]]);
+  expect(await db.customerConsent.count({ where: { businessId: a } })).toBe(4);
+  expect(await db.followUp.count({ where: { businessId: a } })).toBe(0);
+  expect(await db.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "Contactada", nextAction: null });
+  await db.messagingChannel.updateMany({ where: { businessId: a }, data: { sendingEnabled: true } });
+  const conversation = await db.conversation.findFirstOrThrow({ where: { businessId: a } });
+  expect((await getConversation(a, conversation.id))?.blocked).toContain("baja");
+  expect(await db.customerConsent.count({ where: { customerId: twin.id } })).toBe(0);
+});
+
+it("conserva la baja de quien todavía no estaba registrado", async () => {
+  await receive("STOP");
+  const customer = await db.customer.findFirstOrThrow({ where: { businessId: a }, include: { consents: true, opportunities: true } });
+  expect(customer).toMatchObject({ name: "Luz", phone: "+526620000000", opportunities: [] });
+  expect(customer.consents.map(c => c.granted)).toEqual([false, false]);
+});
+
+it("ordena lo pendiente por la ventana de 24 horas y descarta lo contestado", async () => {
+  const now = Date.now(), hour = 3_600_000;
+  const from = (externalUserId: string, hours: number) => receive("Hola", { externalUserId, name: externalUserId, phone: null, sentAt: new Date(now - hours * hour) });
+  await from("vencida", 30); await from("reciente", 1); await from("urgente", 22.5); await from("contestada", 2); await from("olvidada", 24 * 8);
+  const answered = await db.conversation.findFirstOrThrow({ where: { businessId: a, externalUserId: "contestada" } });
+  const reply = (status: string) => db.message.create({ data: { businessId: a, channelId: answered.channelId, conversationId: answered.id, direction: "saliente", status, body: "Sí", sentAt: new Date(now - hour) } });
+  await reply("rechazado");
+  expect((await pendingReplies(a, 3, now))).toMatchObject({ total: 4, rows: [{ title: "urgente", hoursLeft: 1 }, { title: "contestada", hoursLeft: 22 }, { title: "reciente", hoursLeft: 23 }] });
+  await reply("aceptado");
+  expect((await pendingReplies(a, 9, now)).rows).toMatchObject([{ title: "urgente" }, { title: "reciente" }, { title: "vencida", hoursLeft: null }]);
+  await receive("BAJA", { externalUserId: "urgente", name: "urgente", sentAt: new Date(now) });
+  expect((await pendingReplies(a, 9, now)).rows).toMatchObject([{ title: "reciente" }, { title: "vencida" }]);
+  expect(await pendingReplies(b, 3, now)).toEqual({ total: 0, rows: [] });
 });
