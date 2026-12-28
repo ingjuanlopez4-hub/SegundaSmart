@@ -11,6 +11,7 @@ datasource db {
 model Business {
   profile BusinessProfile?
   assistant AssistantSettings?
+  automation     Automation?
   aiCalls AiCall[]
   messagingChannels MessagingChannel[]
   customers Customer[]
@@ -44,6 +45,37 @@ model AssistantSettings {
   businessId    String   @id
   business      Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   readsMessages Boolean  @default(false)
+}
+
+/// Automatizaciones que una persona activó. Conserva quién lo hizo.
+model Automation {
+  businessId String   @id
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  reminders  Boolean  @default(false)
+  actorId    String
+  owner      String
+  updatedAt  DateTime @updatedAt
+}
+
+/// Recordatorio en cola. El id también es la clave que impide enviarlo dos veces.
+model Reminder {
+  id             String       @id
+  businessId     String
+  conversationId String
+  conversation   Conversation @relation(fields: [businessId, conversationId], references: [businessId, id], onDelete: Cascade)
+  opportunityId  String
+  opportunity    Opportunity  @relation(fields: [businessId, opportunityId], references: [businessId, id], onDelete: Cascade)
+  status         String       @default("programado")
+  reason         String?
+  dueAt          DateTime
+  /// Último mensaje del cliente al programarlo. Si cambia, se cancela.
+  inboundAt      DateTime
+  scheduledAt    DateTime
+  claimedAt      DateTime?
+  attempts       Int          @default(0)
+
+  @@unique([conversationId, opportunityId])
+  @@index([status, dueAt])
 }
 
 /// Consumo del proveedor de IA. Nunca guarda el texto enviado.
@@ -292,6 +324,7 @@ model Opportunity {
   reservationLinks ReservationLink[]
   followUp    FollowUp?
   inquiries   Inquiry[]
+  reminders   Reminder[]
 
   @@unique([businessId, productId, id])
 
@@ -380,6 +413,7 @@ model Conversation {
   messages       Message[]
   inquiries      Inquiry[]
   drafts         ReplyDraft[]
+  reminders      Reminder[]
 
   @@unique([businessId, id])
   @@unique([channelId, externalUserId])

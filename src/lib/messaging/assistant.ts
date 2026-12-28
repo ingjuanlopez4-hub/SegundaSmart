@@ -51,6 +51,11 @@ const price = (piece: Piece) => `${formatMoney(piece.priceCents)} MXN`;
 const infoTopics = { horario: "hours", ubicación: "location", entrega: "delivery", pago: "payment", apartado: "reservations" } as const;
 export const maxOptions = 4;
 
+export function greeting(name: string | null) {
+  const first = name?.trim().split(/\s+/)[0] ?? "";
+  return /^\p{L}{2,20}$/u.test(first) ? `Hola, ${first}.` : "Hola.";
+}
+
 export function composeReply({ name, topics, pieces, chosen, alternatives, profile, link }: {
   name: string | null; topics: Topic[]; pieces: Piece[];
   /** La pieza se identificó por referencia, enlace o vínculo, o es la única que coincide. */
@@ -58,8 +63,7 @@ export function composeReply({ name, topics, pieces, chosen, alternatives, profi
   alternatives: Piece[]; profile: Profile | null; link: (piece: Piece) => string;
 }) {
   const lines: string[] = [], notices: string[] = [], used: Piece[] = [];
-  const first = name?.trim().split(/\s+/)[0] ?? "";
-  lines.push(/^\p{L}{2,20}$/u.test(first) ? `Hola, ${first}.` : "Hola.");
+  lines.push(greeting(name));
   const human = topics.includes("persona") || topics.includes("descuento");
 
   if (chosen) for (const piece of pieces) {

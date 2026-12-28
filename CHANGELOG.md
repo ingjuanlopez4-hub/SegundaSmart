@@ -8,4 +8,7 @@
 - Resultados muestra **Ventas asistidas**, su margen y la conversación de origen. También avisa qué ventas tienen interesados sin comprador confirmado.
 - Un cliente puede escribir BAJA para que se cancelen sus seguimientos y se bloqueen las respuestas.
 - La tienda puede activar IA para entender mejor los mensajes. Está apagada de inicio, tiene límite diario y muestra su consumo.
+- La tienda puede activar **Recordatorios automáticos** para quien no contestó. Se envía uno por pieza, solo con permiso de seguimiento, y se puede cancelar.
+- Un mensaje del cliente recibido justo al enviar una respuesta ya no se da por contestado.
+- Next, sharp y otras dependencias quedaron con sus correcciones de seguridad.
 - El Resumen muestra **Por responder** con el tiempo que queda para contestar por WhatsApp.

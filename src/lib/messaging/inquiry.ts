@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { linkedCustomer, MessagingConflict } from ".";
 import { normalize } from "./assistant";
+import { planReminder } from "./reminders";
 import { closed, purposes } from "../crm-input";
 import { stopFollowUps } from "../follow-ups";
 import { db } from "../db";
@@ -107,8 +108,10 @@ export async function recordAnswer(user: { id: string; businessId: string; name?
     for (const piece of pieces) {
       const conversation = await tx.conversation.findFirstOrThrow({ where: { id: conversationId, businessId } });
       const id = await attach(tx, conversation, piece, { requestKey: `respuesta:${messageId}:${piece.id}`, actorId: user.id,
-        owner: user.name ?? "Responsable", note: "Respuesta enviada con sugerencia", at: new Date() });
-      if (id) await tx.opportunity.updateMany({ where: { id, businessId, status: "Nueva" }, data: { status: "Contactada", nextAction: null, owner: user.name } });
+        owner: user.name ?? "Responsable", note: user.id === "sistema" ? "Recordatorio automático enviado" : "Respuesta enviada con sugerencia", at: new Date() });
+      if (!id) continue;
+      await tx.opportunity.updateMany({ where: { id, businessId, status: "Nueva" }, data: { status: "Contactada", nextAction: null, owner: user.name } });
+      await planReminder(tx, { businessId, conversationId, opportunityId: id });
     }
   });
 }

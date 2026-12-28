@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { receiveMessage, sendReply } from "@/lib/messaging";
+import { pendingReplies } from "@/lib/messaging/pending";
 import { simulatedAdapter } from "@/lib/messaging/simulated";
 import { recordContact } from "@/lib/crm";
 import { assistDays, getDeals, summarize } from "@/lib/results";
@@ -142,6 +143,16 @@ it("registra si el vendedor editó y permite responder sin borrador", async () =
   expect(await db.replyDraft.findUniqueOrThrow({ where: { id: draftId } })).toMatchObject({ edited: true });
   await sendReply(user, { conversationId, requestKey: crypto.randomUUID(), body: "Te espero" }, () => simulatedAdapter());
   expect(await db.replyDraft.count({ where: { businessId: a, sentMessageId: { not: null } } })).toBe(1);
+});
+
+it("un mensaje fechado antes de la respuesta pero recibido después sigue por responder", async () => {
+  await receive("¿Tienes la chamarra?");
+  const conversationId = await conversation();
+  await sendReply({ id: "ana", businessId: a }, { conversationId, requestKey: crypto.randomUUID(), body: "Sí" }, () => simulatedAdapter());
+  expect(await pendingReplies(a, 3)).toMatchObject({ total: 0 });
+  await receive("¿Y el vestido?", "persona", { sentAt: new Date(Date.now() - 1000) });
+  expect(await pendingReplies(a, 3)).toMatchObject({ total: 1 });
+  expect((await (await ask(conversationId)).json()).body).toContain("Vestido rojo");
 });
 
 it("protege la conversación y explica cuando no hay texto que responder", async () => {

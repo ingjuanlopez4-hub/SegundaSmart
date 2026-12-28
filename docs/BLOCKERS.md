@@ -10,6 +10,7 @@ Ninguno impide el trabajo local. Cada uno requiere una acción del propietario.
 | BLK-004 | Validar el asistente con OpenAI | Clave con presupuesto acordado | Reglas locales y proveedor simulado |
 | BLK-005 | Integrar pagos | Cuenta de Mercado Pago de prueba y aprobación comercial | Diseño en DECISIONES.md, punto 5 |
 | BLK-006 | Calcular el ROI incremental | Periodo de referencia y costos acordados con el propietario | Fórmula probada en `lib/results.ts` |
+| BLK-007 | Ejecutar los recordatorios | Definir `CRON_SECRET` y un programador que llame la cola cada 15 a 60 minutos. Autorizar envíos reales | Cola probada con varios procesos y canal simulado |
 
 ## Dependencias por actualizar
 

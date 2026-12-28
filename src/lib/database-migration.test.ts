@@ -489,7 +489,7 @@ it("agrega el CRM a una tienda con ventas y repite ambos ejecutores sin cambiar 
   await legacyFixture();
   await migrateWithClient(client);
   const before = await sales();
-  await client.executeMultiple("DROP TABLE ReplyDraft; DROP TABLE Inquiry; DROP TABLE Message; DROP TABLE Conversation; DROP TABLE CustomerInterest; DROP TABLE FollowUp; DROP TABLE ReservationLink; DROP TABLE CustomerConsent; DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
+  await client.executeMultiple("DROP TABLE Reminder; DROP TABLE ReplyDraft; DROP TABLE Inquiry; DROP TABLE Message; DROP TABLE Conversation; DROP TABLE CustomerInterest; DROP TABLE FollowUp; DROP TABLE ReservationLink; DROP TABLE CustomerConsent; DROP TABLE ContactEvent; DROP TABLE Opportunity; DROP TABLE Customer; DROP INDEX Product_businessId_id_key; DROP INDEX Sale_businessId_productId_id_key;");
   expect(await ensureReservations(client)).toEqual({ changed: true });
   await client.execute("INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz')");
   expect(await ensureReservations(client)).toEqual({ changed: false });
@@ -584,7 +584,7 @@ it("agrega preferencias vacías a clientes existentes y las borra con el cliente
 it("agrega mensajería vacía y apagada, y rechaza cruces entre negocios", async () => {
   await legacyFixture();
   await migrateWithClient(client);
-  await client.executeMultiple("DROP TABLE ReplyDraft; DROP TABLE Inquiry; DROP TABLE PendingPhoto; DROP TABLE MessagePhoto; DROP TABLE DeliveryStatus; DROP TABLE Message; DROP TABLE Conversation; DROP TABLE MessagingChannel;");
+  await client.executeMultiple("DROP TABLE Reminder; DROP TABLE ReplyDraft; DROP TABLE Inquiry; DROP TABLE PendingPhoto; DROP TABLE MessagePhoto; DROP TABLE DeliveryStatus; DROP TABLE Message; DROP TABLE Conversation; DROP TABLE MessagingChannel;");
   await client.executeMultiple(`
     INSERT INTO Business (id, name, slug) VALUES ('otro', 'Otro', 'otro');
     INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz');
@@ -621,7 +621,7 @@ it("agrega mensajería vacía y apagada, y rechaza cruces entre negocios", async
 it("agrega el perfil y las consultas a una base con conversaciones sin atribuirlas", async () => {
   await legacyFixture();
   await migrateWithClient(client);
-  await client.executeMultiple(`DROP TABLE AiCall; DROP TABLE AssistantSettings; DROP TABLE ReplyDraft; DROP TABLE Inquiry; DROP TABLE BusinessProfile; DROP INDEX Conversation_businessId_id_key;
+  await client.executeMultiple(`DROP TABLE Reminder; DROP TABLE Automation; DROP TABLE AiCall; DROP TABLE AssistantSettings; DROP TABLE ReplyDraft; DROP TABLE Inquiry; DROP TABLE BusinessProfile; DROP INDEX Conversation_businessId_id_key;
     INSERT INTO Business (id, name, slug) VALUES ('otro', 'Otro', 'otro');
     INSERT INTO Customer (id, businessId, phone, name) VALUES ('c','b','+526620000000','Luz');
     INSERT INTO MessagingChannel (id, businessId, provider, externalId) VALUES ('m','b','whatsapp','1');
@@ -635,7 +635,7 @@ it("agrega el perfil y las consultas a una base con conversaciones sin atribuirl
   expect(await ensureReservations(client)).toEqual({ changed: false });
   expect(await migrateWithClient(client)).toEqual({ changed: false });
   expect(await rows()).toEqual(before);
-  expect((await client.execute("SELECT (SELECT COUNT(*) FROM Inquiry) + (SELECT COUNT(*) FROM BusinessProfile) + (SELECT COUNT(*) FROM ReplyDraft) + (SELECT COUNT(*) FROM AiCall) + (SELECT COUNT(*) FROM AssistantSettings) AS n")).rows).toEqual([{ n: 0 }]);
+  expect((await client.execute("SELECT (SELECT COUNT(*) FROM Inquiry) + (SELECT COUNT(*) FROM BusinessProfile) + (SELECT COUNT(*) FROM ReplyDraft) + (SELECT COUNT(*) FROM AiCall) + (SELECT COUNT(*) FROM AssistantSettings) + (SELECT COUNT(*) FROM Automation) + (SELECT COUNT(*) FROM Reminder) AS n")).rows).toEqual([{ n: 0 }]);
   await expect(client.execute("INSERT INTO Inquiry (businessId, conversationId, opportunityId) VALUES ('otro','x','o')")).rejects.toThrow(/FOREIGN KEY/);
   await client.execute("INSERT INTO Inquiry (businessId, conversationId, opportunityId) VALUES ('b','x','o')");
   await client.execute("DELETE FROM Conversation WHERE id='x'");

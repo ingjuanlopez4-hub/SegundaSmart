@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getConversation, historySize } from "@/lib/messaging/inbox";
-import { messageDate, messageText, statusLabel } from "../labels";
+import { messageDate, messageText, reminderLabel, statusLabel } from "../labels";
+import { CancelReminder } from "../canal/ChannelForm";
 import { InquiryForm } from "./InquiryForm";
 import { MessagePhoto } from "./MessagePhoto";
 import { RefreshMessages, ReplyForm } from "./ReplyForm";
@@ -18,6 +19,8 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const { id, customer, name, phone, blocked, messages, older, inquiries } = conversation;
   const products = await db.product.findMany({ where: { businessId, status: "AVAILABLE", reservation: null, id: { notIn: inquiries.map(i => i.product.id) } },
     select: { id: true, name: true, reference: true }, orderBy: { name: "asc" } });
+  const reminders = await db.reminder.findMany({ where: { businessId, conversationId: id }, orderBy: { scheduledAt: "desc" },
+    select: { id: true, status: true, reason: true, dueAt: true, opportunity: { select: { product: { select: { name: true } } } } } });
   const unconfirmed = messages.some(m => m.direction === "saliente" && ["pendiente", "incierto"].includes(m.status));
   const title = customer?.name ?? name ?? phone ?? "Sin nombre";
   return <main id="contenido" className="page page-content stack inbox">
@@ -33,6 +36,11 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
       {products.length > 0 && (customer || phone) && <details><summary>Vincular otra pieza</summary>
         <InquiryForm businessId={businessId} conversationId={id} products={products} /></details>}
     </section>
+    {reminders.length > 0 && <section className="panel stack" aria-labelledby="recordatorios"><h2 id="recordatorios">Recordatorios automáticos</h2>
+      {reminders.map(r => <div key={r.id} className="stack"><p><strong>{r.opportunity.product.name}.</strong> {r.status === "programado"
+        ? `Se enviará ${messageDate.format(r.dueAt)} si el cliente no contesta.` : `${reminderLabel(r.status)} ${r.reason ?? ""}`}</p>
+        {r.status === "programado" && <CancelReminder businessId={businessId} id={r.id} />}</div>)}
+    </section>}
     {older && <p className="muted">Se muestran los {historySize} mensajes más recientes.</p>}
     <ol className="inbox-history" aria-label={"Mensajes con " + title}>{messages.map(message => {
       const own = message.direction === "saliente";

@@ -131,7 +131,7 @@ export async function replyBlock(tx: Prisma.TransactionClient, conversation: Con
  * devuelve el registro sin reenviar, incluso si el resultado fue incierto.
  */
 export async function sendReply(user: { id: string; businessId: string; name?: string }, input: Omit<z.input<typeof replyInput>, "businessId">,
-  adapterFor: AdapterFor = messagingAdapter) {
+  adapterFor: AdapterFor = messagingAdapter, check?: (tx: Prisma.TransactionClient) => Promise<void>) {
   const { conversationId, requestKey, body, draftId } = replyInput.omit({ businessId: true }).parse(input);
   const { businessId, id: actorId } = user;
   const where = { businessId_requestKey: { businessId, requestKey } };
@@ -148,6 +148,7 @@ export async function sendReply(user: { id: string; businessId: string; name?: s
     if (!conversation) throw new MessagingConflict("Conversación no disponible.");
     const blocked = await replyBlock(tx, conversation, adapterFor);
     if (blocked) throw new MessagingConflict(blocked);
+    await check?.(tx);
     const { channel, externalUserId } = conversation;
     const adapter = adapterFor(channel.provider as Provider);
     const message = await tx.message.create({ data: { businessId, channelId: channel.id, conversationId, requestKey, actorId, body,

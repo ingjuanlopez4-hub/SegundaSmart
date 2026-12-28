@@ -27,7 +27,8 @@ export const readWithRules = async (text: string): Promise<Reading> => ({ topics
 export async function draftReply(businessId: string, conversationId: string, absolute: (path: string) => string,
   read: (text: string) => Promise<Reading> = readWithRules) {
   const conversation = await db.conversation.findFirst({ where: { businessId, id: conversationId }, include: {
-    messages: { orderBy: [{ sentAt: "desc" }, { createdAt: "desc" }], take: unanswered, select: { id: true, body: true, direction: true } },
+    // Por recepción: WhatsApp fecha en segundos enteros y puede avisar tarde.
+    messages: { orderBy: [{ createdAt: "desc" }, { sentAt: "desc" }], take: unanswered, select: { id: true, body: true, direction: true } },
     inquiries: { orderBy: { createdAt: "desc" }, select: { opportunity: { select: { status: true, productId: true } } } },
   } });
   if (!conversation) throw new MessagingConflict("Conversación no disponible.");

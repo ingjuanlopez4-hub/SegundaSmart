@@ -7,3 +7,5 @@ const statuses: Record<string, string> = {
   enviado: "Enviado", entregado: "Entregado", leído: "Leído", fallido: "No se entregó",
 };
 export const statusLabel = (status: string) => statuses[status] ?? status;
+const reminders: Record<string, string> = { enviando: "Enviando.", enviado: "Enviado.", cancelado: "No se envió.", fallido: "No se envió.", incierto: "Sin confirmar." };
+export const reminderLabel = (status: string) => reminders[status] ?? status;

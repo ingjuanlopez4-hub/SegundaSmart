@@ -9,3 +9,4 @@
 7. Un mensaje entrante que nombra una pieza disponible crea cliente y oportunidad, igual que una captura manual. No crea permisos y no reabre oportunidades que el vendedor cerró.
 8. La ventana de asistencia es de 7 días y vive en `assistDays`. Es un valor inicial por acordar con el propietario. La unión usa pieza, oportunidad, conversación y mensaje, nunca nombres ni horarios parecidos.
 9. La interpretación con IA requiere que cada tienda la active. El texto de un cliente no sale a un tercero solo porque el servidor tenga una clave configurada.
+10. El recordatorio usa la ventana de atención de 24 horas y texto libre. Fuera de ella WhatsApp exige plantillas aprobadas, que dependen de una cuenta real. Se exige además un permiso de seguimiento expreso, aunque el cliente haya escrito primero.

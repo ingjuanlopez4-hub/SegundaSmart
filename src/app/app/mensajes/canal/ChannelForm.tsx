@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { channelInput } from "@/lib/messaging/input";
+import { confirmDiscard } from "../[id]/ReplyForm";
 
 function useChannel(url = "/api/mensajes/canal") {
   const [error, setError] = useState("");
@@ -73,5 +74,23 @@ export function AssistantSwitch({ businessId, enabled }: { businessId: string; e
     if (enabled || window.confirm("¿Enviar a OpenAI el texto de los mensajes por responder? Se quitan teléfonos, correos y enlaces."))
       void send("PATCH", { businessId, readsMessages: !enabled });
   }}>{busy ? "Guardando…" : enabled ? "Dejar de usar IA" : "Usar IA para entender mensajes"}</button>
+  {error && <p role="alert" className="field-error">{error}</p>}</>;
+}
+
+export function ReminderSwitch({ businessId, enabled }: { businessId: string; enabled: boolean }) {
+  const { error, busy, send } = useChannel("/api/mensajes/recordatorio");
+  return <><button type="button" className="button secondary" disabled={busy} onClick={() => {
+    if (window.confirm(enabled ? "¿Apagar los recordatorios? Se cancelan los que ya están programados."
+      : "¿Activar los recordatorios? SegundaSmart escribirá a clientes reales sin pedirte revisión y Meta puede cobrar cada mensaje."))
+      void send("PATCH", { businessId, reminders: !enabled });
+  }}>{busy ? "Guardando…" : enabled ? "Apagar recordatorios" : "Activar recordatorios"}</button>
+  {error && <p role="alert" className="field-error">{error}</p>}</>;
+}
+
+export function CancelReminder({ businessId, id }: { businessId: string; id: string }) {
+  const { error, busy, send } = useChannel("/api/mensajes/recordatorio");
+  return <><button type="button" className="button secondary" disabled={busy} onClick={() => {
+    if (confirmDiscard()) void send("DELETE", { businessId, id });
+  }}>{busy ? "Cancelando…" : "Cancelar recordatorio"}</button>
   {error && <p role="alert" className="field-error">{error}</p>}</>;
 }

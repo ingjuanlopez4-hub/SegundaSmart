@@ -13,6 +13,9 @@ export const draftInput = z.object({ businessId: z.string().cuid(), conversation
 
 export const assistantInput = z.object({ businessId: z.string().cuid(), readsMessages: z.boolean() }).strict();
 
+export const remindersInput = z.object({ businessId: z.string().cuid(), reminders: z.boolean() }).strict();
+export const cancelInput = z.object({ businessId: z.string().cuid(), id: z.string().uuid() }).strict();
+
 export const inquiryInput = z.object({
   businessId: z.string().cuid(), conversationId: z.string().cuid(), productId: z.string().cuid(),
 }).strict();
