@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { processEvents } from "@/lib/messaging/events";
-import { parseWhatsApp, validSignature } from "@/lib/messaging/whatsapp";
+import { parseWhatsApp, validSignature, whatsappAdapter } from "@/lib/messaging/whatsapp";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -47,7 +47,9 @@ export async function POST(request: Request) {
     return reply(400);
   }
   try {
-    const { unknown, skipped } = await processEvents("whatsapp", parseWhatsApp(payload));
+    const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+    const download = process.env.WHATSAPP_DOWNLOAD_PHOTOS === "1" && token ? whatsappAdapter(token).downloadPhoto : undefined;
+    const { unknown, skipped } = await processEvents("whatsapp", parseWhatsApp(payload), download);
     // Solo recuentos: los mensajes y teléfonos no van a los registros.
     if (unknown || skipped) console.warn("Webhook de WhatsApp con elementos sin guardar", { unknown, skipped });
     return reply(200);

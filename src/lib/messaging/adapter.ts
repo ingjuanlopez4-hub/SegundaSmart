@@ -40,8 +40,10 @@ export type ChannelEvents = {
 /** Un error lanzado por send significa resultado incierto: pudo haberse entregado. */
 export type SendResult = { status: "aceptado"; externalId: string } | { status: "rechazado"; reason?: string };
 
+export const maxPhotoBytes = 5 * 1024 * 1024;
+
 export interface MessagingAdapter {
-  downloadPhoto?: (channelExternalId: string, photoId: string) => Promise<Uint8Array>;
+  downloadPhoto?: (channelExternalId: string, photoId: string) => Promise<Uint8Array | null>;
   /** Traduce un evento cuyo origen ya fue verificado. */
   parse(payload: unknown): ChannelEvents;
   send(message: { channelExternalId: string; externalUserId: string; body: string; requestKey: string }): Promise<SendResult>;

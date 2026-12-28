@@ -630,16 +630,18 @@ node_modules/.bin/vitest run
 npm run build
 ```
 
-### Fotos privadas en Mensajes (simulador)
+### Fotos privadas en Mensajes
 
-La bandeja identifica la foto y muestra su descripción. Toca la imagen en la conversación para ampliarla. Si la descarga falla, el historial conserva el texto y muestra «Foto no disponible». En WhatsApp solo se recibe la referencia a la foto y su descripción. Consulta el original en la aplicación del canal. No se envían fotos.
+La bandeja identifica la foto y muestra su descripción. Toca la imagen en la conversación para ampliarla. Si la descarga falla, el historial conserva el texto y muestra «Foto no disponible». No se envían fotos.
+
+En WhatsApp la descarga está apagada por defecto. Con el permiso de envío configurado también permanece apagada. Para una prueba autorizada de recepción con todas las tiendas del servidor, configura `WHATSAPP_DOWNLOAD_PHOTOS=1` y `WHATSAPP_ACCESS_TOKEN` con permiso `whatsapp_business_messaging`. No hace falta activar envíos. Sin ambos valores se guarda el pie de foto y el aviso, sin conservar el identificador para recuperarlo después. Quitar la bandera detiene las descargas y conserva lo ya guardado. Antes del piloto hay que validar el canal real y acordar límites de almacenamiento y retención.
 
 Para reproducir con SQLite desechable, ejecuta `npm run db:generate` y `npm test -- src/app/api/mensajes src/app/api/webhooks src/lib/messaging`. La prueba de la bandeja inyecta un PNG en el simulador y repite el evento tres veces en paralelo.
 
 Antes de aplicar `20261228000000_message_photo`, respalda la base y ensaya en una copia. Verifica que se conserven los recuentos de Message, Conversation y Sale, que MessagePhoto empiece vacía y que `PRAGMA foreign_key_check` no devuelva filas. Protege los respaldos porque incluirán imágenes privadas. Para volver al código anterior conserva la tabla nueva. Si falla la integridad, detén las escrituras y restaura el respaldo.
 
-### Recuperar una foto en el simulador
+### Recuperar una foto pendiente
 
-Si falla la descarga, vuelve a entregar el evento con el mismo canal, remitente e identificador de mensaje y con la foto indicada. Una vez recuperada, toca «Actualizar mensajes» para verla junto al texto original. Actualizar la pantalla por sí solo no inicia la descarga. El simulador deja de intentar al tercer error del proveedor o al recibir un archivo que no puede procesar. En ambos casos conserva el texto. Las pruebas anteriores incluyen dos reentregas simultáneas y la recuperación de un intento interrumpido. Este flujo aún no descarga archivos de WhatsApp.
+Si falla la descarga, vuelve a entregar el evento con el mismo canal, remitente e identificador de mensaje y con la foto indicada. Una vez recuperada, toca «Actualizar mensajes» para verla junto al texto original. Actualizar la pantalla por sí solo no inicia la descarga. El servidor deja de intentar al tercer error del proveedor o al recibir un archivo que no puede procesar. En ambos casos conserva el texto. Las pruebas anteriores incluyen dos reentregas simultáneas y la recuperación de un intento interrumpido. En WhatsApp se probó con HTTP simulado. El webhook confirma el mensaje aunque falle la foto. No se garantiza otra entrega ni hay reintentos programados.
 
 Antes de aplicar `20261228010000_pending_photo`, respalda la base con las escrituras detenidas y ensaya en una copia. Compara los recuentos y el contenido previo, incluidas las fotos. PendingPhoto debe empezar vacía, sin referencias reconstruidas. Comprueba `PRAGMA integrity_check` y `PRAGMA foreign_key_check`. Protege también las referencias en los respaldos. Para revertir, conserva la tabla al volver al código anterior. Los reintentos quedarán suspendidos. Si falla la integridad, restaura la copia antes de reanudar las escrituras.

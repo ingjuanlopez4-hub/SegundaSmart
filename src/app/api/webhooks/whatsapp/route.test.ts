@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
@@ -9,6 +10,7 @@ const secret = "secreto-de-prueba";
 let a: string, b: string, phoneA: string, phoneB: string;
 beforeEach(async () => {
   vi.stubEnv("WHATSAPP_APP_SECRET", secret);
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", "");
   vi.stubEnv("WHATSAPP_VERIFY_TOKEN", "token-de-prueba");
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -178,8 +180,46 @@ it("respeta la baja internacional de la tienda aunque Meta omita el signo +", as
   expect(await conversations(b)).toMatchObject([{ phone, customerId: null }]);
 });
 
-it("conserva el pie de foto sin descargar archivos de Meta", async () => {
+it.each([["", "prueba"], ["1", " "]])("sin activación y permiso conserva solo el pie de foto (%#)", async (enabled, token) => {
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", enabled);
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", token);
+  const http = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("inesperado"));
   const payload = { messages: [text({ type: "image", text: undefined, image: { id: "123", caption: "En azul" } })] };
   expect((await send(payload)).status).toBe(200);
-  expect((await conversations())[0].messages).toMatchObject([{ body: "En azul" }]);
+  const [{ messages }] = await conversations();
+  expect(messages).toMatchObject([{ body: "En azul" }]);
+  expect(await db.pendingPhoto.findUnique({ where: { messageId: messages[0].id } })).toBeNull();
+  expect(http).not.toHaveBeenCalled();
+});
+
+it("recupera la foto de WhatsApp con el canal original después de un fallo sin repetir el mensaje", async () => {
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "prueba");
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", "1");
+  const channel = "11223344";
+  await db.messagingChannel.updateMany({ where: { businessId: a }, data: { externalId: channel } });
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "blue" } }).png().toBuffer();
+  const url = "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=123";
+  const http = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("inesperado"))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ id: "123", url, mime_type: "image/png", file_size: String(png.length) }))
+    .mockResolvedValueOnce(new Response(new Uint8Array(png), { headers: { "Content-Type": "application/octet-stream" } }));
+  const photo = (id: string) => ({ messages: [text({ type: "image", image: { id, caption: "Azul" } })] });
+  await send(photo("123"), "999999");
+  await post(JSON.stringify(envelope(photo("123"), channel)), "firma inválida");
+  expect(http).not.toHaveBeenCalled();
+  expect((await send(photo("123"), channel)).status).toBe(200);
+  expect(http).toHaveBeenCalledTimes(1);
+  await send(photo("456"), channel);
+  await send(photo("123"), channel);
+  const lookup = "https://graph.facebook.com/v27.0/123?phone_number_id=" + channel;
+  expect(http.mock.calls.map(([target]) => String(target))).toEqual([lookup, lookup, url]);
+  for (const [, options] of http.mock.calls) {
+    expect(options).toMatchObject({ cache: "no-store", redirect: "error", headers: { Authorization: "Bearer prueba" } });
+  }
+  const [{ messages }] = await conversations();
+  expect(messages).toMatchObject([{ body: "Azul" }]);
+  const saved = await db.messagePhoto.findUniqueOrThrow({ where: { messageId: messages[0].id }, include: { pending: true } });
+  expect(saved).toMatchObject({ available: true, pending: null });
+  expect((await sharp(saved.jpeg!).metadata()).format).toBe("jpeg");
+  expect(await conversations(b)).toEqual([]);
 });
