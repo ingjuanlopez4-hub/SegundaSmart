@@ -615,6 +615,12 @@ Para contestar desde SegundaSmart:
 
 Según la página de precios de Meta consultada el 27 de diciembre de 2026, cada número tiene 1000 mensajes de atención gratis al mes. Después cobra los entregados y, sin forma de pago, deja de entregarlos. Confirma el precio vigente.
 
+### Del catálogo al CRM
+
+En **Catálogo → Contacto y datos de la tienda** escribe el WhatsApp público y, si quieres, horario, ubicación, entrega, pagos y apartados. Todo es visible para cualquier visitante. Cada pieza muestra **Preguntar por WhatsApp** con un mensaje que incluye su referencia y su enlace. Sin número no aparece el botón.
+
+Cuando llega ese mensaje al canal conectado, se registra al cliente con su teléfono y una oportunidad Nueva por la pieza. Una reentrega no duplica nada. No se registran piezas vendidas, apartadas o de otra tienda, ni personas cuyo teléfono no comparte el canal. Una oportunidad cerrada no se reabre. Escribir no concede permisos de contacto. Si el mensaje no nombra la pieza, elígela en la conversación con **Vincular otra pieza**.
+
 ## Resultados de clientes
 
 En /app/resultados consulta hoy, semana desde lunes, mes, mes anterior o fechas inclusivas de Hermosillo. El indicador compacto de las tres vistas suma ventas del mes vinculadas de forma explícita. Es un subconjunto del total antes de reembolsos. El desglose muestra referencia, fecha, ID, precio y margen con costo conocido. Consulta /app/reporte para movimientos y devoluciones. El cálculo de ROI en src/lib/results.ts requiere un margen incremental independiente. La pantalla no sustituye ese dato con las ventas vinculadas.

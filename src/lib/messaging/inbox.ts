@@ -1,5 +1,6 @@
 import { hasPhotoSpace } from "./photo";
 import { configuredPhotoDownload } from "./whatsapp";
+import { closed } from "../crm-input";
 import { db } from "../db";
 import { linkedCustomer, replyBlock } from ".";
 
@@ -33,7 +34,10 @@ export const historySize = 100;
 export async function getConversation(businessId: string, id: string) {
   const conversation = await db.conversation.findFirst({
     where: { businessId, id },
-    include: { channel: true, messages: { orderBy: [...newest], take: historySize + 1,
+    include: { channel: true,
+      inquiries: { where: { businessId }, orderBy: { createdAt: "desc" }, select: { opportunity: { select: { id: true, status: true,
+        product: { select: { id: true, name: true, reference: true, status: true, reservation: { select: { productId: true } } } } } } } },
+      messages: { orderBy: [...newest], take: historySize + 1,
       select: { ...shown, photo: { select: { available: true, pending: { select: { failures: true } } } } } } },
   });
   if (!conversation) return null;
@@ -45,6 +49,8 @@ export async function getConversation(businessId: string, id: string) {
     retryFailures: enabled && message.direction === "entrante" ? photo?.pending?.failures ?? null : null,
   }));
   const storageFull = history.some(m => m.retryFailures !== null) && !await hasPhotoSpace(businessId);
-  return { id, name, phone, customer, blocked, storageFull, older: messages.length > historySize,
+  const inquiries = conversation.inquiries.map(({ opportunity: { product: { reservation, ...product }, ...opportunity } }) => ({ ...opportunity, product,
+    status: closed(opportunity.status) ? opportunity.status : product.status === "SOLD" ? "Pieza vendida" : reservation ? "Pieza apartada" : opportunity.status }));
+  return { id, name, phone, inquiries, customer, blocked, storageFull, older: messages.length > historySize,
     messages: (await withDelivery(businessId, history)).reverse() };
 }

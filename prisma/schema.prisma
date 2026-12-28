@@ -9,6 +9,7 @@ datasource db {
 }
 
 model Business {
+  profile BusinessProfile?
   messagingChannels MessagingChannel[]
   customers Customer[]
   bales Bale[]
@@ -21,6 +22,19 @@ model Business {
   productRequests ProductRequest[]
   sales     Sale[]
   createdAt DateTime  @default(now())
+}
+
+/// Información que la tienda publica en su catálogo y que puede usar una respuesta.
+model BusinessProfile {
+  businessId   String   @id
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// Teléfono público normalizado. No es el identificador del canal.
+  whatsapp     String?
+  hours        String?
+  location     String?
+  delivery     String?
+  payment      String?
+  reservations String?
 }
 
 model User {
@@ -253,6 +267,7 @@ model Opportunity {
   events      ContactEvent[]
   reservationLinks ReservationLink[]
   followUp    FollowUp?
+  inquiries   Inquiry[]
 
   @@unique([businessId, productId, id])
 
@@ -339,10 +354,24 @@ model Conversation {
   lastInboundAt  DateTime?
   createdAt      DateTime  @default(now())
   messages       Message[]
+  inquiries      Inquiry[]
 
+  @@unique([businessId, id])
   @@unique([channelId, externalUserId])
   @@unique([businessId, channelId, id])
   @@index([businessId, lastInboundAt])
+}
+
+/// Oportunidad por la que se preguntó en una conversación.
+model Inquiry {
+  businessId     String
+  conversationId String
+  conversation   Conversation @relation(fields: [businessId, conversationId], references: [businessId, id], onDelete: Cascade)
+  opportunityId  String
+  opportunity    Opportunity @relation(fields: [businessId, opportunityId], references: [businessId, id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  @@id([conversationId, opportunityId])
 }
 
 model Message {

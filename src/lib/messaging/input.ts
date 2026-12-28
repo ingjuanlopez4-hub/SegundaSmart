@@ -7,6 +7,10 @@ export const replyInput = z.object({
   body: z.string().trim().min(1, "Escribe un mensaje").max(4000, "Usa hasta 4000 caracteres"),
 }).strict();
 
+export const inquiryInput = z.object({
+  businessId: z.string().cuid(), conversationId: z.string().cuid(), productId: z.string().cuid(),
+}).strict();
+
 const phoneNumberId = z.string().trim().regex(/^\d{5,30}$/, "El identificador tiene solo números")
   .refine(value => !mexicoPhone(value.replace(/^521(?=\d{10}$)/, "52")), "Escribe el identificador del número, no el teléfono");
 export const unlinkInput = z.object({ businessId: z.string().cuid(), externalId: phoneNumberId }).strict();

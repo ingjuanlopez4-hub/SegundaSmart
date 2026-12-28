@@ -24,9 +24,13 @@ CustomerInterest usa una clave de negocio, cliente y categoría normalizada. Por
 
 src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce eventos ya verificados y envía. El simulador trabaja en memoria, sin red, y se rechaza con NODE_ENV=production. El envío por `whatsapp` exige WHATSAPP_ACCESS_TOKEN y que la tienda active sus envíos. /app/mensajes consulta lo guardado y POST /api/mensajes envía la respuesta manual.
 
-MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. replyBlock concentra los motivos de bloqueo para que la pantalla y el envío apliquen la misma regla. Si el teléfono coincide con un Customer de la misma tienda lo enlaza, sin crear clientes ni permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
+MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. replyBlock concentra los motivos de bloqueo para que la pantalla y el envío apliquen la misma regla. Si el teléfono coincide con un Customer de la misma tienda lo enlaza sin conceder permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
 
 sendReply comprueba en transacción canal encendido, 24 horas desde el último mensaje entrante y ausencia de baja de Seguimiento, y registra el mensaje antes de llamar al proveedor. Un error del proveedor deja el resultado incierto. Repetir la clave nunca reenvía. Antes de responder se busca al cliente también por teléfono, para respetar la baja de quien se registró después de escribir. Cuando el teléfono actual difiere del registrado y pertenece a otra ficha de la misma tienda, replyBlock suspende las respuestas sin transferir permisos. Si el proceso se interrumpe queda pendiente y requiere conciliación.
+
+### Consultas atribuidas
+
+BusinessProfile guarda solo datos públicos de la tienda. askUrl prepara el mensaje del catálogo con referencia y enlace. storeMessage llama a captureInquiry (lib/messaging/inquiry.ts) en la misma transacción que guarda el mensaje, por lo que una reentrega no repite el registro. Se reconocen como máximo tres piezas por mensaje, por referencia o por enlace con el slug de la propia tienda. Inquiry relaciona conversación y oportunidad con claves compuestas por negocio. El evento usa la clave `mensaje:ID:PIEZA`. linkInquiry aplica las mismas reglas cuando el vendedor elige la pieza.
 
 ### Recepción de WhatsApp
 

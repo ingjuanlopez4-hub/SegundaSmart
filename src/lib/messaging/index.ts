@@ -4,6 +4,7 @@ import { db } from "../db";
 import { customerPhone } from "../customer-phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
+import { captureInquiry } from "./inquiry";
 import { recoverPhoto } from "./photo";
 import { simulatedAdapter } from "./simulated";
 import { whatsappAdapter } from "./whatsapp";
@@ -21,7 +22,8 @@ export function messagingAdapter(provider: Provider, environment: string | undef
 
 /**
  * Guarda un mensaje una sola vez por canal e identificador externo. El negocio
- * sale del canal configurado. No crea clientes ni concede permisos.
+ * sale del canal configurado. Si nombra una pieza disponible registra la consulta
+ * en el CRM. Nunca concede permisos.
  */
 export async function storeMessage(provider: Provider, input: InboundMessage, keepPhotoReference: boolean) {
   const message = inboundMessage.parse(input);
@@ -62,6 +64,7 @@ export async function storeMessage(provider: Provider, input: InboundMessage, ke
         customerId: conversation.customerId ?? customer?.id,
       } });
     }
+    await captureInquiry(tx, await tx.conversation.findUniqueOrThrow({ where: { id: conversation.id } }), saved);
     return { businessId, messageId: saved.id, status: "guardado" as const };
   });
   if (typeof result === "string") return result;

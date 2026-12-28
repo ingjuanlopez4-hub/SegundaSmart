@@ -1,5 +1,7 @@
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { listingText } from "@/lib/product-share";
+import { StoreInfo } from "@/components/StoreInfo";
+import { profileSelect } from "@/lib/business-profile";
 import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -58,7 +60,7 @@ export default async function PublicProductPage({ params }: PageParams) {
   const { slug, id } = await params;
   const business = await db.business.findUnique({
     where: { slug },
-    select: { name: true, slug: true },
+    select: { name: true, slug: true, profile: { select: profileSelect } },
   });
   if (!business) return <UnavailableCatalog />;
 
@@ -108,6 +110,7 @@ export default async function PublicProductPage({ params }: PageParams) {
                 <span>{product.defects}</span>
               </div>
             )}
+            <StoreInfo profile={business.profile} piece={{ name: product.name, reference: product.reference, url }} />
             <ShareLinks
               listing={listingText(product)}
               url={url}

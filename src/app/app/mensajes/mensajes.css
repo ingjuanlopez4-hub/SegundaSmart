@@ -13,3 +13,5 @@
 .inbox-history p { margin: 0; white-space: pre-wrap; }
 .inbox-photo { display: block; margin-bottom: .4rem; }
 .inbox-photo img { display: block; max-width: 100%; height: auto; border-radius: .5rem; }
+.inbox-pieces { padding-left: 1.1rem; margin: 0; }
+.inbox summary { cursor: pointer; color: var(--archive); font-weight: 700; padding-block: .8rem; }

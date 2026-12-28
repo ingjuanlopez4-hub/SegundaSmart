@@ -4,12 +4,17 @@ import { useRef, useState, type FormEvent } from "react";
 import { replyInput } from "@/lib/messaging/input";
 import { newRequestKey } from "@/lib/request-key";
 
+/** Cualquier recarga borra la respuesta a medio escribir. */
+export function confirmDiscard() {
+  const draft = document.querySelector<HTMLTextAreaElement>("textarea[name=body]")?.value.trim();
+  return !draft || window.confirm("¿Actualizar los mensajes? Se borrará la respuesta que estás escribiendo.");
+}
+
 /** Recarga completa: router.refresh() a veces nunca aplica la respuesta en Next 15.5. */
 export function RefreshMessages() {
   const [busy, setBusy] = useState(false);
   return <button type="button" className="button secondary" disabled={busy} onClick={() => {
-    const draft = document.querySelector<HTMLTextAreaElement>("textarea[name=body]")?.value.trim();
-    if (draft && !window.confirm("¿Actualizar los mensajes? Se borrará la respuesta que estás escribiendo.")) return;
+    if (!confirmDiscard()) return;
     setBusy(true);
     window.location.reload();
   }}>{busy ? "Actualizando…" : "Actualizar mensajes"}</button>;

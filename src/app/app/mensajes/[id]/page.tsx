@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { getConversation, historySize } from "@/lib/messaging/inbox";
 import { messageDate, messageText, statusLabel } from "../labels";
+import { InquiryForm } from "./InquiryForm";
 import { MessagePhoto } from "./MessagePhoto";
 import { RefreshMessages, ReplyForm } from "./ReplyForm";
 import "../mensajes.css";
@@ -13,7 +15,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const { businessId } = await requireUser();
   const conversation = await getConversation(businessId, (await params).id);
   if (!conversation) notFound();
-  const { id, customer, name, phone, blocked, messages, older } = conversation;
+  const { id, customer, name, phone, blocked, messages, older, inquiries } = conversation;
+  const products = await db.product.findMany({ where: { businessId, status: "AVAILABLE", reservation: null, id: { notIn: inquiries.map(i => i.product.id) } },
+    select: { id: true, name: true, reference: true }, orderBy: { name: "asc" } });
   const unconfirmed = messages.some(m => m.direction === "saliente" && ["pendiente", "incierto"].includes(m.status));
   const title = customer?.name ?? name ?? phone ?? "Sin nombre";
   return <main id="contenido" className="page page-content stack inbox">
@@ -22,6 +26,13 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
         ? <Link href={"/app/clientes?q=" + encodeURIComponent(customer.phone)}>Ver en Clientes</Link>
         : <>Sin registro. <Link href="/app/clientes">Registrar consulta</Link></>}</p>
       <RefreshMessages /></header>
+    <section className="panel stack" aria-labelledby="consultadas"><h2 id="consultadas">Piezas consultadas</h2>
+      {inquiries.length ? <ul className="inbox-pieces">{inquiries.map(i => <li key={i.id}>
+        <a href={"/app/clientes#contacto-" + i.id}>{i.product.name}</a> <small className="muted">{i.product.reference} · {i.status}</small></li>)}</ul>
+        : <p className="muted">Ningún mensaje nombra una pieza de tu catálogo.</p>}
+      {products.length > 0 && (customer || phone) && <details><summary>Vincular otra pieza</summary>
+        <InquiryForm businessId={businessId} conversationId={id} products={products} /></details>}
+    </section>
     {older && <p className="muted">Se muestran los {historySize} mensajes más recientes.</p>}
     <ol className="inbox-history" aria-label={"Mensajes con " + title}>{messages.map(message => {
       const own = message.direction === "saliente";
