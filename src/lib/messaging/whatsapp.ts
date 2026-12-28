@@ -1,3 +1,4 @@
+import { downloadWhatsAppPhoto } from "./whatsapp-photo";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { deliveryUpdate, identityChange, inboundMessage, type ChannelEvents, type MessagingAdapter, type SendResult } from "./adapter";
@@ -97,6 +98,7 @@ const reasons: [number[], string][] = [
 export function whatsappAdapter(token: string): MessagingAdapter {
   return {
     parse: parseWhatsApp,
+    downloadPhoto: (channel, id) => downloadWhatsAppPhoto(token, channel, id),
     async send({ channelExternalId, externalUserId, body, requestKey }): Promise<SendResult> {
       // El ID de persona lleva país y punto. Sin él la conversación se identificó por teléfono.
       const recipient = externalUserId.includes(".") ? { recipient: externalUserId } : { to: "+" + externalUserId.replace(/\D/g, "") };

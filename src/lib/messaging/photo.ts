@@ -1,12 +1,12 @@
 import type { Provider } from "./index";
 import { db } from "../db";
 import sharp from "sharp";
-import type { MessagingAdapter } from "./adapter";
+import { maxPhotoBytes, type MessagingAdapter } from "./adapter";
 
 /** Únicamente se conserva una copia reducida sin metadatos. */
 async function preparePhoto(bytes: Uint8Array) {
   try {
-    if (!bytes.length || bytes.length > 5 * 1024 * 1024) return null;
+    if (!bytes.length || bytes.length > maxPhotoBytes) return null;
     const image = sharp(bytes, { limitInputPixels: 25_000_000, failOn: "warning" });
     const { format, pages } = await image.metadata();
     if ((format !== "jpeg" && format !== "png") || (pages ?? 1) > 1) return null;
@@ -37,7 +37,7 @@ export async function recoverPhoto(businessId: string, messageId: string, provid
   if (!pending) return false;
 
   const where = { messageId, claim };
-  let bytes: Uint8Array;
+  let bytes: Uint8Array | null;
   try {
     bytes = await download(message.conversation.channel.externalId, pending.mediaId);
   } catch {
@@ -49,7 +49,7 @@ export async function recoverPhoto(businessId: string, messageId: string, provid
     return false;
   }
 
-  const jpeg = await preparePhoto(bytes);
+  const jpeg = bytes && await preparePhoto(bytes);
   if (!jpeg) {
     await db.pendingPhoto.deleteMany({ where });
     return false;

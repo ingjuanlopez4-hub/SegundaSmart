@@ -49,7 +49,7 @@ export async function receiveMessage(provider: Provider, input: InboundMessage, 
     const sentAt = new Date(Math.min(message.sentAt.getTime(), Date.now()));
     const saved = await tx.message.create({ data: { ...key, businessId, conversationId: conversation.id,
       photo: message.photoId ? { create: {
-        pending: provider === "simulado" ? { create: { mediaId: message.photoId } } : undefined,
+        pending: provider === "simulado" || downloadPhoto ? { create: { mediaId: message.photoId } } : undefined,
       } } : undefined,
       direction: "entrante", status: "recibido", body, sentAt } });
     // Los eventos pueden llegar en desorden: solo el más reciente actualiza el contacto.
