@@ -1,6 +1,7 @@
 import { requireApiUser } from "@/lib/auth";
 import { aiSchema } from "@/lib/validation";
 import { apiError, handleApiError } from "@/lib/http";
+import { askOpenAi } from "@/lib/openai";
 
 type Suggestion = {
   description: string;
@@ -43,28 +44,21 @@ function localSuggestion(input: Input): Suggestion | DescriptionOnly {
   return withRange({ description: localDescription(input), suggestedPrice: (cents / 100).toFixed(2), source: "local" }, input.condition);
 }
 
-async function aiSuggestion(input: Input): Promise<Suggestion | DescriptionOnly | null> {
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return null;
-  try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST", signal: AbortSignal.timeout(8000),
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL || "gpt-4o-mini", response_format: { type: "json_object" }, temperature: 0.4, messages: [
-        { role: "system", content: input.cost === undefined
-          ? "Redactas fichas de artículos usados en México. Devuelve JSON estricto con description (español, honesta, máximo 500 caracteres, no inventes atributos)."
-          : "Eres valuador de artículos usados en México. Devuelve JSON estricto con description (español, honesta, máximo 500 caracteres, no inventes atributos) y suggestedPrice (número MXN)." },
-        { role: "user", content: JSON.stringify(input.cost === undefined ? { name: input.name, category: input.category, condition: input.condition } : { ...input, cost: input.cost / 100 }) },
-      ] }),
-    });
-    if (!response.ok) return null;
-    const payload = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
-    const parsed = JSON.parse(payload.choices?.[0]?.message?.content ?? "{}") as { description?: unknown; suggestedPrice?: unknown };
-    const descriptionOk = typeof parsed.description === "string" && parsed.description.trim().length >= 10 && parsed.description.trim().length <= 1200;
-    if (input.cost === undefined) return descriptionOk ? { description: (parsed.description as string).trim(), source: "ai" } : null;
-    if (typeof parsed.description !== "string" || !descriptionOk || typeof parsed.suggestedPrice !== "number" || !Number.isFinite(parsed.suggestedPrice) || parsed.suggestedPrice <= 0 || parsed.suggestedPrice > maxPriceCents / 100 || Math.round(parsed.suggestedPrice * 100) < 1) return null;
-    return withRange({ description: parsed.description.trim(), suggestedPrice: parsed.suggestedPrice.toFixed(2), source: "ai" }, input.condition);
-  } catch { return null; }
+async function aiSuggestion(businessId: string, input: Input): Promise<Suggestion | DescriptionOnly | null> {
+  const { name, category, condition, cost } = input;
+  return askOpenAi<Suggestion | DescriptionOnly>(businessId, { temperature: 0.4,
+    system: cost === undefined
+      ? "Redactas fichas de artículos usados en México. Devuelve JSON estricto con description (español, honesta, máximo 500 caracteres, no inventes atributos)."
+      : "Eres valuador de artículos usados en México. Devuelve JSON estricto con description (español, honesta, máximo 500 caracteres, no inventes atributos) y suggestedPrice (número MXN).",
+    user: JSON.stringify(cost === undefined ? { name, category, condition } : { ...input, cost: cost / 100 }),
+  }, content => {
+    const parsed = JSON.parse(content) as { description?: unknown; suggestedPrice?: unknown };
+    const description = typeof parsed.description === "string" ? parsed.description.trim() : "", price = parsed.suggestedPrice;
+    if (description.length < 10 || description.length > 1200) return null;
+    if (cost === undefined) return { description, source: "ai" };
+    if (typeof price !== "number" || !Number.isFinite(price) || price > maxPriceCents / 100 || Math.round(price * 100) < 1) return null;
+    return withRange({ description, suggestedPrice: price.toFixed(2), source: "ai" }, condition);
+  });
 }
 
 export async function POST(request: Request) {
@@ -72,6 +66,6 @@ export async function POST(request: Request) {
   if (!user) return apiError("Inicia sesión para continuar", 401);
   try {
     const input = aiSchema.parse(await request.json());
-    return Response.json((await aiSuggestion(input)) ?? localSuggestion(input));
+    return Response.json((await aiSuggestion(user.businessId, input)) ?? localSuggestion(input));
   } catch (error) { return handleApiError(error); }
 }

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { canSend, getWhatsAppChannel, whatsappReady } from "@/lib/messaging/channel";
 import { messageDate } from "../labels";
-import { aiReady, assistantStatus } from "@/lib/messaging/reader";
+import { assistantStatus } from "@/lib/messaging/reader";
+import { aiReady } from "@/lib/openai";
 import { db } from "@/lib/db";
 import { runnerSecret } from "@/lib/messaging/reminders";
 import { AssistantSwitch, LinkForm, ReminderSwitch, SendingSwitch, UnlinkButton } from "./ChannelForm";
@@ -32,7 +33,7 @@ export default async function ChannelPage() {
       <p>{!assistant.readsMessages ? "Desactivado. Las sugerencias usan reglas del servidor y ningún mensaje sale de SegundaSmart."
         : aiReady() ? "Activado. La IA identifica de qué trata el mensaje. El precio, la disponibilidad y el texto los pone SegundaSmart."
         : "Activado, pero el servidor no tiene IA configurada. Se usan las reglas locales."}</p>
-      {assistant.calls > 0 && <p className="muted">Este mes: {assistant.calls} {assistant.calls === 1 ? "consulta" : "consultas"}, {assistant.failures} con falla, {assistant.tokens} tokens, {(assistant.averageMs / 1000).toFixed(1)} s en promedio. Límite diario: {assistant.limit}.</p>}
+      {assistant.calls > 0 && <p className="muted">Este mes: {assistant.calls} {assistant.calls === 1 ? "consulta" : "consultas"}, {assistant.failures} con falla, {assistant.tokens} tokens, {(assistant.averageMs / 1000).toFixed(1)} s en promedio. Incluye altas y publicaciones. Límite diario: {assistant.limit}.</p>}
       <AssistantSwitch key={String(assistant.readsMessages)} businessId={businessId} enabled={assistant.readsMessages} />
     </section>}
     {channel && (runnerSecret() || automation?.reminders) && <section className="panel stack">

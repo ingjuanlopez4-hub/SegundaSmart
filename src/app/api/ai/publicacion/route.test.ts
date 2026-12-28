@@ -4,7 +4,8 @@ import { channels, template } from "@/lib/publication";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), find: vi.fn(), provider: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireApiUser: mocks.user }));
-vi.mock("@/lib/db", () => ({ db: { product: { findFirst: mocks.find } } }));
+const calls = vi.hoisted(() => ({ aiCall: { create: async () => ({ id: "llamada" }), count: async () => 1, update: async () => null } }));
+vi.mock("@/lib/db", () => ({ db: { product: { findFirst: mocks.find }, $transaction: (run: (tx: unknown) => unknown) => run(calls), aiCall: calls.aiCall } }));
 
 const productId = "c123456789012345678901234";
 const product = { name: "Chamarra", description: "Mezclilla talla M", category: "Ropa", condition: "Con detalles", defects: "Botón flojo" };

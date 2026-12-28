@@ -119,6 +119,16 @@ model BusinessOwnership {
   @@index([businessId])
 }
 
+/// Intentos de acceso y registro por ventana de 15 minutos. La clave es un resumen, sin correo ni dirección.
+model Attempt {
+  key       String   @id
+  count     Int      @default(1)
+  /// Milisegundos UTC: se compara dentro de la misma sentencia que cuenta.
+  expiresAt BigInt
+
+  @@index([expiresAt])
+}
+
 model Session {
   id        String   @id @default(cuid())
   tokenHash String   @unique

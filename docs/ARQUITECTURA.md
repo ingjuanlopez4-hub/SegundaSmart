@@ -40,7 +40,7 @@ lib/messaging/assistant.ts es puro: readTopics y searchWords interpretan, compos
 
 `src/lib/messaging/reader.ts`. Está apagada hasta que la tienda la activa en Mensajes, Número. Requiere `OPENAI_API_KEY`. Se envían el texto por responder, sin teléfonos, correos ni enlaces, y las categorías publicadas. No se envían el nombre registrado, los costos ni los precios. Si el cliente escribe su nombre o domicilio dentro del mensaje, ese texto sí sale.
 
-La lectura del modelo se suma a la de las reglas y nunca quita un aviso. Si el proveedor falla o tarda más de 8 segundos quedan las reglas. `AiCall` guarda modelo, resultado, tokens y duración, sin el texto. La fila se crea antes de llamar para que `AI_DAILY_LIMIT` se respete con solicitudes simultáneas. Las rutas de publicación y sugerencia de altas todavía no se miden ahí.
+La lectura del modelo se suma a la de las reglas y nunca quita un aviso. Si el proveedor falla o tarda más de 8 segundos quedan las reglas. `AiCall` guarda modelo, resultado, tokens y duración, sin el texto. La fila se crea antes de llamar para que `AI_DAILY_LIMIT` se respete con solicitudes simultáneas. `src/lib/openai.ts` es la única salida hacia el proveedor: altas y publicaciones comparten el límite y la medición.
 
 ### Ventas asistidas
 
@@ -77,6 +77,10 @@ sendingEnabled se cambia en /app/mensajes/canal, nace apagado y se puede apagar 
 En Next 15.5 la respuesta de router.refresh() a veces queda lista sin mostrarse hasta que otro render alcanza esa zona. El parche 15.5.31 no lo corrige. Tras una acción del usuario usa window.location.assign o reload. En segundo plano sigue el patrón de SaleSync: renderedAt indica si llegaron datos nuevos, un render cada medio segundo los aplica y a los cinco segundos se ofrece recargar. router.push seguido de refresh se conserva en acceso, salida y alta o edición de piezas, donde no se observó el fallo.
 
 La misma suspensión afectaba a los enlaces. La respuesta llegaba y React dejaba la navegación pendiente sin nada que la retomara. NavigationWake, en el layout raíz, provoca una actualización como transición cada 400 ms durante los 15 segundos siguientes a un toque, envío o cambio de historial. No recarga ni repite solicitudes. Al actualizar Next, quítalo y mide de nuevo antes de conservarlo.
+
+## Límite de intentos
+
+`src/lib/attempts.ts` cuenta por ventana de 15 minutos con una sola sentencia SQL. El acceso admite 10 intentos por correo y conexión, 100 por conexión y 60 por correo. El límite por correo y conexión se revisa primero, así una sola conexión no bloquea la cuenta para su dueño. El registro admite 20 por conexión. La dirección sale de `x-forwarded-for`, que en Vercel escribe la plataforma. En otro servidor el proxy debe fijarla. La tabla guarda resúmenes, no correos ni direcciones.
 
 ## Límites previstos
 

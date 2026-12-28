@@ -3,6 +3,8 @@ import { productSchema } from "@/lib/validation";
 
 const mocks = vi.hoisted(() => ({ requireApiUser: vi.fn(), fetch: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireApiUser: mocks.requireApiUser }));
+const calls = vi.hoisted(() => ({ aiCall: { create: async () => ({ id: "llamada" }), count: async () => 1, update: async () => null } }));
+vi.mock("@/lib/db", () => ({ db: { $transaction: (run: (tx: unknown) => unknown) => run(calls), aiCall: calls.aiCall } }));
 
 import { POST } from "./route";
 

@@ -2,7 +2,7 @@ import { requireApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { apiError, handleApiError } from "@/lib/http";
 import { assistantInput } from "@/lib/messaging/input";
-import { aiReady } from "@/lib/messaging/reader";
+import { aiReady } from "@/lib/openai";
 
 /** Activar requiere proveedor configurado. Desactivar siempre se puede. */
 export async function PATCH(request: Request) {

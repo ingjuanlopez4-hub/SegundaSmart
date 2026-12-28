@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { receiveMessage } from "@/lib/messaging";
-import { assistantStatus, dailyLimit, redact } from "@/lib/messaging/reader";
+import { assistantStatus, redact } from "@/lib/messaging/reader";
+import { dailyLimit } from "@/lib/openai";
 import { POST } from "../borrador/route";
 import { PATCH } from "./route";
 

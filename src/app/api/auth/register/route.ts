@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { allowAttempt, clientIp } from "@/lib/attempts";
 import { db } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 import { handleApiError, apiError } from "@/lib/http";
@@ -8,6 +9,8 @@ import { businessSlug } from "@/lib/business";
 export async function POST(request: Request) {
   try {
     const input = registerSchema.parse(await request.json());
+    const ip = clientIp(request);
+    if (ip && !await allowAttempt([{ key: ["registro", ip], max: 20 }])) return apiError("Demasiados registros desde esta conexión. Espera 15 minutos.", 429);
     const passwordHash = await hashPassword(input.password);
     const user = await db.$transaction(async (tx) => {
       const business = await tx.business.create({ data: { name: input.businessName, slug: businessSlug(input.businessName) } });
