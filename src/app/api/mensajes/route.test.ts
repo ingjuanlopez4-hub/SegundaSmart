@@ -1,3 +1,4 @@
+import { recoverPhoto } from "@/lib/messaging/photo";
 import sharp from "sharp";
 import { simulatedAdapter } from "@/lib/messaging/simulated";
 import { processEvents } from "@/lib/messaging/events";
@@ -118,4 +119,59 @@ it("conserva el historial y la descripción si falla la descarga o el archivo es
   expect(history).toHaveLength(3);
   for (const m of history.filter(m => m.photo)) expect(m).toMatchObject({ body: "Talla M", photo: { available: false } });
   expect(history.filter(m => m.photo)).toHaveLength(2);
+});
+
+it("recupera una foto tras una caída con dos reentregas y conserva la referencia original", async () => {
+  const png = await sharp({ create: { width: 20, height: 10, channels: 3, background: "blue" } }).png().toBuffer();
+  const download = vi.fn(async () => png).mockRejectedValueOnce(new Error("sin conexión"));
+  const adapter = simulatedAdapter(undefined, download);
+  const event = { channelExternalId: channel, externalId: "pendiente", externalUserId: "persona",
+    phone: null, name: null, body: "Azul", sentAt: new Date(), photoId: "privada" };
+  const deliver = (photoId: string) => processEvents("simulado", adapter.parse({ messages: [{ ...event, photoId }] }), adapter.downloadPhoto);
+  await deliver("privada");
+  const history = async () => (await getConversation(a, conversationId))!.messages.filter(m => m.photo);
+  expect((await history())[0].photo).toEqual({ available: false });
+  await Promise.all([deliver("otra"), deliver("otra")]);
+  await deliver("otra");
+  expect(download).toHaveBeenCalledTimes(2);
+  expect(download).toHaveBeenLastCalledWith(channel, "privada");
+  expect(await history()).toMatchObject([{ body: "Azul", photo: { available: true } }]);
+});
+
+it("solo la tienda original puede retomar una descarga interrumpida y una respuesta tardía no sobrescribe la foto", async () => {
+  await receive({ photoId: "privada", externalId: "sin-descarga" });
+  const { id: messageId } = await db.message.findFirstOrThrow({ where: { businessId: a, externalId: "sin-descarga" } });
+  const where = { messageId };
+  const image = (width: number) => sharp({ create: { width, height: 10, channels: 3, background: "red" } }).png().toBuffer();
+  const download = vi.fn(async () => image(30));
+  expect(await recoverPhoto(b, messageId, "simulado", download)).toBe(false);
+  expect(await recoverPhoto(a, messageId, "whatsapp", download)).toBe(false);
+  const first = await recoverPhoto(a, messageId, "simulado", async () => {
+    expect(await recoverPhoto(a, messageId, "simulado", download)).toBe(false);
+    expect(download).not.toHaveBeenCalled();
+    await db.pendingPhoto.update({ where, data: { expiresAt: new Date(0) } });
+    expect(await recoverPhoto(a, messageId, "simulado", download)).toBe(true);
+    return image(10);
+  });
+  expect(first).toBe(false);
+  expect(download).toHaveBeenCalledExactlyOnceWith(channel, "privada");
+  expect(await db.pendingPhoto.findUnique({ where })).toBeNull();
+  const photo = await db.messagePhoto.findUniqueOrThrow({ where });
+  expect((await sharp(photo.jpeg!).metadata()).width).toBe(30);
+});
+
+it("descarta referencias de archivos inválidos y deja de descargar tras tres fallos del proveedor", async () => {
+  const download = vi.fn(async (_channel: string, id: string) => {
+    if (id === "inválido") return Buffer.from("<svg/>");
+    throw new Error("sin conexión");
+  });
+  for (const photoId of ["inválido", "caída"]) {
+    const event = { channelExternalId: channel, externalId: photoId, externalUserId: "persona",
+      phone: null, name: null, body: "Azul", sentAt: new Date(), photoId };
+    for (let i = 0; i < 5; i++) await receiveMessage("simulado", event, download);
+    expect(download.mock.calls.filter(([, id]) => id === photoId)).toHaveLength(photoId === "inválido" ? 1 : 3);
+  }
+  expect(await db.pendingPhoto.count({ where: { photo: { message: { businessId: a } } } })).toBe(0);
+  const rows = (await getConversation(a, conversationId))!.messages.filter(m => m.photo);
+  expect(rows.map(m => [m.body, m.photo?.available])).toEqual([["Azul", false], ["Azul", false]]);
 });

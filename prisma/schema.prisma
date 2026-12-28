@@ -381,8 +381,19 @@ model DeliveryStatus {
 
 /// La tienda se determina por el mensaje. El historial consulta solo available.
 model MessagePhoto {
+  pending   PendingPhoto?
   messageId String  @id
   message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
   available Boolean @default(false)
   jpeg      Bytes?
+}
+
+/// Referencia privada hasta guardar el JPEG. Una descarga interrumpida se puede reclamar al vencer.
+model PendingPhoto {
+  messageId String       @id
+  photo     MessagePhoto @relation(fields: [messageId], references: [messageId], onDelete: Cascade)
+  mediaId   String
+  failures  Int          @default(0)
+  claim     String?
+  expiresAt DateTime?
 }

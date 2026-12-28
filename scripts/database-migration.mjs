@@ -73,7 +73,7 @@ export async function migrateWithClient(client) {
   const initial = await readFile(new URL("../prisma/migrations/20260730000000_init/migration.sql", import.meta.url), "utf8");
   const upgrade = await readFile(new URL("../prisma/migrations/20260730010000_product_reference_defects/migration.sql", import.meta.url), "utf8");
   const ownership = await readFile(new URL("../prisma/migrations/20261022000000_business_ownership/migration.sql", import.meta.url), "utf8");
-  const additions = (await Promise.all(["20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements", "20261216000000_product_requests", "20261227000000_crm", "20261227010000_consent", "20261227020000_reservation_link", "20261227030000_follow_up", "20261227040000_customer_interest", "20261227050000_messaging", "20261227060000_delivery_status", "20261228000000_message_photo"]
+  const additions = (await Promise.all(["20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements", "20261216000000_product_requests", "20261227000000_crm", "20261227010000_consent", "20261227020000_reservation_link", "20261227030000_follow_up", "20261227040000_customer_interest", "20261227050000_messaging", "20261227060000_delivery_status", "20261228000000_message_photo", "20261228010000_pending_photo"]
     .map(name => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8")))).join("\n");
   const oldTables = definitions(initial, "table");
   const tables = new Map(oldTables);
@@ -165,12 +165,12 @@ export async function migrateWithClient(client) {
 // missing objects to known versions, using a single SQLite write transaction.
 export async function ensureReservations(client) {
   const migration = (name) => readFile(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8");
-  const [initial, upgrade, ownership, reservations, bales, payments, requests, crm, consent, links, followUps, interests, messaging, delivery, photos] = await Promise.all([
+  const [initial, upgrade, ownership, reservations, bales, payments, requests, crm, consent, links, followUps, interests, messaging, delivery, photos, pendingPhotos] = await Promise.all([
     "20260730000000_init", "20260730010000_product_reference_defects",
     "20261022000000_business_ownership", "20261213000000_reservations", "20261213010000_bales", "20261213020000_sale_movements",
     "20261216000000_product_requests", "20261227000000_crm", "20261227010000_consent", "20261227020000_reservation_link",
     "20261227030000_follow_up", "20261227040000_customer_interest",
-    "20261227050000_messaging", "20261227060000_delivery_status", "20261228000000_message_photo",
+    "20261227050000_messaging", "20261227060000_delivery_status", "20261228000000_message_photo", "20261228010000_pending_photo",
   ].map(migration));
   const original = definitions(initial, "table").get("Product");
   const upgraded = definitions(upgrade, "table").get("new_Product").replace('"new_Product"', '"Product"');
@@ -191,6 +191,7 @@ export async function ensureReservations(client) {
     ...definitions(messaging, "table"), ...definitions(messaging, "index"),
     ...definitions(delivery, "table"),
     ...definitions(photos, "table"),
+    ...definitions(pendingPhotos, "table"),
     ...[...definitions(upgrade, "index")].filter(([name]) => name === "Product_businessId_reference_key"),
   ]);
   const tx = await client.transaction("write");
