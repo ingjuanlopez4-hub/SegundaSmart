@@ -1,3 +1,93 @@
+# SegundaSmart AI Partner — Project State
+
+## Última actualización
+
+28 de diciembre de 2026. Rama `claude/cool-planck-quf8to`, sin fusionar ni desplegar.
+
+## Iteración actual
+
+10 completadas. Detalle en [docs/LOOP_LOG.md](docs/LOOP_LOG.md).
+
+## Fase activa
+
+P1 cerrada en local. P2 iniciada.
+
+## Objetivo actual
+
+Dejar el recorrido de consulta, respuesta, recordatorio, venta y resultado listo para probarse con un canal autorizado.
+
+## Estado general
+
+| Nivel de evidencia | Qué abarca |
+|---|---|
+| Probado en local | Todo lo de «Tareas completadas», con SQLite y datos sintéticos |
+| Probado con simuladores | WhatsApp y OpenAI, con HTTP simulado |
+| Validado con servicios reales | Nada de esta rama |
+| En producción | Nada de esta rama |
+
+## Última tarea verificada
+
+COB-001, REA-001 y WA-002.
+
+## Tareas completadas
+
+| ID | Estado | Resultado |
+|---|---|---|
+| WA-001, CRM-001 | VERIFIED | Un mensaje del catálogo registra cliente y oportunidad |
+| AI-001 | VERIFIED | Respuesta sugerida, editable y recomprobada al enviar |
+| ROI-001 | VERIFIED | Ventas asistidas con margen y origen |
+| WA-003, UI-001 | VERIFIED | Bajas escritas y «Por responder» |
+| AI-002, AI-003 | VERIFIED | IA opcional por tienda, con límite y medición comunes |
+| SEC-001, SEC-006 | VERIFIED | Dependencias corregidas y límite de intentos de acceso |
+| AUT-001, WA-004 | VERIFIED | Recordatorio automático y orden de recepción |
+| COB-001, REA-001 | VERIFIED | «Por cobrar» y «Tienes lo que buscan» |
+| WA-002 | VERIFIED | Caducidad configurable de referencias de fotos |
+
+## Tareas en progreso
+
+Ninguna.
+
+## Tareas pendientes
+
+| ID | Prioridad | Estado | Tarea |
+|---|---|---|---|
+| ROI-002 | P2 | TODO | Capturar mensualidad, mensajería e infraestructura por tienda y mostrar el costo junto al margen asistido |
+| AUT-002 | P2 | TODO | Plazos y horario de recordatorios por tienda |
+| RES-001 | P2 | TODO | Vencimiento acordado de apartados. Requiere definir la regla con el propietario |
+| SEC-002 a SEC-005 | P2 | TODO | Versiones mayores de vitest, zod, @vercel/blob y Next |
+| DEMO-001 | P4 | TODO | Demo con asistente, recordatorios y volumen de la hoja de ruta |
+| LAND-001 | P4 | TODO | Página comercial con calculadora |
+
+## Tareas bloqueadas
+
+BLK-001 a BLK-007 en [docs/BLOCKERS.md](docs/BLOCKERS.md).
+
+## Pruebas ejecutadas
+
+Lint, tipos y compilación correctos. 532 pruebas en 54 archivos. Ocho recorridos en Chromium a 360 y 390 px con 141 comprobaciones, contra `next start`. Los recorridos son guiones temporales de la sesión y no están en el repositorio.
+
+## Errores pendientes
+
+- Si el canal no comparte el teléfono, una baja escrita no se puede asociar a una ficha.
+- Quien pidió la baja y vuelve a preguntar no aparece en «Por responder» ni se le puede contestar hasta registrar un permiso nuevo.
+- `npm audit` conserva avisos que exigen versiones mayores.
+
+## Decisiones técnicas
+
+[docs/DECISIONES.md](docs/DECISIONES.md), puntos 6 a 10.
+
+## Archivos modificados
+
+`git diff --stat origin/main`. Seis migraciones nuevas, de `20261228020000` a `20261228070000`, todas aditivas. Al compilar, `scripts/deploy-reservations.mjs` aplica las que falten en la base configurada. Respaldar antes de fusionar.
+
+## Próxima tarea ejecutable
+
+ROI-002.
+
+## Criterios de aceptación pendientes
+
+Costos en centavos validados en ambos lados y aislados por tienda. Resultados muestra margen asistido, costo y la leyenda de que no prueba causalidad. Sin costos registrados la cifra queda «no calculable».
+
 # Registro de avance
 
 ### 22 de diciembre de 2026 · Fase 0

@@ -13,4 +13,6 @@
 - El acceso se detiene por 15 minutos tras 10 intentos fallidos desde la misma conexión.
 - Las consultas a la IA de altas, publicaciones y mensajes comparten un límite diario por tienda.
 - Next, sharp y otras dependencias quedaron con sus correcciones de seguridad.
+- El Resumen muestra **Por cobrar**, con los apartados que llevan más días sin abonos, y **Tienes lo que buscan**, para clientes que aceptaron avisos.
+- El servidor puede retirar referencias de fotos sin descargar después de un plazo configurado.
 - El Resumen muestra **Por responder** con el tiempo que queda para contestar por WhatsApp.

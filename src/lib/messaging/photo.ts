@@ -32,6 +32,19 @@ async function preparePhoto(bytes: Uint8Array) {
   }
 }
 
+/**
+ * Retira las referencias más antiguas que el plazo configurado. Sin plazo se
+ * conservan todas. No borra mensajes ni fotos, ni una descarga en curso.
+ */
+export async function dropOldReferences(now = new Date(), days = process.env.MESSAGE_PHOTO_REFERENCE_DAYS) {
+  if (!days || !/^[1-9]\d{0,3}$/.test(days)) return 0;
+  const { count } = await db.pendingPhoto.deleteMany({ where: {
+    photo: { message: { createdAt: { lte: new Date(now.getTime() - Number(days) * 86_400_000) } } },
+    OR: [{ expiresAt: null }, { expiresAt: { lte: now } }],
+  } });
+  return count;
+}
+
 /** La referencia y el canal se obtienen del mensaje original, nunca de la reentrega. */
 export async function recoverPhoto(businessId: string, messageId: string, provider: Provider,
   download: NonNullable<MessagingAdapter["downloadPhoto"]>, { startBefore = Infinity, failures }: { startBefore?: number; failures?: number } = {}) {
@@ -41,6 +54,7 @@ export async function recoverPhoto(businessId: string, messageId: string, provid
   });
   if (!message) return false;
 
+  await dropOldReferences();
   const claim = crypto.randomUUID();
   const now = new Date();
   const [pending] = await db.pendingPhoto.updateManyAndReturn({

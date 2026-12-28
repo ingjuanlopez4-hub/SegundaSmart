@@ -1,4 +1,4 @@
-import { recoverPhoto } from "@/lib/messaging/photo";
+import { dropOldReferences, recoverPhoto } from "@/lib/messaging/photo";
 import sharp from "sharp";
 import { simulatedAdapter } from "@/lib/messaging/simulated";
 import { processEvents } from "@/lib/messaging/events";
@@ -285,4 +285,24 @@ it("una cuota agotada o inválida conserva la referencia y no consume un intento
   expect(http).not.toHaveBeenCalled();
   expect(await db.pendingPhoto.findUnique({ where: { messageId: id } }))
     .toMatchObject({ failures: 1, claim: null, expiresAt: null, mediaId: "123456789" });
+});
+
+it("caduca referencias de fotos solo con un plazo configurado y sin tocar mensajes ni descargas en curso", async () => {
+  const now = new Date(), day = 86_400_000, old = new Date(now.getTime() - 7 * day);
+  const other = crypto.randomUUID();
+  await db.messagingChannel.create({ data: { businessId: b, provider: "simulado", externalId: other } });
+  const add = async (channelExternalId: string, id: string, createdAt: Date) => {
+    await receiveMessage("simulado", { channelExternalId, externalId: id, externalUserId: "persona", phone: null, name: null, body: id, sentAt: now, photoId: id }, async () => { throw Error(); });
+    const { id: messageId } = await db.message.findFirstOrThrow({ where: { body: id } });
+    await db.message.update({ where: { id: messageId }, data: { createdAt } });
+    return messageId;
+  };
+  const expired = await add(other, "ajena-vencida", old), busy = await add(other, "ajena-en-curso", old), recent = await add(other, "ajena-reciente", new Date(old.getTime() + 1));
+  await db.pendingPhoto.update({ where: { messageId: busy }, data: { claim: "otra", expiresAt: new Date(now.getTime() + 1) } });
+  for (const invalid of [undefined, "", "0", "-7", "1.5", "siete"]) expect(await dropOldReferences(now, invalid)).toBe(0);
+  await dropOldReferences(now, "7");
+  const left = (await db.pendingPhoto.findMany({ where: { messageId: { in: [expired, busy, recent] } } })).map(p => p.messageId);
+  expect(left.sort()).toEqual([busy, recent].sort());
+  expect(await db.messagePhoto.count({ where: { messageId: { in: [expired, busy, recent] } } })).toBe(3);
+  expect(await db.message.findUnique({ where: { id: expired } })).toMatchObject({ body: "ajena-vencida" });
 });

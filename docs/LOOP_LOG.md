@@ -11,3 +11,12 @@
 | 7 | AUT-001 y WA-004 | Recordatorio automático con cola persistente. Tres procesos simultáneos envían uno solo. Ocho cambios de estado lo detienen. El recorrido móvil descubrió que un mensaje recibido en el mismo segundo de la respuesta se daba por contestado. Corregido con prueba. |
 | 8 | SEC-006 | El acceso aceptaba intentos ilimitados de contraseña. Una ráfaga de 40 contra el servidor deja 9 comprobaciones y 31 rechazos en 0.2 s. El primer diseño con transacciones bloqueaba SQLite y se reemplazó. |
 | 9 | AI-003 | Altas y publicaciones podían consumir la clave de OpenAI sin límite. Ahora hay una sola salida con límite y medición por tienda. |
+| 10 | COB-001, REA-001 y WA-002 | Por cobrar y coincidencias en el Resumen, y caducidad configurable de referencias de fotos. El recorrido móvil descubrió un enlace a una ficha inexistente y se corrigió. |
+
+## Revisión crítica tras la iteración 5
+
+- **Vulnerabilidades.** Dependencias con fallas conocidas, acceso sin límite de intentos y dos rutas de IA sin límite de gasto. Corregidas en 6, 8 y 9. Quedan SEC-002 a SEC-005 en BLOCKERS.md.
+- **Lógica duplicada.** Tres clientes de OpenAI casi iguales se unieron en `src/lib/openai.ts`.
+- **Botones muertos y componentes sueltos.** Ningún componente sin uso ni enlace vacío.
+- **Datos simulados fuera de la demo.** El canal simulado se rechaza en producción.
+- **Falta para el piloto.** Todo se probó con datos sintéticos. Nada se ha validado con un número real de WhatsApp, un Android físico, Turso o la API de OpenAI.

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { getSalesMetrics } from "@/lib/sale-history";
 import { PendingReplies } from "@/components/PendingReplies";
+import { ToCollect, Wanted } from "@/components/Opportunities";
 import { AgendaSummary } from "@/components/AgendaSummary";
 import { todayRange, todaySales } from "@/lib/monthly-report";
 import { AmountsToggle } from "@/components/AmountsToggle";
@@ -49,6 +50,8 @@ export default async function DashboardPage() {
     </section>
     <PendingReplies businessId={user.businessId} />
     <AgendaSummary businessId={user.businessId} />
+    <ToCollect businessId={user.businessId} />
+    <Wanted businessId={user.businessId} />
     <section className="ledger" aria-label="Estado del negocio · totales acumulados">
       <div><span>Piezas disponibles</span><strong>{available}</strong><Link href="/app/inventario?estado=disponibles">Ver inventario <span aria-hidden="true">↗</span></Link></div>
       <div><span>Piezas vendidas</span><strong>{sold}</strong><Link href="/app/inventario?estado=vendidas">Ver piezas vendidas <span aria-hidden="true">↗</span></Link></div>

@@ -52,6 +52,12 @@ La lectura del modelo se suma a la de las reglas y nunca quita un aviso. Si el p
 
 Cada recordatorio lo toma un solo proceso y su identificador es la clave del envío, así que repetir no duplica. En la misma transacción se comprueban activación, permiso de seguimiento, ventana, silencio del cliente y del vendedor, etapa, precio y disponibilidad. Un resultado incierto no se repite. Lo que cancela el vendedor no se vuelve a programar.
 
+### Por cobrar y coincidencias
+
+`src/lib/collections.ts`. El saldo de un apartado es precio menos abonos, y su antigüedad se cuenta desde el último movimiento. Las ventas usan el mismo cálculo que Cobros pendientes. Las coincidencias exigen permiso de Promociones, categoría, presupuesto y una ficha en Clientes. Son avisos para el vendedor: no envían nada.
+
+`MESSAGE_PHOTO_REFERENCE_DAYS` retira referencias de fotos sin descargar. Vacía no borra nada. Nunca toca mensajes, fotos guardadas ni descargas en curso. El plazo se debe acordar antes del piloto.
+
 ### Bajas y pendientes
 
 `captureOptOut` interpreta BAJA como mensaje completo, registra la revocación y cancela seguimientos. Si el canal no comparte el teléfono no hay cliente al cual aplicarla. `pending.ts` ordena las conversaciones sin responder por el cierre de la ventana de 24 horas. Lo que falta contestar se decide por orden de recepción (`createdAt`), porque WhatsApp fecha en segundos enteros y puede avisar tarde.
