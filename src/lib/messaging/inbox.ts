@@ -14,7 +14,7 @@ async function withDelivery<T extends Row>(businessId: string, messages: T[]) {
   const byId = new Map(found.map(d => [d.channelId + " " + d.externalId, d.status]));
   return messages.map(m => ({ ...m, status: (m.direction === "saliente" && byId.get(m.channelId + " " + m.externalId)) || m.status }));
 }
-const shown = { id: true, channelId: true, externalId: true, body: true, direction: true, status: true, sentAt: true } as const;
+const shown = { photo: { select: { available: true } }, id: true, channelId: true, externalId: true, body: true, direction: true, status: true, sentAt: true } as const;
 
 export async function listConversations(businessId: string, page = 1) {
   const rows = await db.conversation.findMany({

@@ -11,3 +11,5 @@
 .inbox-history li { justify-self: start; max-width: 88%; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: .85rem; }
 .inbox-history .inbox-own { justify-self: end; background: var(--archive-soft); color: var(--archive-dark); }
 .inbox-history p { margin: 0; white-space: pre-wrap; }
+.inbox-photo { display: block; margin-bottom: .4rem; }
+.inbox-photo img { display: block; max-width: 100%; height: auto; border-radius: .5rem; }

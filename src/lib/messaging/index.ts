@@ -4,6 +4,7 @@ import { db } from "../db";
 import { customerPhone } from "../customer-phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
+import { preparePhoto } from "./photo";
 import { simulatedAdapter } from "./simulated";
 import { whatsappAdapter } from "./whatsapp";
 
@@ -22,9 +23,9 @@ export function messagingAdapter(provider: Provider, environment: string | undef
  * Guarda un mensaje una sola vez por canal e identificador externo. El negocio
  * sale del canal configurado. No crea clientes ni concede permisos.
  */
-export async function receiveMessage(provider: Provider, input: InboundMessage) {
+export async function receiveMessage(provider: Provider, input: InboundMessage, downloadPhoto?: MessagingAdapter["downloadPhoto"]) {
   const message = inboundMessage.parse(input);
-  return db.$transaction(async tx => {
+  const result = await db.$transaction(async tx => {
     const channel = await tx.messagingChannel.findUnique({
       where: { provider_externalId: { provider, externalId: message.channelExternalId } }, select: { id: true, businessId: true },
     });
@@ -40,7 +41,8 @@ export async function receiveMessage(provider: Provider, input: InboundMessage) 
     if (await tx.message.findUnique({ where: { channelId_externalId: key }, select: { id: true } })) return "duplicado" as const;
     // Un reloj adelantado no debe ampliar la ventana de atención.
     const sentAt = new Date(Math.min(message.sentAt.getTime(), Date.now()));
-    await tx.message.create({ data: { ...key, businessId, conversationId: conversation.id,
+    const saved = await tx.message.create({ data: { ...key, businessId, conversationId: conversation.id,
+      photo: message.photoId ? { create: {} } : undefined,
       direction: "entrante", status: "recibido", body, sentAt } });
     // Los eventos pueden llegar en desorden: solo el más reciente actualiza el contacto.
     if (!conversation.lastInboundAt || sentAt >= conversation.lastInboundAt) {
@@ -52,8 +54,15 @@ export async function receiveMessage(provider: Provider, input: InboundMessage) 
         customerId: conversation.customerId ?? customer?.id,
       } });
     }
-    return "guardado" as const;
+    return { messageId: saved.id };
   });
+  if (typeof result === "string") return result;
+  // Solo quien creó el mensaje descarga la foto, sin retener el bloqueo de escritura.
+  if (message.photoId && downloadPhoto) {
+    const jpeg = await preparePhoto(downloadPhoto, message.channelExternalId, message.photoId);
+    if (jpeg) await db.messagePhoto.update({ where: result, data: { jpeg, available: true } });
+  }
+  return "guardado" as const;
 }
 
 export const serviceWindowMs = 24 * 60 * 60 * 1000;

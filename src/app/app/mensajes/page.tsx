@@ -24,7 +24,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       return <li key={row.id} className="panel"><Link href={"/app/mensajes/" + row.id}>
         <span className="inbox-title"><strong>{row.customer?.name ?? row.name ?? row.phone ?? "Sin nombre"}</strong>
           {waiting && <span className="badge">Por responder</span>}</span>
-        {last && <><span className="inbox-preview">{waiting ? "" : "Tú: "}{messageText(last.body)}</span>
+        {last && <><span className="inbox-preview">{waiting ? "" : "Tú: "}{last.photo ? ["Foto", last.body].filter(Boolean).join(" · ") : messageText(last.body)}</span>
           <small className="muted">{messageDate.format(last.sentAt)}{!waiting && " · " + statusLabel(last.status)}</small></>}
       </Link></li>;
     })}</ul> : <section className="empty-state">
