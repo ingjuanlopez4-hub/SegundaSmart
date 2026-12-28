@@ -7,3 +7,4 @@
 | 3 | ROI-001 | Resultados cuenta ventas asistidas por identificadores y descuenta devoluciones. Recorrido completo de consulta a venta en Chromium. |
 | 4 | WA-003 y UI-001 | «BAJA» escrita registra la revocación y retira seguimientos. Hoy ordena las consultas por la ventana de 24 horas. |
 | 5 | AI-002 | La IA opcional reconoce sinónimos sin escribir la respuesta. Límite diario verificado con cuatro solicitudes simultáneas. Una prueba detectó que un teléfono con paréntesis se ocultaba a medias y se corrigió. |
+| 6 | SEC-001 | Next 15.5.31, sharp 0.35.6 y dependencias indirectas con parches. En producción quedan cero críticas de `npm audit`. Los cinco recorridos de Chromium pasan con la compilación nueva. |

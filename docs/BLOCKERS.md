@@ -10,3 +10,14 @@ Ninguno impide el trabajo local. Cada uno requiere una acción del propietario.
 | BLK-004 | Validar el asistente con OpenAI | Clave con presupuesto acordado | Reglas locales y proveedor simulado |
 | BLK-005 | Integrar pagos | Cuenta de Mercado Pago de prueba y aprobación comercial | Diseño en DECISIONES.md, punto 5 |
 | BLK-006 | Calcular el ROI incremental | Periodo de referencia y costos acordados con el propietario | Fórmula probada en `lib/results.ts` |
+
+## Dependencias por actualizar
+
+No son bloqueos externos. Requieren un cambio de versión mayor y una sesión propia.
+
+| ID | Paquete | Alcance |
+|---|---|---|
+| SEC-002 | `vitest` 3 y `tinypool`, críticas | Solo desarrollo. No se publican. |
+| SEC-003 | `zod` 3, agotamiento de memoria con colecciones muy grandes | Las rutas limitan el tamaño del cuerpo o exigen sesión. Falta revisar cada una. |
+| SEC-004 | `@vercel/blob` 2, por su dependencia de `zod` | Producción. Probar con un almacenamiento de prueba. |
+| SEC-005 | `postcss` incluido en Next 15 | Se usa al compilar con estilos propios. Se corrige con Next 16. |
