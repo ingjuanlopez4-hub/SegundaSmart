@@ -1,14 +1,18 @@
 import { LinkedSales } from "@/components/LinkedSales";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { assistDays, getDeals, periods, resultRange, summarize } from "@/lib/results";
+import { db } from "@/lib/db";
+import { CostForm } from "./CostForm";
+import { assistDays, estimateReturn, getDeals, periods, resultRange, summarize } from "@/lib/results";
 import { PrivateAmount } from "@/components/PrivateAmount";
 import { AmountsToggle } from "@/components/AmountsToggle";
 import { formatMoney } from "@/lib/money";
+import { reportPeriod } from "@/lib/monthly-report";
 import { reportZone } from "@/lib/report-day";
 
 export const metadata = { title: "Resultados" };
 const day = new Intl.DateTimeFormat("es-MX", { timeZone: reportZone, dateStyle: "medium" });
+const pesos = (cents: number) => (cents / 100).toFixed(2);
 const money = (n: number) => <PrivateAmount>{formatMoney(n)}</PrivateAmount>;
 
 export default async function Results({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -17,6 +21,10 @@ export default async function Results({ searchParams }: { searchParams: Promise<
   const range = resultRange(params);
   const deals = range ? await getDeals(businessId, range) : [];
   const totals = summarize(deals);
+  // Los costos se declaran por mes: en otros periodos no se comparan.
+  const current = reportPeriod(), month = range?.period === "Este mes" ? current.current : range?.period === "Mes anterior" ? current.previous : null;
+  const saved = month ? await db.serviceCost.findUnique({ where: { businessId_month: { businessId, month } } }) : null;
+  const spent = saved && estimateReturn({ monthly: saved.monthlyCents, ai: saved.aiCents, messaging: saved.messagingCents, infrastructure: saved.infrastructureCents, incrementalMargin: null }).cost;
   return <main id="contenido" className="page page-content stack" style={{ overflowWrap: "anywhere" }}>
     <header><Link href="/app">← Hoy</Link><h1>Resultados</h1><AmountsToggle /></header>
     <LinkedSales businessId={businessId} />
@@ -52,8 +60,17 @@ export default async function Results({ searchParams }: { searchParams: Promise<
         {totals.unconfirmed > 0 && <Link href="/app/clientes">Confirma quién compró {totals.unconfirmed} pieza(s) con interesados</Link>}
       </section>
       <section className="panel stack">
-        <h2>ROI no calculable</h2>
-        <p>Para estimar el retorno faltan un periodo de referencia comparable y los costos del servicio.</p>
+        <h2>Costo del servicio</h2>
+        {!month ? <p>Elige <strong>Este mes</strong> o <strong>Mes anterior</strong> para compararlo con tus costos.</p> : <>
+          {spent === null ? <p>No has registrado los costos de este mes.</p> : <>
+            <p>Total · {money(spent)}</p>
+            {totals.assisted.pending > 0 ? <p>La diferencia queda pendiente hasta completar el costo de tus piezas asistidas.</p>
+              : <p>Margen de ventas asistidas menos este costo · {money(totals.assisted.margin - spent)}</p>}
+          </>}
+          <details><summary>{saved ? "Corregir costos" : "Registrar costos"}</summary>
+            <CostForm key={month} businessId={businessId} month={month} saved={saved && { monthly: pesos(saved.monthlyCents), ai: pesos(saved.aiCents), messaging: pesos(saved.messagingCents), infrastructure: pesos(saved.infrastructureCents) }} /></details>
+        </>}
+        <p><strong>ROI no calculable.</strong> Hace falta un periodo de referencia comparable. Algunas ventas asistidas habrían ocurrido de todos modos.</p>
       </section>
       {deals.length ? <details className="panel">
         <summary>Revisar operaciones ({deals.length})</summary>

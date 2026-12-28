@@ -10,6 +10,7 @@ datasource db {
 
 model Business {
   profile BusinessProfile?
+  serviceCosts ServiceCost[]
   assistant AssistantSettings?
   automation     Automation?
   aiCalls AiCall[]
@@ -28,6 +29,22 @@ model Business {
 }
 
 /// Información que la tienda publica en su catálogo y que puede usar una respuesta.
+/// Lo que la tienda declara haber pagado por el servicio en un mes, en centavos MXN.
+model ServiceCost {
+  businessId          String
+  business            Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// AAAA-MM de Hermosillo.
+  month               String
+  monthlyCents        Int
+  aiCents             Int
+  messagingCents      Int
+  infrastructureCents Int
+  owner               String
+  updatedAt           DateTime @updatedAt
+
+  @@id([businessId, month])
+}
+
 model BusinessProfile {
   businessId   String   @id
   business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)

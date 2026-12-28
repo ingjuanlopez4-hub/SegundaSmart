@@ -6,7 +6,7 @@
 
 ## Iteración actual
 
-10 completadas. Detalle en [docs/LOOP_LOG.md](docs/LOOP_LOG.md).
+11 completadas. Detalle en [docs/LOOP_LOG.md](docs/LOOP_LOG.md).
 
 ## Fase activa
 
@@ -27,7 +27,7 @@ Dejar el recorrido de consulta, respuesta, recordatorio, venta y resultado listo
 
 ## Última tarea verificada
 
-COB-001, REA-001 y WA-002.
+ROI-002.
 
 ## Tareas completadas
 
@@ -42,6 +42,7 @@ COB-001, REA-001 y WA-002.
 | AUT-001, WA-004 | VERIFIED | Recordatorio automático y orden de recepción |
 | COB-001, REA-001 | VERIFIED | «Por cobrar» y «Tienes lo que buscan» |
 | WA-002 | VERIFIED | Caducidad configurable de referencias de fotos |
+| ROI-002 | VERIFIED | Costos mensuales junto al margen asistido |
 
 ## Tareas en progreso
 
@@ -51,7 +52,6 @@ Ninguna.
 
 | ID | Prioridad | Estado | Tarea |
 |---|---|---|---|
-| ROI-002 | P2 | TODO | Capturar mensualidad, mensajería e infraestructura por tienda y mostrar el costo junto al margen asistido |
 | AUT-002 | P2 | TODO | Plazos y horario de recordatorios por tienda |
 | RES-001 | P2 | TODO | Vencimiento acordado de apartados. Requiere definir la regla con el propietario |
 | SEC-002 a SEC-005 | P2 | TODO | Versiones mayores de vitest, zod, @vercel/blob y Next |
@@ -64,7 +64,7 @@ BLK-001 a BLK-007 en [docs/BLOCKERS.md](docs/BLOCKERS.md).
 
 ## Pruebas ejecutadas
 
-Lint, tipos y compilación correctos. 532 pruebas en 54 archivos. Ocho recorridos en Chromium a 360 y 390 px con 141 comprobaciones, contra `next start`. Los recorridos son guiones temporales de la sesión y no están en el repositorio.
+Lint, tipos y compilación correctos. 534 pruebas en 55 archivos. Nueve recorridos en Chromium a 360 y 390 px con 157 comprobaciones, contra `next start`. Los recorridos son guiones temporales de la sesión y no están en el repositorio.
 
 ## Errores pendientes
 
@@ -78,15 +78,15 @@ Lint, tipos y compilación correctos. 532 pruebas en 54 archivos. Ocho recorrido
 
 ## Archivos modificados
 
-`git diff --stat origin/main`. Seis migraciones nuevas, de `20261228020000` a `20261228070000`, todas aditivas. Al compilar, `scripts/deploy-reservations.mjs` aplica las que falten en la base configurada. Respaldar antes de fusionar.
+`git diff --stat origin/main`. Siete migraciones nuevas, de `20261228020000` a `20261228080000`, todas aditivas. Se ensayó la actualización de una base creada con las migraciones de `main` y con datos: filas intactas, integridad correcta y segunda ejecución sin cambios. Al compilar, `scripts/deploy-reservations.mjs` aplica las que falten en la base configurada. Respaldar antes de fusionar.
 
 ## Próxima tarea ejecutable
 
-ROI-002.
+AUT-002.
 
 ## Criterios de aceptación pendientes
 
-Costos en centavos validados en ambos lados y aislados por tienda. Resultados muestra margen asistido, costo y la leyenda de que no prueba causalidad. Sin costos registrados la cifra queda «no calculable».
+Cada tienda elige a qué hora empieza y termina el contacto y cuánto se espera. Se valida en ambos lados. Ninguna combinación programa fuera de las 24 horas. Lo ya programado conserva su hora.
 
 # Registro de avance
 

@@ -20,3 +20,9 @@
 - **Botones muertos y componentes sueltos.** Ningún componente sin uso ni enlace vacío.
 - **Datos simulados fuera de la demo.** El canal simulado se rechaza en producción.
 - **Falta para el piloto.** Todo se probó con datos sintéticos. Nada se ha validado con un número real de WhatsApp, un Android físico, Turso o la API de OpenAI.
+
+## Iteraciones 11 en adelante
+
+| Iteración | Tarea | Resultado medible |
+|---|---|---|
+| 11 | ROI-002 | Costos por mes en centavos junto al margen asistido. El ROI sigue «no calculable» sin periodo de referencia. |
