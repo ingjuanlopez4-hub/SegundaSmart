@@ -4,7 +4,7 @@ Se conserva el monolito Next con runtime Node. Las páginas privadas resuelven r
 
 ## Incremento de clientes
 
-Business → Customer → Opportunity → ContactEvent. Customer se identifica dentro de la tienda por teléfono mexicano normalizado. Una pareja cliente y pieza conserva un historial. La oportunidad registra origen, importe de la pieza al iniciar, responsable, estado y próxima acción. Los eventos conservan autor y hora. Una pieza apartada o vendida bloquea nuevos contactos. Solo una confirmación explícita puede vincular la venta. La captura manual no implica consentimiento ni intervención de IA.
+Business → Customer → Opportunity → ContactEvent. Customer se identifica dentro de la tienda por teléfono normalizado en formato internacional. customerPhone conserva la regla mexicana y usa libphonenumber-js/min para validar prefijos y longitudes internacionales en el formulario y el servidor. Esto evita mantener tablas por país. Solo WhatsApp puede omitir el signo + en números extranjeros. El ID del proveedor se conserva sin cambios. La validación de formato no acredita titularidad ni disponibilidad del número. Una pareja cliente y pieza conserva un historial. La oportunidad registra origen, importe de la pieza al iniciar, responsable, estado y próxima acción. Los eventos conservan autor y hora. Una pieza apartada o vendida bloquea nuevos contactos. Solo una confirmación explícita puede vincular la venta. La captura manual no implica consentimiento ni intervención de IA.
 
 ### Permisos manuales
 
@@ -26,7 +26,7 @@ src/lib/messaging separa el proveedor del dominio. MessagingAdapter traduce even
 
 MessagingChannel asigna cada identificador externo a un solo negocio y nace con sendingEnabled apagado. Conversation identifica a la persona con un ID opaco del proveedor porque el teléfono puede faltar. replyBlock concentra los motivos de bloqueo para que la pantalla y el envío apliquen la misma regla. Si el teléfono coincide con un Customer de la misma tienda lo enlaza, sin crear clientes ni permisos. Message es único por canal e identificador externo. Un evento atrasado se guarda sin alterar el último contacto.
 
-sendReply comprueba en transacción canal encendido, 24 horas desde el último mensaje entrante y ausencia de baja de Seguimiento, y registra el mensaje antes de llamar al proveedor. Un error del proveedor deja el resultado incierto. Repetir la clave nunca reenvía. Antes de responder se busca al cliente también por teléfono, para respetar la baja de quien se registró después de escribir. Si el proceso se interrumpe queda pendiente y requiere conciliación.
+sendReply comprueba en transacción canal encendido, 24 horas desde el último mensaje entrante y ausencia de baja de Seguimiento, y registra el mensaje antes de llamar al proveedor. Un error del proveedor deja el resultado incierto. Repetir la clave nunca reenvía. Antes de responder se busca al cliente también por teléfono, para respetar la baja de quien se registró después de escribir. Cuando el teléfono actual difiere del registrado y pertenece a otra ficha de la misma tienda, replyBlock suspende las respuestas sin transferir permisos. Si el proceso se interrumpe queda pendiente y requiere conciliación.
 
 ### Recepción de WhatsApp
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { mexicoPhone } from "../phone";
+import { customerPhone } from "../customer-phone";
 
 export const inboundMessage = z.object({
   /** Identificador del canal en el proveedor. Determina el negocio, nunca lo indica el mensaje. */
@@ -26,7 +26,7 @@ export type DeliveryUpdate = z.infer<typeof deliveryUpdate>;
 /** La misma persona con otro identificador, por ejemplo al cambiar de número. */
 export const identityChange = z.object({
   channelExternalId: z.string().min(1).max(200), previousUserId: z.string().min(1).max(200), externalUserId: z.string().min(1).max(200),
-  phone: z.string().max(30).nullable().transform(value => mexicoPhone(value ?? "") || null),
+  phone: z.string().max(30).nullable().transform(value => customerPhone(value ?? "") || null),
 }).strict();
 export type IdentityChange = z.infer<typeof identityChange>;
 

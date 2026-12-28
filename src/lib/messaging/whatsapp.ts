@@ -29,7 +29,11 @@ const messagesValue = z.object({
 const deliveries: Record<string, string> = { sent: "enviado", delivered: "entregado", read: "leído", played: "leído", failed: "fallido" };
 
 // Algunos números móviles de México todavía llegan con un 1 después del 52.
-const phoneOf = (value: string | undefined) => value?.replace(/^\+?521(?=\d{10}$)/, "+52") ?? null;
+function phoneOf(value: string | undefined) {
+  if (!value || !/^\+?\d{1,15}$/.test(value)) return null;
+  // Meta entrega el código de país incluso cuando omite el signo +.
+  return "+" + value.replace(/^\+/, "").replace(/^521(?=\d{10}$)/, "52");
+}
 
 /**
  * Traduce el evento `messages` de Cloud API. Un elemento que no se entiende se

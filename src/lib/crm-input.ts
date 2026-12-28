@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { pesosToCents } from "./money";
-import { mexicoPhone } from "./phone";
+import { customerPhone } from "./customer-phone";
 import { requestKey } from "./validation";
 
 export const stages = ["Nueva", "Contactada", "Interesada", "En negociación", "Seguimiento pendiente", "Perdida", "Cancelada"] as const;
@@ -25,7 +25,7 @@ export const crmInput = z.discriminatedUnion("action", [
   z.object({ ...common, action: z.literal("removeInterest"), customerId: z.string().cuid(), category }).strict(),
   z.object({ ...common, action: z.literal("create"), productId: z.string().cuid("Elige una pieza"),
     name: z.string().trim().min(2, "Escribe el nombre").max(60),
-    phone: z.string().max(30).transform(mexicoPhone).pipe(z.string().min(1, "Usa un teléfono mexicano de 10 dígitos")),
+    phone: z.string().max(30).transform(customerPhone).pipe(z.string().min(1, "Usa 10 dígitos para México o + y el código de país para otros números")),
     origin: z.enum(channels), note }).strict(),
   z.object({ ...common, action: z.literal("update"), id: z.string().cuid(),
     version: z.string().datetime(), status: z.enum(stages), note,
