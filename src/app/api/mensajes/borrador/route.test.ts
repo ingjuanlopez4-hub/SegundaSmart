@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { receiveMessage, sendReply } from "@/lib/messaging";
 import { simulatedAdapter } from "@/lib/messaging/simulated";
+import { recordContact } from "@/lib/crm";
+import { assistDays, getDeals, summarize } from "@/lib/results";
+import { registerSale } from "@/lib/sales";
 import { POST } from "./route";
 
 const auth = vi.hoisted(() => vi.fn());
@@ -29,7 +32,13 @@ beforeEach(async () => {
   id.ajena = (await db.product.create({ data: { businessId: b, reference: "PZ-BBBBBBBBB1", name: "Tenis blancos", category: "Calzado", priceCents: 99900, description: "Número 26", condition: "Como nuevo", photoPath: "/x.jpg", costCents: 1 } })).id;
   auth.mockResolvedValue({ id: "ana", name: "Ana", businessId: a });
 });
-afterEach(() => db.business.deleteMany({ where: { id: { in: [a, b] } } }));
+afterEach(async () => {
+  const businessId = { in: [a, b] };
+  // La base protege ventas y oportunidades vinculadas: se borran en orden.
+  await db.opportunity.deleteMany({ where: { businessId } });
+  await db.sale.deleteMany({ where: { businessId } });
+  await db.business.deleteMany({ where: { id: businessId } });
+});
 
 const receive = (body: string | null, externalUserId = "persona", extra: object = {}) => receiveMessage("simulado", { channelExternalId: channel, externalId: crypto.randomUUID(),
   externalUserId, phone: "+526620000000", name: "Luz", body, sentAt: new Date(), ...extra });
@@ -147,4 +156,59 @@ it("protege la conversación y explica cuando no hay texto que responder", async
   auth.mockResolvedValue(null);
   expect((await ask(conversationId)).status).toBe(401);
   expect(await db.replyDraft.count({ where: { businessId: { in: [a, b] } } })).toBe(0);
+});
+
+describe("ventas asistidas", () => {
+  const user = () => ({ id: "ana", name: "Ana", businessId: a });
+  const range = { start: 0, end: Date.now() + 86_400_000 };
+  /** Consulta sin referencia, respuesta sugerida y venta confirmada al interesado. */
+  async function answered(accepted = true) {
+    const draft = await reply("¿Todavía tienes la chamarra negra?");
+    const conversationId = await conversation();
+    expect(await db.opportunity.count({ where: { businessId: a } })).toBe(0);
+    await sendReply(user(), { conversationId, requestKey: crypto.randomUUID(), body: draft.body, draftId: draft.id },
+      () => simulatedAdapter(accepted ? undefined : () => ({ status: "rechazado" })));
+    return conversationId;
+  }
+  async function sell() {
+    const sale = await registerSale(db, { businessId: a, productId: id.chamarra, amountCents: 35000, method: "Efectivo" });
+    const opportunity = await db.opportunity.findFirst({ where: { businessId: a, productId: id.chamarra } });
+    return { sale, link: () => recordContact(user(), { action: "link", businessId: a, requestKey: crypto.randomUUID(), id: opportunity!.id, saleId: sale.id }) };
+  }
+
+  it("sigue la consulta hasta la venta y descuenta la devolución sin tocar a la otra tienda", async () => {
+    const conversationId = await answered();
+    expect(await db.opportunity.findFirst({ where: { businessId: a }, include: { events: true } })).toMatchObject({ status: "Contactada", owner: "Ana", origin: "WhatsApp", events: [{ note: "Respuesta enviada con sugerencia" }] });
+    const { sale, link } = await sell();
+    expect(summarize(await getDeals(a, range))).toMatchObject({ unconfirmed: 1, assisted: { count: 0 } });
+    await link();
+    const [deal] = await getDeals(a, range);
+    expect(deal).toMatchObject({ id: sale.id, refunded: 0, assist: { conversationId } });
+    expect(summarize([deal]).assisted).toEqual({ count: 1, net: 35000, margin: 35000 - 12345, pending: 0 });
+    await db.saleMovement.createMany({ data: [{ id: crypto.randomUUID(), saleId: sale.id, amountCents: 35000 }, { id: crypto.randomUUID(), saleId: sale.id, amountCents: -5000 }] });
+    expect(summarize(await getDeals(a, range)).assisted.net).toBe(30000);
+    await db.saleMovement.create({ data: { id: crypto.randomUUID(), saleId: sale.id, amountCents: -30000 } });
+    expect(summarize(await getDeals(a, range)).assisted.count).toBe(0);
+    expect(await getDeals(b, range)).toEqual([]);
+  });
+
+  it("no cuenta respuestas fuera del plazo, posteriores a la venta o no entregadas", async () => {
+    const conversationId = await answered();
+    const { sale, link } = await sell();
+    await link();
+    const assisted = async () => summarize(await getDeals(a, range)).assisted.count;
+    const at = (ms: number) => db.message.updateMany({ where: { conversationId, direction: "saliente" }, data: { sentAt: new Date(sale.soldAt.getTime() + ms) } });
+    await at(-assistDays * 86_400_000); expect(await assisted()).toBe(1);
+    await at(-assistDays * 86_400_000 - 1); expect(await assisted()).toBe(0);
+    await at(1); expect(await assisted()).toBe(0);
+    await at(-1); expect(await assisted()).toBe(1);
+    const { channelId, externalId } = await db.message.findFirstOrThrow({ where: { conversationId, direction: "saliente" } });
+    await db.deliveryStatus.create({ data: { channelId, externalId: externalId!, businessId: a, status: "fallido", occurredAt: new Date() } });
+    expect(await assisted()).toBe(0);
+  });
+
+  it("un envío rechazado no crea una oportunidad ni asistencia", async () => {
+    await answered(false);
+    expect(await db.opportunity.count({ where: { businessId: a } })).toBe(0);
+  });
 });

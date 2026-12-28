@@ -13,9 +13,12 @@ it("corta los periodos en Hermosillo y rechaza rangos inválidos", () => {
 });
 
 it("separa costos pendientes y ventas vinculadas sin duplicar el total", () => {
-  const deal = { id: "v", name: "Mesa", reference: "PZ", sold: 1, price: 35025, cost: 20000, opportunityId: "o" };
-  expect(summarize([deal, { ...deal, id: "v2", price: 10000, cost: null, opportunityId: null }]))
-    .toEqual({ total: 45025, linked: 35025, gross: 15025, pending: 1 });
+  const deal = { id: "v", productId: "p", name: "Mesa", reference: "PZ", sold: 1, price: 35025, cost: 20000, opportunityId: "o", refunded: 0, interested: 0, assist: null };
+  expect(summarize([deal, { ...deal, id: "v2", price: 10000, cost: null, opportunityId: null, interested: 2 }]))
+    .toEqual({ total: 45025, linked: 35025, gross: 15025, pending: 1, unconfirmed: 1, assisted: { count: 0, net: 0, margin: 0, pending: 0 } });
+  const assist = { conversationId: "c", sentAt: new Date(0) };
+  expect(summarize([{ ...deal, assist, refunded: 5025 }, { ...deal, id: "v2", assist, refunded: 35025 }, { ...deal, id: "v3", assist, cost: null }]).assisted)
+    .toEqual({ count: 2, net: 65025, margin: 10000, pending: 1 });
 });
 
 it("solo estima retorno con costo positivo y margen incremental explicitado", () => {

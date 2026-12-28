@@ -69,6 +69,20 @@ export async function captureInquiry(tx: Tx, conversation: Contact, message: { i
   }
 }
 
+/** Al aceptarse una respuesta sugerida, la pieza que trata queda como contactada. */
+export async function recordAnswer(user: { id: string; businessId: string; name?: string }, conversationId: string, messageId: string, pieces: { id: string; priceCents: number }[]) {
+  const { businessId } = user;
+  await db.$transaction(async tx => {
+    await tx.conversation.updateMany({ where: { id: conversationId, businessId }, data: { businessId } });
+    for (const piece of pieces) {
+      const conversation = await tx.conversation.findFirstOrThrow({ where: { id: conversationId, businessId } });
+      const id = await attach(tx, conversation, piece, { requestKey: `respuesta:${messageId}:${piece.id}`, actorId: user.id,
+        owner: user.name ?? "Responsable", note: "Respuesta enviada con sugerencia", at: new Date() });
+      if (id) await tx.opportunity.updateMany({ where: { id, businessId, status: "Nueva" }, data: { status: "Contactada", nextAction: null, owner: user.name } });
+    }
+  });
+}
+
 /** El vendedor indica por qué pieza preguntan cuando el mensaje no la nombra. */
 export async function linkInquiry(user: { id: string; businessId: string; name: string }, conversationId: string, productId: string) {
   const { businessId } = user;

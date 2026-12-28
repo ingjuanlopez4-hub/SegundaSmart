@@ -5,7 +5,7 @@ import { customerPhone } from "../customer-phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
 import { claimDraft } from "./draft";
-import { captureInquiry } from "./inquiry";
+import { captureInquiry, recordAnswer } from "./inquiry";
 import { recoverPhoto } from "./photo";
 import { simulatedAdapter } from "./simulated";
 import { whatsappAdapter } from "./whatsapp";
@@ -128,7 +128,7 @@ export async function replyBlock(tx: Prisma.TransactionClient, conversation: Con
  * Respuesta manual. Se registra antes de llamar al proveedor. Repetir la clave
  * devuelve el registro sin reenviar, incluso si el resultado fue incierto.
  */
-export async function sendReply(user: { id: string; businessId: string }, input: Omit<z.input<typeof replyInput>, "businessId">,
+export async function sendReply(user: { id: string; businessId: string; name?: string }, input: Omit<z.input<typeof replyInput>, "businessId">,
   adapterFor: AdapterFor = messagingAdapter) {
   const { conversationId, requestKey, body, draftId } = replyInput.omit({ businessId: true }).parse(input);
   const { businessId, id: actorId } = user;
@@ -150,8 +150,8 @@ export async function sendReply(user: { id: string; businessId: string }, input:
     const adapter = adapterFor(channel.provider as Provider);
     const message = await tx.message.create({ data: { businessId, channelId: channel.id, conversationId, requestKey, actorId, body,
       direction: "saliente", status: "pendiente", sentAt: new Date() } });
-    if (draftId) await claimDraft(tx, { businessId, conversationId, draftId, messageId: message.id, body });
-    return { message, adapter, channelExternalId: channel.externalId, externalUserId };
+    const pieces = draftId ? await claimDraft(tx, { businessId, conversationId, draftId, messageId: message.id, body }) : [];
+    return { message, adapter, channelExternalId: channel.externalId, externalUserId, pieces };
   }).catch(async error => {
     // Otra solicitud con la misma clave pudo ganar entre la lectura y la escritura.
     if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
@@ -160,13 +160,16 @@ export async function sendReply(user: { id: string; businessId: string }, input:
     return { prior };
   });
   if ("prior" in prepared) return { ...prepared.prior!, reason: undefined };
-  const { message, adapter, channelExternalId, externalUserId } = prepared;
+  const { message, adapter, channelExternalId, externalUserId, pieces } = prepared;
   const result = await adapter.send({ channelExternalId, externalUserId, body, requestKey })
     .catch(() => ({ status: "incierto" as const }));
   // El aviso de entrega pudo confirmar el envío antes que esta respuesta: no se sobrescribe.
   await db.message.updateMany({ where: { id: message.id, businessId, status: "pendiente" }, data: {
     status: result.status, externalId: result.status === "aceptado" ? result.externalId : null,
   } });
+  // El mensaje ya salió: una falla del registro comercial no debe parecer un envío fallido.
+  if (result.status === "aceptado" && pieces.length) await recordAnswer(user, conversationId, message.id, pieces)
+    .catch(error => console.error("No se registró la oportunidad de una respuesta", error instanceof Error ? error.name : "Error"));
   const saved = await db.message.findUniqueOrThrow({ where: { id: message.id } });
   return { ...saved, reason: result.status === "rechazado" ? result.reason : undefined };
 }

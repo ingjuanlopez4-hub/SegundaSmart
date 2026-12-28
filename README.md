@@ -664,6 +664,10 @@ En el servidor, configura `MESSAGE_PHOTO_QUOTA_BYTES` para cambiar la cuota pred
 
 Al agotarse el espacio se conservan las fotos anteriores, el texto y las referencias pendientes. Si ves «No hay espacio para esta foto», solicita ampliar la cuota, guarda tu borrador antes de actualizar los mensajes y toca «Reintentar foto». El canal aún debe tener el archivo. Si queda algo de espacio, el servidor solo puede determinar si cabe la imagen después de convertirla.
 
+### Ventas asistidas
+
+Resultados cuenta una venta como asistida si el comprador, confirmado en Clientes, recibió en los 7 días anteriores una respuesta sugerida sobre esa misma pieza. Se descartan las respuestas rechazadas o no entregadas y las ventas devueltas por completo. El importe descuenta las devoluciones registradas. **Revisar operaciones** abre la conversación. Es una relación comprobable, no una prueba de que la respuesta causara la venta, por eso el ROI sigue sin calcularse.
+
 ### Recuperar una foto pendiente
 
 En Mensajes, abre la conversación de WhatsApp y toca «Reintentar foto». El botón aparece cuando la descarga está habilitada y se conserva una referencia pendiente. La foto aparece junto al texto sin recargar la página ni borrar el borrador de respuesta. Si ya se está descargando, espera unos segundos y vuelve a tocar el botón.

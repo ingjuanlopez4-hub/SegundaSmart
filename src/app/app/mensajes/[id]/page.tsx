@@ -29,7 +29,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
     <section className="panel stack" aria-labelledby="consultadas"><h2 id="consultadas">Piezas consultadas</h2>
       {inquiries.length ? <ul className="inbox-pieces">{inquiries.map(i => <li key={i.id}>
         <a href={"/app/clientes#contacto-" + i.id}>{i.product.name}</a> <small className="muted">{i.product.reference} · {i.status}</small></li>)}</ul>
-        : <p className="muted">Ningún mensaje nombra una pieza de tu catálogo.</p>}
+        : <p className="muted">Aún no hay una pieza vinculada a esta conversación.</p>}
       {products.length > 0 && (customer || phone) && <details><summary>Vincular otra pieza</summary>
         <InquiryForm businessId={businessId} conversationId={id} products={products} /></details>}
     </section>

@@ -1,7 +1,7 @@
 import { LinkedSales } from "@/components/LinkedSales";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { getDeals, periods, resultRange, summarize } from "@/lib/results";
+import { assistDays, getDeals, periods, resultRange, summarize } from "@/lib/results";
 import { PrivateAmount } from "@/components/PrivateAmount";
 import { AmountsToggle } from "@/components/AmountsToggle";
 import { formatMoney } from "@/lib/money";
@@ -42,8 +42,18 @@ export default async function Results({ searchParams }: { searchParams: Promise<
         <small>Importes de venta antes de reembolsos. Los abonos no se vuelven a sumar. <Link href="/app/reporte">Revisar cobros y devoluciones por mes</Link></small>
       </section>
       <section className="panel stack">
+        <h2>Ventas asistidas · {totals.assisted.count}</h2>
+        {totals.assisted.count ? <>
+          <p>Importe sin devoluciones · {money(totals.assisted.net)}</p>
+          <p>Margen con costo conocido · {money(totals.assisted.margin)}</p>
+          {totals.assisted.pending > 0 && <p>Falta el costo de {totals.assisted.pending} pieza(s). Se excluyen del margen.</p>}
+        </> : <p>Ninguna en este periodo. Responde con <strong>Sugerir respuesta</strong> en Mensajes y confirma al comprador en Clientes.</p>}
+        <small>El comprador recibió una respuesta sugerida sobre esa pieza en los {assistDays} días anteriores. No significa que la respuesta causara la venta.</small>
+        {totals.unconfirmed > 0 && <Link href="/app/clientes">Confirma quién compró {totals.unconfirmed} pieza(s) con interesados</Link>}
+      </section>
+      <section className="panel stack">
         <h2>ROI no calculable</h2>
-        <p>El vínculo manual identifica al comprador. Para estimar el retorno faltan intervenciones verificadas, una referencia comparable y los costos del servicio.</p>
+        <p>Para estimar el retorno faltan un periodo de referencia comparable y los costos del servicio.</p>
       </section>
       {deals.length ? <details className="panel">
         <summary>Revisar operaciones ({deals.length})</summary>
@@ -51,6 +61,8 @@ export default async function Results({ searchParams }: { searchParams: Promise<
           <h3>{d.name} · {d.reference}</h3>
           <p>{day.format(d.sold)} · {money(d.price)} · {d.opportunityId ? "Vinculada" : "Sin vincular"}</p>
           <p>{d.cost === null ? "Costo pendiente" : <>Costo {money(d.cost)} · Margen {money(d.price - d.cost)}</>}</p>
+          {d.refunded > 0 && <p>Devuelto {money(d.refunded)}</p>}
+          {d.assist && <p><Link href={"/app/mensajes/" + d.assist.conversationId}>Asistida · respuesta del {day.format(d.assist.sentAt)}</Link></p>}
           <small>Venta {d.id}</small>
         </article>)}
       </details> : <p>Aún no hay ventas en este periodo.</p>}

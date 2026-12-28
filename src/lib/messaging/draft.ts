@@ -9,7 +9,10 @@ import { db } from "../db";
 import { categoryKey } from "../interests";
 import { publicProductPath } from "../product-reference";
 
-const facts = z.array(z.object({ id: z.string(), priceCents: z.number(), available: z.boolean() }));
+const facts = z.array(z.object({ id: z.string(), priceCents: z.number(), available: z.boolean(),
+  /** La respuesta trata de esta pieza. Las opciones y alternativas solo se mencionan. */
+  chosen: z.boolean() }));
+export const readFacts = (value: string) => facts.parse(JSON.parse(value));
 // Únicamente campos publicables: el costo nunca llega a la redacción.
 const fields = { id: true, name: true, reference: true, category: true, condition: true, defects: true, description: true, priceCents: true, status: true, reservation: { select: { productId: true } } } as const;
 type Row = Prisma.ProductGetPayload<{ select: typeof fields }>;
@@ -62,7 +65,7 @@ export async function draftReply(businessId: string, conversationId: string, abs
   const { body, notices, used } = composeReply({ name: customer?.name ?? conversation.name, topics: reading.topics, pieces, chosen, alternatives, profile,
     link: piece => absolute(publicProductPath(slug, piece.id)) });
   const data = { businessId, conversationId, messageId: waiting[0].id, source: reading.source, body,
-    facts: JSON.stringify(used.map(({ id, priceCents, available }) => ({ id, priceCents, available }))) };
+    facts: JSON.stringify(used.map(({ id, priceCents, available }) => ({ id, priceCents, available, chosen: chosen && pieces.some(piece => piece.id === id) }))) };
   // Pedir otra vez lo mismo reutiliza el borrador todavía sin enviar.
   const draft = await db.replyDraft.findFirst({ where: { ...data, sentMessageId: null }, select: { id: true } })
     ?? await db.replyDraft.create({ data, select: { id: true } });
@@ -74,7 +77,7 @@ export async function claimDraft(tx: Prisma.TransactionClient, { businessId, con
   businessId: string; conversationId: string; draftId: string; messageId: string; body: string }) {
   const draft = await tx.replyDraft.findFirst({ where: { id: draftId, businessId, conversationId, sentMessageId: null } });
   if (!draft) throw new MessagingConflict("El borrador ya no está disponible. Pide otra sugerencia.");
-  const claimed = facts.parse(JSON.parse(draft.facts));
+  const claimed = readFacts(draft.facts);
   const current = await tx.product.findMany({ where: { businessId, id: { in: claimed.map(fact => fact.id) } }, select: fields });
   const same = claimed.every(fact => {
     const row = current.find(product => product.id === fact.id);
@@ -82,4 +85,5 @@ export async function claimDraft(tx: Prisma.TransactionClient, { businessId, con
   });
   if (!same) throw new MessagingConflict("Cambió el precio o la disponibilidad de una pieza. Pide otra sugerencia antes de enviar.");
   await tx.replyDraft.update({ where: { id: draftId }, data: { sentMessageId: messageId, edited: draft.body !== body } });
+  return claimed.filter(fact => fact.chosen && fact.available);
 }
