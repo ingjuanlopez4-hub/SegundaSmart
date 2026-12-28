@@ -1,9 +1,11 @@
 import type { Prisma } from "@prisma/client";
 
-/** Retira los pendientes y sus fechas dentro de la transacción que los vuelve incompatibles. */
+/** Retira los pendientes, sus fechas y los mensajes programados dentro de la transacción que los vuelve incompatibles. */
 export async function stopFollowUps(tx: Prisma.TransactionClient, businessId: string,
   scope: { productId: string } | { customerId: string }) {
   await tx.followUp.deleteMany({ where: { businessId, opportunity: { businessId, ...scope } } });
+  await tx.scheduledMessage.updateMany({ where: { businessId, status: "programado", opportunity: { businessId, ...scope } },
+    data: { status: "cancelado", reason: "productId" in scope ? "La pieza se vendió o se apartó." : "Cambió el permiso del cliente." } });
   await tx.opportunity.updateMany({
     where: { ...scope, businessId, status: "Seguimiento pendiente" },
     data: { status: "Contactada", nextAction: null },

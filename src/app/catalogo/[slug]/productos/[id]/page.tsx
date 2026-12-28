@@ -7,6 +7,7 @@ import { Brand } from "@/components/Brand";
 import { ProductCard } from "@/components/ProductCard";
 import { ShareLinks } from "@/components/ShareLinks";
 import { db } from "@/lib/db";
+import { inquiryUrl } from "@/lib/profile-input";
 import { absoluteAppUrl, publicProductPath } from "@/lib/product-reference";
 import { getPublicProduct } from "@/lib/public-products";
 
@@ -58,7 +59,7 @@ export default async function PublicProductPage({ params }: PageParams) {
   const { slug, id } = await params;
   const business = await db.business.findUnique({
     where: { slug },
-    select: { name: true, slug: true },
+    select: { name: true, slug: true, profile: { select: { whatsapp: true } } },
   });
   if (!business) return <UnavailableCatalog />;
 
@@ -107,6 +108,16 @@ export default async function PublicProductPage({ params }: PageParams) {
                 <strong>Defectos o detalles visibles</strong>
                 <span>{product.defects}</span>
               </div>
+            )}
+            {business.profile?.whatsapp && (
+              <a
+                className="button"
+                href={inquiryUrl(business.profile.whatsapp, { ...product, url })}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Preguntar por esta pieza
+              </a>
             )}
             <ShareLinks
               listing={listingText(product)}

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { replyInput } from "@/lib/messaging/input";
+import type { Draft } from "@/lib/messaging/draft";
 import { newRequestKey } from "@/lib/request-key";
 
 /** Recarga completa: router.refresh() a veces nunca aplica la respuesta en Next 15.5. */
@@ -15,7 +16,24 @@ export function RefreshMessages() {
   }}>{busy ? "Actualizando…" : "Actualizar mensajes"}</button>;
 }
 
-export function ReplyForm({ businessId, conversationId }: { businessId: string; conversationId: string }) {
+/** El asistente propone o explica por qué debe contestar una persona. Nunca envía. */
+export function DraftNote({ draft }: { draft: Draft | null }) {
+  if (!draft) return null;
+  return draft.text ? <section className="inbox-draft" aria-label="Borrador sugerido"><small>Borrador sugerido con tu inventario</small><p>{draft.text}</p></section>
+    : <p role="status"><strong>Contesta tú.</strong> {draft.handoff}</p>;
+}
+
+export function ReplyForm({ businessId, conversationId, draft }: { businessId: string; conversationId: string; draft: Draft | null }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [drafted, setDrafted] = useState(false);
+  function applyDraft() {
+    const area = field.current;
+    if (!area || !draft?.text) return;
+    if (area.value.trim() && area.value !== draft.text && !window.confirm("¿Reemplazar lo que escribiste por el borrador?")) return;
+    area.value = draft.text;
+    setDrafted(true);
+    area.focus();
+  }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -27,7 +45,8 @@ export function ReplyForm({ businessId, conversationId }: { businessId: string; 
     const body = String(new FormData(form).get("body")).trim();
     // Si se pierde la respuesta HTTP, el mismo texto conserva la clave y no se envía dos veces.
     if (body !== retry.current.body) retry.current = { body, key: newRequestKey() };
-    const input = replyInput.safeParse({ businessId, conversationId, requestKey: retry.current.key, body });
+    const input = replyInput.safeParse({ businessId, conversationId, requestKey: retry.current.key, body,
+      draft: drafted && draft ? { pieces: draft.pieces } : undefined });
     if (!input.success) return setError(input.error.issues[0].message);
     pending.current = true;
     setBusy(true);
@@ -49,8 +68,12 @@ export function ReplyForm({ businessId, conversationId }: { businessId: string; 
     setBusy(false);
   }
   return <form method="post" className="panel stack" onSubmit={submit}>
+    <DraftNote draft={draft} />
     <fieldset className="stack" disabled={busy}>
-      <label className="field">Tu respuesta<textarea name="body" required maxLength={4000} rows={3} autoComplete="off" /></label>
+      {draft?.text && <button type="button" className="button secondary" onClick={applyDraft}>Usar borrador</button>}
+      <label className="field">Tu respuesta<textarea ref={field} name="body" required maxLength={4000} rows={drafted ? 6 : 3} autoComplete="off"
+        onChange={event => { if (!event.target.value.trim()) setDrafted(false); }} /></label>
+      {drafted && <small className="muted">Revísalo y edítalo. Al enviar se comprueban otra vez el precio y la disponibilidad.</small>}
       <button className="button">{busy ? "Enviando…" : "Enviar respuesta"}</button>
     </fieldset>
     {error && <p role="alert" className="field-error">{error}</p>}

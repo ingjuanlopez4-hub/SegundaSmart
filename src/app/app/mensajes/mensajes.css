@@ -13,3 +13,10 @@
 .inbox-history p { margin: 0; white-space: pre-wrap; }
 .inbox-photo { display: block; margin-bottom: .4rem; }
 .inbox-photo img { display: block; max-width: 100%; height: auto; border-radius: .5rem; }
+.inbox-draft { padding: .7rem .9rem; border: 1px dashed var(--line); border-radius: .85rem; }
+.inbox-draft p { margin: .3rem 0 0; white-space: pre-wrap; }
+.inbox-interest { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.inbox-interest li { min-width: 0; }
+.inbox-interest small { display: block; }
+.inbox-interest .button { margin-top: .5rem; }
+.inbox select { max-width: 100%; }

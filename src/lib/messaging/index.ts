@@ -4,6 +4,7 @@ import { db } from "../db";
 import { customerPhone } from "../customer-phone";
 import { replyInput } from "./input";
 import { inboundMessage, type InboundMessage, type MessagingAdapter } from "./adapter";
+import { captureInquiry } from "./capture";
 import { recoverPhoto } from "./photo";
 import { simulatedAdapter } from "./simulated";
 import { whatsappAdapter } from "./whatsapp";
@@ -21,7 +22,8 @@ export function messagingAdapter(provider: Provider, environment: string | undef
 
 /**
  * Guarda un mensaje una sola vez por canal e identificador externo. El negocio
- * sale del canal configurado. No crea clientes ni concede permisos.
+ * sale del canal configurado. Registra al cliente solo si identifica una pieza
+ * disponible. No concede permisos.
  */
 export async function storeMessage(provider: Provider, input: InboundMessage, keepPhotoReference: boolean) {
   const message = inboundMessage.parse(input);
@@ -53,15 +55,17 @@ export async function storeMessage(provider: Provider, input: InboundMessage, ke
       } } : undefined,
       direction: "entrante", status: "recibido", body, sentAt } });
     // Los eventos pueden llegar en desorden: solo el más reciente actualiza el contacto.
+    let contact = conversation;
     if (!conversation.lastInboundAt || sentAt >= conversation.lastInboundAt) {
       const phone = customerPhone(message.phone ?? "") || conversation.phone;
       const customer = phone && !conversation.customerId
         ? await tx.customer.findUnique({ where: { businessId_phone: { businessId, phone } }, select: { id: true } }) : null;
-      await tx.conversation.update({ where: { id: conversation.id }, data: {
+      contact = await tx.conversation.update({ where: { id: conversation.id }, data: {
         lastInboundAt: sentAt, phone, name: message.name ?? conversation.name,
         customerId: conversation.customerId ?? customer?.id,
       } });
     }
+    await captureInquiry(tx, { ...contact, conversationId: conversation.id, messageId: saved.id, body, sentAt });
     return { businessId, messageId: saved.id, status: "guardado" as const };
   });
   if (typeof result === "string") return result;
@@ -120,13 +124,32 @@ export async function replyBlock(tx: Prisma.TransactionClient, conversation: Con
   return null;
 }
 
+type Conversation = Prisma.ConversationGetPayload<{ include: { channel: true } }>;
+type SendOptions = {
+  origin?: "manual" | "borrador" | "seguimiento";
+  /** Oportunidad que motiva el mensaje. Sin ella se usa la única abierta del cliente. */
+  opportunityId?: string;
+  /** Última revisión dentro de la transacción que registra el envío. Rechaza con MessagingConflict. */
+  guard?: (tx: Prisma.TransactionClient, conversation: Conversation) => Promise<void>;
+};
+
+/** Oportunidades abiertas a las que corresponde el mensaje. Con varias posibles y sin pieza indicada no se adivina. */
+async function relatedOpportunities(tx: Prisma.TransactionClient, conversation: Contact, pieces: string[], opportunityId?: string) {
+  const customer = await linkedCustomer(tx, conversation);
+  if (!customer) return [];
+  const open = await tx.opportunity.findMany({ select: { id: true, productId: true }, where: { businessId: conversation.businessId,
+    customerId: customer.id, id: opportunityId, status: { notIn: ["Perdida", "Cancelada", "Ganada"] } } });
+  const mentioned = open.filter(o => pieces.includes(o.productId));
+  return mentioned.length ? mentioned : open.length === 1 && !pieces.length ? open : [];
+}
+
 /**
- * Respuesta manual. Se registra antes de llamar al proveedor. Repetir la clave
+ * Respuesta aprobada por una persona. Se registra antes de llamar al proveedor. Repetir la clave
  * devuelve el registro sin reenviar, incluso si el resultado fue incierto.
  */
 export async function sendReply(user: { id: string; businessId: string }, input: Omit<z.input<typeof replyInput>, "businessId">,
-  adapterFor: AdapterFor = messagingAdapter) {
-  const { conversationId, requestKey, body } = replyInput.omit({ businessId: true }).parse(input);
+  adapterFor: AdapterFor = messagingAdapter, { origin, opportunityId, guard }: SendOptions = {}) {
+  const { conversationId, requestKey, body, draft } = replyInput.omit({ businessId: true }).parse(input);
   const { businessId, id: actorId } = user;
   const where = { businessId_requestKey: { businessId, requestKey } };
   const replay = async (tx: Prisma.TransactionClient) => {
@@ -142,10 +165,18 @@ export async function sendReply(user: { id: string; businessId: string }, input:
     if (!conversation) throw new MessagingConflict("Conversación no disponible.");
     const blocked = await replyBlock(tx, conversation, adapterFor);
     if (blocked) throw new MessagingConflict(blocked);
+    const pieces = draft?.pieces ?? [];
+    for (const { id, priceCents } of pieces)
+      if (!await tx.product.count({ where: { businessId, id, priceCents, status: "AVAILABLE", reservation: null } }))
+        throw new MessagingConflict("Una pieza del borrador cambió de precio o ya no está disponible. Actualiza los mensajes.");
+    await guard?.(tx, conversation);
     const { channel, externalUserId } = conversation;
     const adapter = adapterFor(channel.provider as Provider);
     const message = await tx.message.create({ data: { businessId, channelId: channel.id, conversationId, requestKey, actorId, body,
       direction: "saliente", status: "pendiente", sentAt: new Date() } });
+    const related = await relatedOpportunities(tx, conversation, pieces.map(p => p.id), opportunityId);
+    if (related.length) await tx.intervention.createMany({ data: related.map(({ id }) => ({
+      messageId: message.id, businessId, opportunityId: id, origin: origin ?? (draft ? "borrador" : "manual") })) });
     return { message, adapter, channelExternalId: channel.externalId, externalUserId };
   }).catch(async error => {
     // Otra solicitud con la misma clave pudo ganar entre la lectura y la escritura.
@@ -163,5 +194,8 @@ export async function sendReply(user: { id: string; businessId: string }, input:
     status: result.status, externalId: result.status === "aceptado" ? result.externalId : null,
   } });
   const saved = await db.message.findUniqueOrThrow({ where: { id: message.id } });
+  // Una consulta contestada deja de estar pendiente de respuesta.
+  if (saved.status === "aceptado") await db.opportunity.updateMany({
+    where: { businessId, status: "Nueva", interventions: { some: { messageId: message.id } } }, data: { status: "Contactada", nextAction: null } });
   return { ...saved, reason: result.status === "rechazado" ? result.reason : undefined };
 }

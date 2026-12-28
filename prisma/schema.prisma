@@ -9,6 +9,7 @@ datasource db {
 }
 
 model Business {
+  profile BusinessProfile?
   messagingChannels MessagingChannel[]
   customers Customer[]
   bales Bale[]
@@ -253,6 +254,8 @@ model Opportunity {
   events      ContactEvent[]
   reservationLinks ReservationLink[]
   followUp    FollowUp?
+  interventions Intervention[]
+  scheduled   ScheduledMessage[]
 
   @@unique([businessId, productId, id])
 
@@ -339,6 +342,7 @@ model Conversation {
   lastInboundAt  DateTime?
   createdAt      DateTime  @default(now())
   messages       Message[]
+  scheduled      ScheduledMessage[]
 
   @@unique([channelId, externalUserId])
   @@unique([businessId, channelId, id])
@@ -346,6 +350,7 @@ model Conversation {
 }
 
 model Message {
+  interventions  Intervention[]
   photo          MessagePhoto?
   id             String   @id @default(cuid())
   businessId     String
@@ -396,4 +401,63 @@ model PendingPhoto {
   failures  Int          @default(0)
   claim     String?
   expiresAt DateTime?
+}
+
+/// Datos públicos de la tienda y supuestos económicos privados del propietario.
+model BusinessProfile {
+  businessId          String   @id
+  business            Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// Teléfono público del catálogo en formato internacional.
+  whatsapp            String?
+  hours               String?
+  location            String?
+  delivery            String?
+  payments            String?
+  layaway             String?
+  /// Días previos a una venta en los que una respuesta cuenta como asistencia.
+  attributionDays     Int      @default(7)
+  serviceCents        Int?
+  extraCents          Int?
+  /// Margen bruto mensual anterior al servicio, declarado por el propietario.
+  baselineMarginCents Int?
+  updatedAt           DateTime @updatedAt
+}
+
+/// Mensaje saliente relacionado con una oportunidad. Su validez depende del resultado del mensaje.
+model Intervention {
+  messageId     String
+  message       Message     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  businessId    String
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [businessId, opportunityId], references: [businessId, id], onDelete: Cascade)
+  origin        String
+  createdAt     DateTime    @default(now())
+
+  @@id([messageId, opportunityId])
+  @@index([businessId, opportunityId])
+}
+
+/// Seguimiento aprobado por una persona. id es también la clave del envío.
+/// Un índice parcial impide dos programados en la misma conversación.
+model ScheduledMessage {
+  id             String       @id
+  businessId     String
+  channelId      String
+  conversationId String
+  conversation   Conversation @relation(fields: [businessId, channelId, conversationId], references: [businessId, channelId, id], onDelete: Cascade)
+  opportunityId  String
+  opportunity    Opportunity  @relation(fields: [businessId, opportunityId], references: [businessId, id], onDelete: Cascade)
+  body           String
+  priceCents     Int
+  /// Último mensaje del cliente al aprobar. Si escribe después, se cancela.
+  anchorAt       DateTime
+  dueAt          DateTime
+  status         String       @default("programado")
+  reason         String?
+  actorId        String
+  owner          String
+  createdAt      DateTime     @default(now())
+
+  @@index([status, dueAt])
+  @@index([businessId, conversationId])
 }

@@ -48,3 +48,11 @@ export async function getConversation(businessId: string, id: string) {
   return { id, name, phone, customer, blocked, storageFull, older: messages.length > historySize,
     messages: (await withDelivery(businessId, history)).reverse() };
 }
+
+/** Conversaciones cuyo último mensaje es del cliente. */
+export async function countWaiting(businessId: string) {
+  const [row] = await db.$queryRaw<{ waiting: bigint }[]>`
+    SELECT COUNT(*) AS waiting FROM Conversation c WHERE c.businessId=${businessId} AND 'entrante' = (
+      SELECT m.direction FROM Message m WHERE m.conversationId=c.id ORDER BY m.sentAt DESC, m.createdAt DESC LIMIT 1)`;
+  return Number(row.waiting);
+}

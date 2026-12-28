@@ -21,7 +21,7 @@ Antes de comenzar, lee los archivos existentes:
 
 - CLAUDE.md
 - AGENTS.md
-- SEGUNDASMART_AI_PARTNER.md
+- SegundaSmart_AI_Partner_Codex.md
 - PROGRESS.md
 - docs/ROADMAP.md
 - docs/ARQUITECTURA.md

@@ -104,7 +104,8 @@ it("vincula una venta verificada una sola vez y mantiene abierta la otra pieza",
   expect(rows.filter(row => row.status === "Ganada")).toHaveLength(1);
   expect(rows.find(row => row.productId === two)?.status).toBe("Nueva");
   const period = resultRange({})!;
-  expect(summarize(await getDeals(a, period))).toEqual({ total: 35000, linked: 35000, gross: 15000, pending: 0 });
+  expect(summarize(await getDeals(a, period))).toEqual({ total: 35000, linked: 35000, gross: 15000, pending: 0,
+    refunded: 0, assisted: { count: 0, total: 0, margin: 0, pending: 0 } });
   expect(await getDeals(b, period)).toEqual([]);
   expect(await db.sale.count({ where: { businessId: a } })).toBe(1);
 });

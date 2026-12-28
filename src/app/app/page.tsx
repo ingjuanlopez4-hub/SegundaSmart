@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { getSalesMetrics } from "@/lib/sale-history";
+import { countWaiting } from "@/lib/messaging/inbox";
 import { AgendaSummary } from "@/components/AgendaSummary";
 import { todayRange, todaySales } from "@/lib/monthly-report";
 import { AmountsToggle } from "@/components/AmountsToggle";
@@ -19,7 +20,7 @@ export const metadata = { title: "Resumen" };
 export default async function DashboardPage() {
   const user = await requireUser();
   const today = todayRange();
-  const [total, available, sold, metrics, recent, aged, daily] = await Promise.all([
+  const [total, available, sold, metrics, recent, aged, daily, waiting] = await Promise.all([
     db.product.count({ where: { businessId: user.businessId } }),
     db.product.count({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null } }),
     db.product.count({ where: { businessId: user.businessId, status: "SOLD" } }),
@@ -27,6 +28,7 @@ export default async function DashboardPage() {
     db.product.findMany({ where: { businessId: user.businessId, status: "AVAILABLE", reservation: null }, orderBy: { createdAt: "desc" }, take: 4 }),
     agedInventory(db, { businessId: user.businessId, businessSlug: user.business.slug, query: "" }, reviewDays, Date.now()).count(),
     todaySales(db, user.businessId, today),
+    countWaiting(user.businessId),
   ]);
   return <main id="contenido" className="page dashboard-page">
     <header className="page-heading dashboard-heading">
@@ -34,7 +36,11 @@ export default async function DashboardPage() {
       {total > 0 && <div className="cluster heading-actions"><Link className="button intake-button" href="/app/productos/nuevo"><span aria-hidden="true">＋</span> Agregar pieza</Link>{available > 0 && <Link className="button secondary" href="/app/ventas">Vender</Link>}</div>}
     </header>
     {total === 0 && <FirstPiece action={<Link className="button intake-button" href="/app/productos/nuevo">Tomar foto de mi primera pieza</Link>} />}
-    <div className="cluster"><Link className="button secondary" href="/app/clientes">Clientes y oportunidades</Link><Link className="button secondary" href="/app/resultados">Resultados</Link></div>
+    <div className="cluster"><Link className="button secondary" href="/app/clientes">Clientes y oportunidades</Link><Link className="button secondary" href="/app/resultados">Resultados</Link><Link className="button secondary" href="/app/ajustes">Ajustes</Link></div>
+    {waiting > 0 && <Link className="aging-summary" href="/app/mensajes">
+      <span><strong>{waiting} {waiting === 1 ? "conversación" : "conversaciones"}</strong> por responder</span>
+      <strong>Ver mensajes →</strong>
+    </Link>}
     <LinkedSales businessId={user.businessId} />
     <div className="amounts-bar"><AmountsToggle /></div>
     <section className="today-summary" aria-labelledby="hoy">
