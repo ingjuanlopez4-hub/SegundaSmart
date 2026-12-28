@@ -2,7 +2,7 @@ import { recoverPhoto } from "@/lib/messaging/photo";
 import sharp from "sharp";
 import { simulatedAdapter } from "@/lib/messaging/simulated";
 import { processEvents } from "@/lib/messaging/events";
-import { GET } from "./[id]/foto/route";
+import { GET, POST as retryPhoto } from "./[id]/foto/route";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { receiveMessage, sendReply } from "@/lib/messaging";
@@ -174,4 +174,115 @@ it("descarta referencias de archivos inválidos y deja de descargar tras tres fa
   expect(await db.pendingPhoto.count({ where: { photo: { message: { businessId: a } } } })).toBe(0);
   const rows = (await getConversation(a, conversationId))!.messages.filter(m => m.photo);
   expect(rows.map(m => [m.body, m.photo?.available])).toEqual([["Azul", false], ["Azul", false]]);
+});
+
+async function pendingWhatsApp() {
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", "1");
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "prueba");
+  await db.messagingChannel.updateMany({ where: { businessId: a }, data: { provider: "whatsapp", externalId: "11223344" } });
+  await receiveMessage("whatsapp", { channelExternalId: "11223344", externalId: "imagen", externalUserId: "persona",
+    name: null, phone: null, sentAt: new Date(), body: "Azul", photoId: "123456789" }, async () => { throw Error(); });
+  const { id } = await db.message.findFirstOrThrow({ where: { businessId: a, externalId: "imagen" } });
+  const retry = (extra = {}, type = "application/json") => retryPhoto(new Request("http://localhost", {
+    method: "POST", headers: { "Content-Type": type }, body: JSON.stringify({ businessId: a, failures: 1, ...extra }),
+  }), { params: Promise.resolve({ id }) });
+  return { id, retry };
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+it("recupera una foto desde la conversación sin repetir el webhook ni descargar dos veces", async () => {
+  const { id, retry } = await pendingWhatsApp();
+  const history = await getConversation(a, conversationId);
+  expect(history!.messages.find(m => m.id === id)?.retryFailures).toBe(1);
+  expect(JSON.stringify(history)).not.toContain("123456789");
+  const png = await sharp({ create: { width: 10, height: 10, channels: 3, background: "blue" } }).png().toBuffer();
+  const url = "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=123456789";
+  const http = vi.spyOn(globalThis, "fetch").mockRejectedValue(Error())
+    .mockResolvedValueOnce(Response.json({ id: "123456789", url, mime_type: "image/png", file_size: png.length }))
+    .mockResolvedValueOnce(new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png" } }));
+  auth.mockResolvedValueOnce(null);
+  expect((await retry()).status).toBe(401);
+  expect((await retry({}, "text/plain")).status).toBe(415);
+  expect((await retry({ mediaId: "999" })).status).toBe(422);
+  auth.mockResolvedValue({ businessId: b });
+  expect((await retry()).status).toBe(403);
+  expect((await retry({ businessId: b })).status).toBe(404);
+  auth.mockResolvedValue({ businessId: a });
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", "");
+  expect((await retry()).status).toBe(403);
+  expect((await getConversation(a, conversationId))!.messages.find(m => m.id === id)?.retryFailures).toBeNull();
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", "1");
+  expect(http).not.toHaveBeenCalled();
+  const results = await Promise.all([retry(), retry()]);
+  expect(await Promise.all(results.map(r => r.json()))).toContainEqual({ available: true, failures: null });
+  expect(await (await retry()).json()).toEqual({ available: true, failures: null });
+  expect(http).toHaveBeenCalledTimes(2);
+  expect((await GET(new Request("http://localhost"), { params: Promise.resolve({ id }) })).status).toBe(200);
+  expect((await getConversation(a, conversationId))!.messages).toHaveLength(2);
+});
+
+it("un toque repetido tras un fallo rápido no gasta el último intento compartido con el webhook", async () => {
+  const { retry } = await pendingWhatsApp();
+  const http = vi.spyOn(globalThis, "fetch").mockRejectedValue(Error());
+  for (const response of await Promise.all([retry(), retry()])) expect(response.status).toBe(200);
+  expect(await (await retry()).json()).toEqual({ available: false, failures: 2 });
+  expect(http).toHaveBeenCalledTimes(1);
+  for (let i = 0; i < 2; i++)
+    expect(await (await retry({ failures: 2 })).json()).toEqual({ available: false, failures: null });
+  expect(http).toHaveBeenCalledTimes(2);
+});
+
+it("reserva espacio por tienda para una sola de dos fotos simultáneas y permite recuperar la otra", async () => {
+  const png = await sharp({ create: { width: 20, height: 20, channels: 3, background: "red" } }).png().toBuffer();
+  const other = crypto.randomUUID();
+  await db.messagingChannel.create({ data: { businessId: b, provider: "simulado", externalId: other } });
+  const inB = (id: string) => receiveMessage("simulado", { channelExternalId: other, externalId: id,
+    externalUserId: "persona", phone: null, name: null, body: "Roja", sentAt: new Date(), photoId: id }, async () => png);
+  await inB("primera");
+  const saved = (businessId: string) => db.messagePhoto.findMany({ where: { message: { businessId }, available: true } });
+  const bytes = (await saved(b))[0].jpeg!.length;
+  vi.stubEnv("MESSAGE_PHOTO_QUOTA_BYTES", String(2 * bytes));
+  vi.stubEnv("MESSAGE_PHOTO_QUOTA_BYTES_" + a, String(bytes));
+  for (const id of ["uno", "dos"]) await receive({ externalId: id, photoId: id, body: "Roja" });
+  const photos = await db.message.findMany({ where: { businessId: a, photo: { isNot: null } } });
+  let started = 0;
+  let release!: () => void;
+  const both = new Promise<void>(resolve => { release = resolve; });
+  await Promise.all(photos.map(m => recoverPhoto(a, m.id, "simulado", async () => {
+    if (++started === 2) release();
+    await both;
+    return png;
+  })));
+  expect(await saved(a)).toHaveLength(1);
+  const pending = await db.pendingPhoto.findFirstOrThrow({ where: { photo: { message: { businessId: a } } } });
+  expect(pending).toMatchObject({ failures: 0, claim: null, expiresAt: null });
+  expect((await getConversation(a, conversationId))!.messages.filter(m => m.body === "Roja")).toHaveLength(2);
+  await inB("segunda");
+  expect(await saved(b)).toHaveLength(2);
+  const download = vi.fn(async () => png);
+  await recoverPhoto(a, pending.messageId, "simulado", download);
+  expect(download).not.toHaveBeenCalled();
+  vi.stubEnv("MESSAGE_PHOTO_QUOTA_BYTES_" + a, String(2 * bytes - 1));
+  await recoverPhoto(a, pending.messageId, "simulado", download);
+  expect(await saved(a)).toHaveLength(1);
+  vi.stubEnv("MESSAGE_PHOTO_QUOTA_BYTES_" + a, String(2 * bytes));
+  expect(await recoverPhoto(a, pending.messageId, "simulado", download)).toBe(true);
+  expect(await saved(a)).toHaveLength(2);
+});
+
+it("una cuota agotada o inválida conserva la referencia y no consume un intento de WhatsApp", async () => {
+  const { id, retry } = await pendingWhatsApp();
+  const http = vi.spyOn(globalThis, "fetch").mockRejectedValue(Error());
+  for (const limit of ["0", "-1", "1.2", "2MB", "9007199254740992"]) {
+    vi.stubEnv("MESSAGE_PHOTO_QUOTA_BYTES", limit);
+    expect((await getConversation(a, conversationId))?.storageFull).toBe(true);
+    expect((await retry()).status).toBe(507);
+  }
+  expect(http).not.toHaveBeenCalled();
+  expect(await db.pendingPhoto.findUnique({ where: { messageId: id } }))
+    .toMatchObject({ failures: 1, claim: null, expiresAt: null, mediaId: "123456789" });
 });

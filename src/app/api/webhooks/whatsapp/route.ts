@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { photoTimeoutMs } from "@/lib/messaging/whatsapp-photo";
 import { processEvents } from "@/lib/messaging/events";
-import { parseWhatsApp, validSignature, whatsappAdapter } from "@/lib/messaging/whatsapp";
+import { parseWhatsApp, validSignature, configuredPhotoDownload } from "@/lib/messaging/whatsapp";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -32,6 +33,8 @@ async function readBody(request: Request) {
 }
 
 export async function POST(request: Request) {
+  // Reservar un intento completo y 5 s para conversión, persistencia y respuesta.
+  const startBefore = performance.now() + maxDuration * 1000 - photoTimeoutMs - 5_000;
   const secret = process.env.WHATSAPP_APP_SECRET;
   // Sin configurar no se acepta nada. Meta reintenta mientras no reciba 200.
   if (!secret) return reply(503);
@@ -47,9 +50,8 @@ export async function POST(request: Request) {
     return reply(400);
   }
   try {
-    const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
-    const download = process.env.WHATSAPP_DOWNLOAD_PHOTOS === "1" && token ? whatsappAdapter(token).downloadPhoto : undefined;
-    const { unknown, skipped } = await processEvents("whatsapp", parseWhatsApp(payload), download);
+    const download = configuredPhotoDownload();
+    const { unknown, skipped } = await processEvents("whatsapp", parseWhatsApp(payload), download, startBefore);
     // Solo recuentos: los mensajes y teléfonos no van a los registros.
     if (unknown || skipped) console.warn("Webhook de WhatsApp con elementos sin guardar", { unknown, skipped });
     return reply(200);

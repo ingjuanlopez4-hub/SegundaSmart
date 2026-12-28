@@ -1,3 +1,5 @@
+import { hasPhotoSpace } from "./photo";
+import { configuredPhotoDownload } from "./whatsapp";
 import { db } from "../db";
 import { linkedCustomer, replyBlock } from ".";
 
@@ -31,11 +33,18 @@ export const historySize = 100;
 export async function getConversation(businessId: string, id: string) {
   const conversation = await db.conversation.findFirst({
     where: { businessId, id },
-    include: { channel: true, messages: { orderBy: [...newest], take: historySize + 1, select: shown } },
+    include: { channel: true, messages: { orderBy: [...newest], take: historySize + 1,
+      select: { ...shown, photo: { select: { available: true, pending: { select: { failures: true } } } } } } },
   });
   if (!conversation) return null;
   const [customer, blocked] = await Promise.all([linkedCustomer(db, conversation), replyBlock(db, conversation)]);
   const { messages, name, phone } = conversation;
-  return { id, name, phone, customer, blocked, older: messages.length > historySize,
-    messages: (await withDelivery(businessId, messages.slice(0, historySize))).reverse() };
+  const enabled = conversation.channel.provider === "whatsapp" && !!configuredPhotoDownload();
+  const history = messages.slice(0, historySize).map(({ photo, ...message }) => ({
+    ...message, photo: photo && { available: photo.available },
+    retryFailures: enabled && message.direction === "entrante" ? photo?.pending?.failures ?? null : null,
+  }));
+  const storageFull = history.some(m => m.retryFailures !== null) && !await hasPhotoSpace(businessId);
+  return { id, name, phone, customer, blocked, storageFull, older: messages.length > historySize,
+    messages: (await withDelivery(businessId, history)).reverse() };
 }

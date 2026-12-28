@@ -14,3 +14,7 @@ export const sendingInput = unlinkInput.extend({ sendingEnabled: z.boolean() }).
 export const channelInput = unlinkInput.extend({
   code: z.string().trim().min(1, "Escribe el código de alta").max(200, "El código de alta no es válido"),
 }).strict();
+
+export const photoRetryInput = z.object({
+  businessId: z.string().cuid(), failures: z.number().int().min(0).max(2),
+}).strict();

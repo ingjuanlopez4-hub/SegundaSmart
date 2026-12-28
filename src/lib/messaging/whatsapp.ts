@@ -118,3 +118,8 @@ export function whatsappAdapter(token: string): MessagingAdapter {
     },
   };
 }
+
+export function configuredPhotoDownload() {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  return process.env.WHATSAPP_DOWNLOAD_PHOTOS === "1" && token ? whatsappAdapter(token).downloadPhoto : undefined;
+}

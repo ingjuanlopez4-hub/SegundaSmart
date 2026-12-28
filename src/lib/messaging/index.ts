@@ -23,7 +23,7 @@ export function messagingAdapter(provider: Provider, environment: string | undef
  * Guarda un mensaje una sola vez por canal e identificador externo. El negocio
  * sale del canal configurado. No crea clientes ni concede permisos.
  */
-export async function receiveMessage(provider: Provider, input: InboundMessage, downloadPhoto?: MessagingAdapter["downloadPhoto"]) {
+export async function storeMessage(provider: Provider, input: InboundMessage, keepPhotoReference: boolean) {
   const message = inboundMessage.parse(input);
   const result = await db.$transaction(async tx => {
     const channel = await tx.messagingChannel.findUnique({
@@ -49,7 +49,7 @@ export async function receiveMessage(provider: Provider, input: InboundMessage, 
     const sentAt = new Date(Math.min(message.sentAt.getTime(), Date.now()));
     const saved = await tx.message.create({ data: { ...key, businessId, conversationId: conversation.id,
       photo: message.photoId ? { create: {
-        pending: provider === "simulado" || downloadPhoto ? { create: { mediaId: message.photoId } } : undefined,
+        pending: provider === "simulado" || keepPhotoReference ? { create: { mediaId: message.photoId } } : undefined,
       } } : undefined,
       direction: "entrante", status: "recibido", body, sentAt } });
     // Los eventos pueden llegar en desorden: solo el más reciente actualiza el contacto.
@@ -65,8 +65,14 @@ export async function receiveMessage(provider: Provider, input: InboundMessage, 
     return { businessId, messageId: saved.id, status: "guardado" as const };
   });
   if (typeof result === "string") return result;
-  if (message.photoId && downloadPhoto) {
-    await recoverPhoto(result.businessId, result.messageId, provider, downloadPhoto);
+  return { status: result.status, photo: message.photoId ? { businessId: result.businessId, messageId: result.messageId } : null };
+}
+
+export async function receiveMessage(provider: Provider, input: InboundMessage, downloadPhoto?: MessagingAdapter["downloadPhoto"]) {
+  const result = await storeMessage(provider, input, !!downloadPhoto);
+  if (typeof result === "string") return result;
+  if (result.photo && downloadPhoto) {
+    await recoverPhoto(result.photo.businessId, result.photo.messageId, provider, downloadPhoto);
   }
   return result.status;
 }

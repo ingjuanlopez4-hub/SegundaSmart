@@ -223,3 +223,54 @@ it("recupera la foto de WhatsApp con el canal original después de un fallo sin 
   expect((await sharp(saved.jpeg!).metadata()).format).toBe("jpeg");
   expect(await conversations(b)).toEqual([]);
 });
+
+it("guarda el lote antes de descargar y conserva sin fallos las fotos que no alcanzan turno", async () => {
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "prueba");
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", "1");
+  const channel = "11223344";
+  await db.messagingChannel.updateMany({ where: { businessId: a }, data: { externalId: channel } });
+  const photos = Array.from({ length: 7 }, (_, i) =>
+    text({ id: "foto-" + i, type: "image", image: { id: String(100 + i) } }));
+  let elapsed = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => elapsed);
+  const counts: number[] = [];
+  const http = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+    counts.push(await db.message.count({ where: { businessId: a } }));
+    elapsed += 10_000;
+    throw new Error("Tiempo agotado");
+  });
+  const batch = { messages: [photos[0], ...photos, text()] };
+  expect((await send(batch, channel)).status).toBe(200);
+  expect(counts).toEqual([8, 8, 8, 8, 8]);
+  expect(elapsed).toBeLessThan(60_000);
+  const pending = () => db.pendingPhoto.findMany({ where: { photo: { message: { businessId: a } } },
+    orderBy: { mediaId: "asc" }, select: { mediaId: true, failures: true, claim: true, expiresAt: true } });
+  expect(await pending()).toEqual(photos.map((_, i) => ({
+    mediaId: String(100 + i), failures: i < 5 ? 1 : 0, claim: null, expiresAt: null,
+  })));
+  expect((await send({ messages: photos.slice(5) }, channel)).status).toBe(200);
+  expect(http).toHaveBeenCalledTimes(7);
+  expect((await pending()).every(row => row.failures === 1)).toBe(true);
+  const [{ messages }] = await conversations();
+  expect(messages).toHaveLength(8);
+  expect(messages).toContainEqual(expect.objectContaining({ body: text().text.body }));
+});
+
+it("libera la reserva sin penalizar la foto si el plazo vence al reclamarla", async () => {
+  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "prueba");
+  vi.stubEnv("WHATSAPP_DOWNLOAD_PHOTOS", "1");
+  const channel = "11223344";
+  await db.messagingChannel.updateMany({ where: { businessId: a }, data: { externalId: channel } });
+  const http = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("inesperado"));
+  let elapsed = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => elapsed);
+  const reserve = db.pendingPhoto.updateManyAndReturn.bind(db.pendingPhoto);
+  vi.spyOn(db.pendingPhoto, "updateManyAndReturn").mockImplementation(args => {
+    elapsed = 45_000;
+    return reserve(args);
+  });
+  expect((await send({ messages: [text({ type: "image", image: { id: "123" } })] }, channel)).status).toBe(200);
+  expect(http).not.toHaveBeenCalled();
+  expect(await db.pendingPhoto.findFirst({ where: { photo: { message: { businessId: a } } } }))
+    .toMatchObject({ mediaId: "123", failures: 0, claim: null, expiresAt: null });
+});
